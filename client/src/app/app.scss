@@ -1,4 +1,6 @@
 .toolbar-spacer { flex: 1; }
+.update-notice { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
+.update-notice p { margin: 0; }
 .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; margin-right: 0.75rem; border-radius: 0.5rem; background: #125e57; color: white; }
 .workspace-label { font-size: 0.875rem; font-weight: 400; }
 .eyebrow { color: #125e57; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.12em; }

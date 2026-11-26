@@ -4,7 +4,14 @@
   "assetGroups": [{
     "name": "app-shell",
     "installMode": "prefetch",
+    "updateMode": "prefetch",
     "resources": { "files": ["/index.html", "/*.css", "/*.js", "/favicon.ico"] }
+  }, {
+    "name": "media",
+    "installMode": "lazy",
+    "updateMode": "lazy",
+    "resources": { "files": ["/**/*.(png|jpg|jpeg|svg|webp|gif|woff|woff2)"] }
   }],
+  "dataGroups": [],
   "navigationUrls": ["/**", "!/**/*.*", "!/api/**", "!/connect/**", "!/account/**"]
 }

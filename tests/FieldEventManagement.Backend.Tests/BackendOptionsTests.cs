@@ -30,7 +30,8 @@ public sealed class BackendOptionsTests
     {
         Assert.False(BackendOptions.IsValid(new BackendOptions
         {
-            SqlConnectionString = connection, AllowedOrigins = ["https://localhost:4200"]
+            SqlConnectionString = connection,
+            AllowedOrigins = ["https://localhost:4200"]
         }));
     }
 }

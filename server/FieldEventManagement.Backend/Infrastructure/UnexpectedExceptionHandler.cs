@@ -5,16 +5,16 @@ namespace FieldEventManagement.Backend.Infrastructure;
 
 public sealed partial class UnexpectedExceptionHandler(ILogger<UnexpectedExceptionHandler> logger) : IExceptionHandler
 {
-    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception,
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception,
         CancellationToken cancellationToken)
     {
-        LogUnexpected(logger, context.TraceIdentifier, exception);
-        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await context.Response.WriteAsJsonAsync(new ProblemDetails
+        LogUnexpected(logger, httpContext.TraceIdentifier, exception);
+        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
         {
             Status = StatusCodes.Status500InternalServerError,
             Title = "An unexpected error occurred.",
-            Extensions = { ["correlationId"] = context.TraceIdentifier }
+            Extensions = { ["correlationId"] = httpContext.TraceIdentifier }
         }, cancellationToken);
         return true;
     }

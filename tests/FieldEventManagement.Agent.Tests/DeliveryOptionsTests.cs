@@ -54,10 +54,17 @@ public sealed class DeliveryOptionsTests
 
     private static DeliveryOptions ValidOptions() => new()
     {
-        BackendUrl = "https://localhost:5001", Transport = DeliveryTransport.Grpc,
-        MaxConcurrency = 4, Timeout = TimeSpan.FromSeconds(5), LeaseDuration = TimeSpan.FromSeconds(30),
-        MaxOutstandingItems = 10, MaxBodyBytes = 32768, MaxOutstandingPayloadBytes = 65536,
-        MaxStorageBytes = 1048576, MinFreeDiskBytes = 1048576,
-        DeliveredPayloadRetention = TimeSpan.FromDays(7), CleanupInterval = TimeSpan.FromMinutes(5)
+        BackendUrl = "https://localhost:5001",
+        Transport = DeliveryTransport.Grpc,
+        MaxConcurrency = 4,
+        Timeout = TimeSpan.FromSeconds(5),
+        LeaseDuration = TimeSpan.FromSeconds(30),
+        MaxOutstandingItems = 10,
+        MaxBodyBytes = 32768,
+        MaxOutstandingPayloadBytes = 65536,
+        MaxStorageBytes = 1048576,
+        MinFreeDiskBytes = 1048576,
+        DeliveredPayloadRetention = TimeSpan.FromDays(7),
+        CleanupInterval = TimeSpan.FromMinutes(5)
     };
 }

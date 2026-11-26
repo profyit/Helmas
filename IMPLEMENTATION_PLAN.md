@@ -2,7 +2,7 @@
 
 **Version:** 1.4 (explicit server/client layout and project names) | **Date:** 26 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. This document is a plan, not an implemented or tested repository. The assignment's required flow is the first delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Execution has started with the Phase 0 bootstrap; only specifically recorded checks in section 6.2 have run. The remaining sections describe planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -335,7 +335,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 ### 6.1 Verification gates and test suites
 
-All gates below start **pending / not executed**. Passing requires implemented checks and recorded evidence, not this plan text. A skipped or environment-blocked required check remains pending; report its impact and continue only work independent of it. Phase 8 cannot claim full selected-scope acceptance while a required gate remains pending. The existing per-phase business gates and A01–A29 remain mandatory; this catalog makes the bootstrap/authentication uncertainties explicit.
+All gates below started **pending / not executed**; section 6.2 records current scoped progress. Passing requires implemented checks and recorded evidence, not this plan text. A skipped or environment-blocked required check remains pending; report its impact and continue only work independent of it. Phase 8 cannot claim full selected-scope acceptance while a required gate remains pending. The existing per-phase business gates and A01–A29 remain mandatory; this catalog makes the bootstrap/authentication uncertainties explicit.
 
 | Gate | Owner / acceptance | Required tests and pass conditions |
 |---|---|---|
@@ -349,7 +349,43 @@ All gates below start **pending / not executed**. Passing requires implemented c
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
 
-**Evidence record:** for each gate record status (`pending`, `passed`, `failed`, or `blocked by environment`), phase, code revision/diff identity, actual command, timestamp, SDK/package/browser/OS versions, profile/endpoints without secrets, fixture type, expected/observed result, exit status and passed/failed/skipped counts. Store concise evidence in the owning phase record with links to retained CI/test artifacts; record manual push conditions explicitly. Redact tokens, API keys, private payloads and push endpoints. No gate currently has implementation or execution evidence.
+**Evidence record:** for each gate record status (`pending`, `passed`, `failed`, or `blocked by environment`), phase, code revision/diff identity, actual command, timestamp, SDK/package/browser/OS versions, profile/endpoints without secrets, fixture type, expected/observed result, exit status and passed/failed/skipped counts. Store concise evidence in the owning phase record with links to retained CI/test artifacts; record manual push conditions explicitly. Redact tokens, API keys, private payloads and push endpoints. Scoped bootstrap evidence follows; no full business acceptance is claimed.
+
+### 6.2 Bootstrap execution evidence — 26 November 2026
+
+Implementation uses the globally installed SDK **10.0.404**, .NET runtime
+10.0.15, Node 24.21.0, npm 11.19.0 and Angular 22.3.0 on Windows 11 x64 with
+Docker Desktop Linux containers. A workspace-local SDK installed before the user's
+correction was removed, together with its installer; no local SDK is retained.
+Source baseline for this record: `d5a6c99` plus the task's working-tree changes.
+Resolved direct-package versions and declared licenses are recorded in
+[`docs/dependency-inventory.json`](docs/dependency-inventory.json); that inventory
+is metadata review, not a full transitive dependency/security audit.
+
+| Check | Command / observed outcome |
+|---|---|
+| .NET build | `dotnet build FieldEventManagement.slnx`: passed, zero warnings/errors; two application hosts and separate host-specific tests |
+| Locked dependencies | `dotnet restore FieldEventManagement.slnx --locked-mode` and `dotnet tool restore`: passed; EF tool 10.0.15 |
+| .NET verification | `dotnet test FieldEventManagement.slnx --logger 'console;verbosity=minimal'`: passed, Backend 17 and Agent 9 tests; configuration boundaries, Carter/OpenAPI, Stateless/FluentValidation/OpenIddict configuration APIs and real HTTP/2 TLS fixture |
+| Frontend verification | `npm run verify --prefix client`: passed, strict lint/typecheck, 11 tests in 3 files and production build; Material input + Signal Forms validation/model update and Community grid row identity tested; bundle 452.90 kB raw |
+| Containers | `docker compose config --quiet` and `docker compose up --build -d`: passed after configuring client port 4300 in ignored `.env` because 4200 was in use; all three application images built and all four runtime services started |
+| Real encrypted bootstrap | `node scripts/Verify-Bootstrap.mjs`: passed; Backend/Agent liveness, Backend SQL readiness, expected Agent readiness 503, SPA deep-link and service-worker manifest, CORS allow/deny visibility, untrusted/wrong-host TLS rejection |
+| Browser/native user trust | Pending: automatic approval review rejected persistent import of the generated CA into CurrentUser Root without explicit consent. No trust import or certificate-validation bypass occurred. Playwright checks are authored but not executed; the existing ASP.NET development certificate is also untrusted |
+
+**Gate status:** V00 remains pending for remaining OpenIddict discovery/token
+validation and OpenAPI generator compatibility evidence; V01 is partially
+verified for container HTTPS/SQL and isolated HTTP/2 tests, pending browser/native
+trust, expired-certificate cases and full auth/hub paths; V02 has configuration
+validation coverage but still needs its complete process-start/feature matrix.
+V03–V06 and A01–A36 full acceptance remain pending. Phase 0 is not marked complete.
+
+**Current behavior limits:** Backend readiness probes `master` connectivity only,
+not a migrated domain schema; Agent has no durable ingestion and deliberately
+reports unready. Real gRPC tests host a transport-only fixture, not business
+ingestion. OpenIddict has only a configuration-API compatibility test, not issued
+user/machine tokens. The Angular shell checks Backend liveness, not event
+delivery. No databases/volumes were reset, no broker is running, and no remote
+publication or agent-initiated Git commit was performed.
 
 ## 7. Definition of done and handoff
 

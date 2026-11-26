@@ -25,6 +25,7 @@ public sealed class GrpcTlsCompatibilityTests
         using var serverCertificate = CreateCertificate();
         using var unrelatedCertificate = CreateCertificate();
         var builder = WebApplication.CreateBuilder();
+        builder.Configuration["AllowedHosts"] = "localhost";
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, endpoint =>
         {
             endpoint.Protocols = HttpProtocols.Http2;
@@ -34,18 +35,25 @@ public sealed class GrpcTlsCompatibilityTests
         await using var app = builder.Build();
         app.MapGrpcService<TransportProbe>();
         await app.StartAsync(CancellationToken.None);
-        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        var boundAddress = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        var address = new UriBuilder(boundAddress) { Host = "localhost" }.Uri;
         using var handler = new SocketsHttpHandler { UseProxy = false };
+        bool? certificateAccepted = null;
         handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
         {
             if (certificate is null || (errors & (SslPolicyErrors.RemoteCertificateNameMismatch
-                | SslPolicyErrors.RemoteCertificateNotAvailable)) != 0) return false;
+                | SslPolicyErrors.RemoteCertificateNotAvailable)) != 0)
+            {
+                certificateAccepted = false;
+                return false;
+            }
             using var chain = new X509Chain();
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.CustomTrustStore.Add(trustServer ? serverCertificate : unrelatedCertificate);
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             using var leaf = new X509Certificate2(certificate);
-            return chain.Build(leaf);
+            certificateAccepted = chain.Build(leaf);
+            return certificateAccepted.Value;
         };
         using var channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions { HttpHandler = handler });
         var method = new Method<EventEnvelope, EventReceipt>(MethodType.Unary,
@@ -62,11 +70,12 @@ public sealed class GrpcTlsCompatibilityTests
         {
             var receipt = await Submit(new EventEnvelope { MessageId = "compatibility-probe" });
             Assert.Equal("compatibility-probe", receipt.AcceptedMessageId);
+            Assert.True(certificateAccepted);
         }
         else
         {
-            var exception = await Assert.ThrowsAsync<RpcException>(() => Submit(new EventEnvelope()));
-            Assert.Equal(StatusCode.Unavailable, exception.StatusCode);
+            await Assert.ThrowsAsync<RpcException>(() => Submit(new EventEnvelope()));
+            Assert.False(certificateAccepted);
         }
         await app.StopAsync(CancellationToken.None);
     }

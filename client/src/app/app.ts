@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceConnection } from './infrastructure/http/workspace-connection';
+import { AppUpdateService } from './infrastructure/updates/app-update.service';
 
 @Component({
   imports: [RouterOutlet, MatToolbarModule, MatCardModule, MatButtonModule, MatProgressBarModule],
@@ -15,4 +16,5 @@ import { WorkspaceConnection } from './infrastructure/http/workspace-connection'
 })
 export class App {
   protected readonly connection = inject(WorkspaceConnection);
+  protected readonly updates = inject(AppUpdateService);
 }

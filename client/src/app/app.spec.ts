@@ -5,12 +5,15 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { RuntimeConfiguration } from './infrastructure/config/runtime-config';
+import { SwUpdate } from '@angular/service-worker';
+import { EMPTY } from 'rxjs';
 
 describe('Workspace connection', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: SwUpdate, useValue: { isEnabled: false, versionUpdates: EMPTY, unrecoverable: EMPTY } },
         { provide: RuntimeConfiguration, useValue: { value: { apiBaseUrl: 'https://localhost:5001' } } }],
     });
   });

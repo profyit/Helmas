@@ -1,0 +1,152 @@
+# Field Event Management
+
+Independent .NET 10 Backend and event-ingestion Agent under `server/`, plus the
+Angular 22 application under `client/`. Repository-wide guidance, Git, CI and
+build metadata remain at root. Design: [architecture](ARCHITECTURE.md). Execution
+and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
+
+## Current implementation
+
+Bootstrap is implemented: independent builds, typed configuration validation,
+Carter liveness endpoints, SQL connectivity readiness, shared protobuf source,
+an Angular connection screen, production service-worker app shell, TLS-enabled
+Compose, CI and automated checks. Agent readiness intentionally returns 503 until
+its durable ingestion store exists. Backend readiness currently verifies SQL
+connectivity only, using `master` for the bootstrap probe.
+
+Authentication, event persistence, durable forwarding, business workflows and
+notifications have not been implemented. The connection screen is not the
+assignment E2E flow. See evidence and remaining gates in the implementation plan.
+
+## Prerequisites
+
+- Globally installed .NET SDK 10.0.404 (pinned in `global.json`). No local SDK is
+  installed or downloaded by repository setup.
+- Node 24.21.0 with npm 11, and PowerShell 7.4 or later.
+- Docker Desktop with Linux containers for Compose and SQL Server Developer.
+- Microsoft Edge for the configured Playwright browser checks.
+
+## Run the bootstrap stack
+
+From repository root:
+
+```powershell
+pwsh -File scripts/Initialize-DevelopmentEnvironment.ps1
+docker compose up --build -d
+node scripts/Verify-Bootstrap.mjs
+```
+
+The initializer creates ignored certificates in `certs/` and a random SQL password
+in ignored `.env`, preserving existing files. It does not install an SDK or change
+certificate trust by default. The temporary CA signing key is discarded after
+leaf generation; leaf private keys remain in the restricted ignored directory.
+Never use these development certificates/credentials for production.
+
+Default addresses are client `https://localhost:4200`, Backend
+`https://localhost:5001`, Agent `https://localhost:5002`, and SQL on
+`localhost,14333`. Set `CLIENT_HTTPS_PORT` in `.env` if 4200 is already occupied;
+the current local verification uses **4300**. Compose updates Backend CORS from
+that setting. Nginx serves only the Angular SPA; requests go directly to Backend.
+
+Browser/native Windows clients require explicit trust of the generated local CA.
+The initializer's optional `-Trust` switch imports **only** `certs/ca.crt` into
+`Cert:\CurrentUser\Root`. This persistent user security-setting change was
+explicitly approved and completed on 26 November 2026; production browser tests
+now pass with normal TLS validation. Trust is specific to the current Windows
+user; another machine/user needs its own deliberate setup. Do not bypass TLS
+validation. The Node bootstrap verifier uses an explicit CA for its own requests.
+
+```powershell
+docker compose ps
+docker compose logs --tail 50 backend agent
+docker compose stop
+```
+
+`stop` preserves SQL/Agent/key volumes. No automatic reset or data deletion is
+performed. Brokers are not needed or started by this bootstrap configuration.
+
+## Native development
+
+Restore the pinned EF tool with `dotnet tool restore`. Configure Backend through
+user secrets or environment variables: `Backend:SqlConnectionString` must name
+a database with `Encrypt=True;TrustServerCertificate=False`, and
+`Backend:AllowedOrigins:0` must be the exact client HTTPS origin. Configure
+`Delivery:BackendUrl` for Agent. Missing/insecure settings fail startup.
+
+Launch each application in its own terminal from root:
+
+```powershell
+dotnet run --project server/FieldEventManagement.Backend
+dotnet run --project server/FieldEventManagement.Agent
+cd client
+npm ci
+npm start
+```
+
+The native .NET HTTPS profiles use the configured ASP.NET development certificate;
+their certificate trust and SQL CA trust must be provisioned before native HTTPS
+acceptance. Angular uses the generated `certs/server.crt` and `.key`. Public API
+address is configured in `client/public/runtime-config.json`; it contains no
+secrets. Operational limits live in Agent `appsettings.json` and use normal
+configuration overrides. Native and Compose trust are separate acceptance checks.
+
+## Verification
+
+```powershell
+dotnet restore FieldEventManagement.slnx --locked-mode
+dotnet build FieldEventManagement.slnx --no-restore
+dotnet test FieldEventManagement.slnx --no-build
+npm ci --prefix client
+npm run verify --prefix client
+node scripts/Verify-Bootstrap.mjs
+pwsh -File scripts/Verify-DotNetLint.ps1
+node scripts/Verify-FrontendLint.mjs
+dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
+```
+
+`npm run verify` runs strict lint, Angular type checking, unit tests and production
+build. .NET tests cover configuration boundaries, host/OpenAPI discovery, selected
+package APIs and a real HTTP/2 gRPC fixture with certificate trust checks. Its
+test-certificate trust is isolated to the test client, not a global TLS bypass.
+The gRPC fixture is not Backend ingestion acceptance.
+
+Run `npm run test:browser --prefix client` against the running production stack
+after the production build (`npm run build --prefix client`) and certificate
+setup. Set `FIELD_EVENTS_CLIENT_URL` for a different client port. Browser checks
+cover connection, SPA deep links, keyboard entry, service-worker registration,
+HTTP cache/security headers and a real two-version deployment. They do not
+establish event or authentication flows.
+
+## Application updates and caching
+
+The worker prefetches versioned app-shell assets and lazily caches optional media.
+When a new version is downloaded, an accessible prompt lets the user save their
+work and click **Reload**; the application does not force an automatic reload or
+activate a new version beneath an existing tab. Subscriptions end with the
+Angular injector. Unrecoverable versions also offer a recovery reload; failed
+downloads keep the current working session.
+
+`ngsw.json`, `ngsw-worker.js`, `index.html` and `runtime-config.json` return
+`Cache-Control: no-cache, no-store, must-revalidate` while retaining CSP and other
+security headers. `dataGroups` is explicitly empty: no private API/identity data
+or runtime configuration is cached by the worker. The offline technician bonus
+remains design only; a future public-data cache requires a separate policy.
+
+Angular lint covers application/tests, templates, browser tests and Playwright
+configuration with zero warnings and no inline suppressions. .NET uses SDK
+Roslyn recommended analyzers and selected strict diagnostics with warnings as
+errors; CI also verifies formatting. The two negative probes above prove these
+gates reject unsafe snippets rather than merely checking configuration text.
+
+CI builds .NET and Angular independently. Package locks are committed inputs;
+newly generated locks are reviewed alongside package changes. No changes are
+automatically committed or published.
+
+## AI assistance
+
+Codex assisted with planning, scaffolding, package compatibility checks and test
+implementation. Initial dependency pins were checked against actual restore
+constraints; the protobuf pin was corrected after a reported downgrade. Strict
+lint findings were fixed without suppressions. Container startup, production
+frontend build and SQL TLS connectivity were verified separately from business
+acceptance; authentication and push behavior have not been claimed as tested.

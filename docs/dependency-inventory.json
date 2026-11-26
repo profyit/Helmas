@@ -1,0 +1,272 @@
+[
+  {
+    "ecosystem": "NuGet",
+    "name": "Carter",
+    "version": "10.0.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "FluentValidation.DependencyInjectionExtensions",
+    "version": "12.2.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Stateless",
+    "version": "5.21.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.AspNetCore.OpenApi",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.EntityFrameworkCore.SqlServer",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.EntityFrameworkCore.Sqlite",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.EntityFrameworkCore.Design",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.AspNetCore.Identity.EntityFrameworkCore",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "OpenIddict.AspNetCore",
+    "version": "7.9.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "OpenIddict.EntityFrameworkCore",
+    "version": "7.9.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Grpc.AspNetCore",
+    "version": "2.85.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Grpc.Net.ClientFactory",
+    "version": "2.85.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Grpc.Tools",
+    "version": "2.85.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Google.Protobuf",
+    "version": "3.36.2",
+    "license": "BSD-3-Clause"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.AspNetCore.Mvc.Testing",
+    "version": "10.0.15",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Microsoft.NET.Test.Sdk",
+    "version": "18.12.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "xunit",
+    "version": "2.9.3",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "xunit.runner.visualstudio",
+    "version": "4.0.1",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/cdk",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/common",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/compiler",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/core",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/forms",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/material",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/platform-browser",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/router",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/service-worker",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@microsoft/signalr",
+    "version": "10.0.11",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "ag-grid-angular",
+    "version": "36.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "ag-grid-community",
+    "version": "36.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "angular-oauth2-oidc",
+    "version": "22.0.2",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "bootstrap",
+    "version": "5.3.9",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "rxjs",
+    "version": "7.8.2",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "tslib",
+    "version": "2.9.1",
+    "license": "0BSD"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/build",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/cli",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@angular/compiler-cli",
+    "version": "22.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@playwright/test",
+    "version": "1.65.1",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "angular-eslint",
+    "version": "22.8.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "eslint",
+    "version": "10.15.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "jsdom",
+    "version": "31.0.1",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "prettier",
+    "version": "3.10.1",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "typescript",
+    "version": "6.0.3",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "typescript-eslint",
+    "version": "8.74.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "vitest",
+    "version": "5.1.2",
+    "license": "MIT"
+  }
+]

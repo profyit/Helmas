@@ -43,6 +43,28 @@ versions, import names, global bans or deprecated-API assumptions.
   injector/lifecycle. Use production-build browser checks for service workers and
   deployment routes. Mocks do not prove authentication or real delivery.
 
+## Enforced lint and update practices
+
+The executable rule owner is [`client/eslint.config.mjs`](../../../client/eslint.config.mjs).
+It applies type-aware strict TypeScript checks to application code, tests and
+browser tooling, plus Angular template accessibility/control-flow checks. Enforce
+OnPush, signal/inject conventions, type-only imports, explicit function return
+types and promise safety. Inline ESLint configuration and TypeScript suppression
+comments must not conceal errors; `npm run lint --prefix client` fails on warnings.
+Compiler/template strictness is owned by the client's tsconfig files. CI also
+runs [`Verify-FrontendLint.mjs`](../../../scripts/Verify-FrontendLint.mjs) to prove
+unsafe code and attempted inline suppression are rejected.
+
+For service-worker updates, versioned assets belong in `assetGroups`; choose
+prefetch/lazy behavior according to their actual use. Observe `SwUpdate` with
+injector-bound cleanup and offer a user-confirmed full reload on `VERSION_READY`
+rather than silently activating code underneath an active session. Test failed
+installation and unrecoverable-state behavior separately. Keep private API,
+identity/token and runtime-configuration responses out of static caches; any
+future `dataGroups` policy needs an explicit data/privacy/staleness contract.
+Verify actual server/CDN cache headers for update manifests and worker scripts
+and preserve security headers when adding cache-specific location rules.
+
 ## Official documentation and best-practice references
 
 Read the relevant topic before introducing or changing its behavior. Angular's
@@ -62,6 +84,8 @@ references do not authorize package upgrades or additional application scope.
 | HTTP behavior tests | [HTTP testing](https://angular.dev/guide/http/testing): request assertions, controlled responses and failure paths; supplement with real integration tests |
 | Deployment | [Angular deployment](https://angular.dev/tools/cli/deployment): production output, routing fallback and hosting requirements |
 | Service-worker notifications | [Push notifications](https://angular.dev/ecosystem/service-workers/push-notifications): payloads and notification-click operations |
+| Service-worker updates | [Communicating with the worker](https://angular.dev/ecosystem/service-workers/communications): ready versions, reload prompts and unrecoverable states |
+| Asset/data cache policy | [Worker configuration](https://angular.dev/ecosystem/service-workers/config): asset groups, update modes and explicit data-cache strategies |
 | Supported dependency combinations | [Version compatibility](https://angular.dev/reference/versions): Angular requirements for Node.js, TypeScript and RxJS |
 | Safe upgrades | [Keeping up-to-date](https://angular.dev/update): supported update tools and migration guidance |
 | TypeScript correctness | [TypeScript strict checking](https://www.typescriptlang.org/tsconfig/strict.html): strict-mode guarantees and the effect of compiler upgrades |

@@ -11,7 +11,7 @@ public sealed class HostSmokeTests
     {
         await using var factory = CreateFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        var response = await client.GetAsync("/health/live", CancellationToken.None);
+        using var response = await client.GetAsync("/health/live", CancellationToken.None);
         response.EnsureSuccessStatusCode();
         Assert.Contains("FieldEventManagement.Backend", await response.Content.ReadAsStringAsync(CancellationToken.None));
     }
@@ -25,11 +25,18 @@ public sealed class HostSmokeTests
         Assert.Contains("/health/live", response);
     }
 
-    private static WebApplicationFactory<Program> CreateFactory() => new WebApplicationFactory<Program>()
-        .WithWebHostBuilder(builder => builder.UseEnvironment("Development")
-            .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Backend:SqlConnectionString"] = "Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
-                ["Backend:AllowedOrigins:0"] = "https://localhost:4200"
-            })));
+    private static WebApplicationFactory<Program> CreateFactory() => new TestBackendFactory();
+
+    private sealed class TestBackendFactory : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Development")
+                .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Backend:SqlConnectionString"] = "Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
+                    ["Backend:AllowedOrigins:0"] = "https://localhost:4200"
+                }));
+        }
+    }
 }

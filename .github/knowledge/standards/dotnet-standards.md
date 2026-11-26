@@ -42,6 +42,22 @@ use only APIs supported by the pinned SDK and installed dependencies.
 - Verify actual emitted serialization/HTTP contracts. Use source generation,
   specialized collections and other optimizations when a concrete need warrants it.
 
+## Enforced Roslyn checks
+
+[`Directory.Build.props`](../../../Directory.Build.props) enables the SDK's
+Roslyn analyzers at `latest-recommended`, build/live analysis, code-style checks
+and warnings-as-errors. The SDK version remains pinned. Additional diagnostic
+severity/style ownership is in [`.editorconfig`](../../../.editorconfig), including
+disposal, cancellation forwarding, exception rethrow and weak-cryptography checks.
+Fix violations in their owner; do not add suppressions to make a build pass.
+
+Run `dotnet build FieldEventManagement.slnx -c Release`,
+`dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` and the
+relevant test suite. CI runs these gates and
+[`Verify-DotNetLint.ps1`](../../../scripts/Verify-DotNetLint.ps1), whose isolated
+negative fixture must fail with CA2016. Use SDK-shipped analyzers rather than
+adding a redundant analyzer package without a concrete need.
+
 ## Official documentation and best-practice references
 
 Read the relevant topic before introducing or changing its behavior. Microsoft
@@ -61,6 +77,7 @@ standards; they do not authorize framework upgrades or additional architecture.
 | Database retry correctness | [EF Core connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency): execution strategies, explicit transactions and uncertain commits |
 | Maintainable unit tests | [Unit testing best practices](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices): readable, isolated and resilient behavioral tests |
 | Automated code quality | [.NET code analysis](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview): compiler/platform analyzers and diagnostic configuration |
+| Analyzer enforcement | [Code analysis configuration](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-options): analysis modes and per-rule severity |
 
 References checked against official documentation on 26 November 2026. Recheck
 version-specific recommendations when dependencies change; do not infer that

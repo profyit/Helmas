@@ -24,4 +24,16 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
-None recorded. AutoAgent's project incidents were deliberately excluded.
+### Cache-specific Nginx locations can remove inherited security headers — 2026-11-26
+
+- Subjects: frontend, deployment, security; paths: `client/nginx.conf`,
+  `client/security-headers.conf`, `client/e2e/workspace.spec.ts`.
+- Cause/impact: defining a location-level `add_header Cache-Control` replaces
+  inherited `add_header` directives under the pinned Nginx inheritance behavior,
+  so update/configuration responses lose CSP and other security headers.
+- Prevention: keep security headers in one include and include it in every
+  location that defines its own headers; verify cache and security headers on
+  actual responses. Do not assume inheritance features from a newer Nginx release.
+- Evidence: production browser regression asserts cache-control, CSP and
+  nosniff for manifest, worker, index and runtime configuration responses.
+  See [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header).
