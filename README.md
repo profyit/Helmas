@@ -161,6 +161,48 @@ package APIs and a real HTTP/2 gRPC fixture with certificate trust checks. Its
 test-certificate trust is isolated to the test client, not a global TLS bypass.
 The gRPC fixture is not Backend ingestion acceptance.
 
+OpenIddict compatibility tests run in the normal .NET suite. They host the real
+issuer/validation middleware in ASP.NET TestServer, backed by a disposable
+SQLite store and ephemeral keys. They check discovery/public JWKS, client
+credentials, signed JWT validation and rejection of bad credentials, scopes,
+missing tokens and tampered signatures. This is an in-process package check,
+not application login, SQL-backed identity or network TLS acceptance.
+
+```powershell
+dotnet test tests/FieldEventManagement.Backend.Tests -c Release --filter FullyQualifiedName~OpenIddictCompatibilityTests
+```
+
+The generated Angular SDK compatibility check uses released OpenAPI Generator
+7.27.0, pinned by image digest. From repository root with Backend running:
+
+```powershell
+New-Item -ItemType Directory -Force -Path artifacts,client/.angular/api-compatibility
+Invoke-WebRequest -Uri https://localhost:5001/openapi/v1.json -OutFile artifacts/backend-openapi.json
+$workspacePath = (Get-Location).Path
+$generatorImage = 'openapitools/openapi-generator-cli:v7.27.0@sha256:949efd0d5cf3c093ef169887b2ebe0879ee2e8074b6476264232ce4fd8ef46d0'
+docker run --rm `
+  --mount "type=bind,source=$workspacePath/artifacts/backend-openapi.json,target=/input/openapi.json,readonly" `
+  --mount "type=bind,source=$workspacePath/client/.angular/api-compatibility,target=/output" `
+  $generatorImage generate -i /input/openapi.json -g typescript-angular -o /output `
+  --additional-properties=ngVersion=22.3.0,tsVersion=6.0.3,npmName=@field-event-management/api-client,providedInRoot=true,hideGenerationTimestamp=true
+cd client
+npx prettier --plugin=prettier-plugin-organize-imports --write '.angular/api-compatibility/**/*.ts'
+npx tsc --ignoreConfig --noEmit --strict --isolatedModules --importHelpers --noUncheckedSideEffectImports `
+  --noImplicitOverride --noPropertyAccessFromIndexSignature --noImplicitReturns --noFallthroughCasesInSwitch `
+  --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noUnusedLocals --noUnusedParameters --skipLibCheck `
+  --experimentalDecorators --target ES2022 --module preserve --moduleResolution bundler .angular/api-compatibility/index.ts
+```
+
+The standard Prettier plugin invokes TypeScript's Organize Imports action to
+remove unused imports emitted by upstream templates. No custom templates,
+manual generated-code edits or application compiler/lint exceptions are used.
+The generator's OpenAPI 3.1 support is labeled beta; the current liveness schema
+passes, and later business schemas require their own generation checks. Upstream
+generated code retains its own annotations and is not owned application source.
+The disposable generated SDK and HTTP test were removed after verification;
+production SDK generation/integration belongs to Phase 4. Do not mount `.env`,
+certificate keys or the whole repository into the generator container.
+
 Cross-service deployment checks live under `Integration/` in Backend.Tests,
 using standard xUnit facts, theories, traits and a class fixture. CI selects
 `Category!=Integration` so it does not require a running Compose stack. After

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Stateless;
+using Stateless.Graph;
 
 namespace FieldEventManagement.Backend.Tests;
 
@@ -11,6 +12,9 @@ public sealed class DependencyCompatibilityTests
         var machine = new StateMachine<string, string>("New");
         machine.Configure("New").Permit("Assign", "Assigned");
         Assert.Contains("Assign", machine.PermittedTriggers);
+        var graph = UmlDotGraph.Format(machine.GetInfo());
+        Assert.Contains("digraph", graph);
+        Assert.Contains("Assign", graph);
         machine.Fire("Assign");
         Assert.Equal("Assigned", machine.State);
         Assert.Throws<InvalidOperationException>(() => machine.Fire("Assign"));
@@ -24,5 +28,4 @@ public sealed class DependencyCompatibilityTests
         Assert.False((await validator.ValidateAsync("")).IsValid);
         Assert.True((await validator.ValidateAsync("valid")).IsValid);
     }
-
 }

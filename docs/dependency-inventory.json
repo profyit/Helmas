@@ -274,5 +274,17 @@
     "name": "@types/node",
     "version": "24.19.4",
     "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "prettier-plugin-organize-imports",
+    "version": "4.3.0",
+    "license": "MIT"
+  },
+  {
+    "ecosystem": "Tool",
+    "name": "OpenAPI Generator Docker CLI",
+    "version": "7.27.0",
+    "license": "Apache-2.0"
   }
 ]
