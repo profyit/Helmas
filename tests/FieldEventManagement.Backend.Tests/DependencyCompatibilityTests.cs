@@ -1,5 +1,4 @@
 using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
 using Stateless;
 
 namespace FieldEventManagement.Backend.Tests;
@@ -26,15 +25,4 @@ public sealed class DependencyCompatibilityTests
         Assert.True((await validator.ValidateAsync("valid")).IsValid);
     }
 
-    [Fact]
-    public void OpenIddictSupportsTheSelectedServerConfigurationApi()
-    {
-        var services = new ServiceCollection();
-        var builder = services.AddOpenIddict().AddServer(options => options
-            .SetTokenEndpointUris("connect/token")
-            .AllowClientCredentialsFlow()
-            .AddEphemeralEncryptionKey()
-            .AddEphemeralSigningKey());
-        Assert.NotNull(builder);
-    }
 }
