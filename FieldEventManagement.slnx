@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/server/">
+    <Project Path="server/FieldEventManagement.Agent/FieldEventManagement.Agent.csproj" />
+    <Project Path="server/FieldEventManagement.Backend/FieldEventManagement.Backend.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FieldEventManagement.Agent.Tests/FieldEventManagement.Agent.Tests.csproj" />
+    <Project Path="tests/FieldEventManagement.Backend.Tests/FieldEventManagement.Backend.Tests.csproj" />
+  </Folder>
+</Solution>

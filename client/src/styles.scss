@@ -1,0 +1,10 @@
+@use '@angular/material' as mat;
+@use 'bootstrap/scss/bootstrap-grid';
+@use 'bootstrap/scss/bootstrap-utilities';
+
+html {
+  @include mat.theme((color: (primary: mat.$cyan-palette, tertiary: mat.$blue-palette), typography: Arial, density: 0));
+  color-scheme: light;
+}
+body { margin: 0; font-family: Arial, sans-serif; font-size: 1rem; color: #172f39; background: #f4f7fa; }
+* { box-sizing: border-box; }

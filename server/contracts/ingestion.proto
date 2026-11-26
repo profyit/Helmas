@@ -1,0 +1,43 @@
+syntax = "proto3";
+option csharp_namespace = "FieldEventManagement.Contracts.Grpc";
+package field_events.v1;
+
+service Ingestion {
+  rpc SubmitEvent (EventEnvelope) returns (EventReceipt);
+}
+
+message EventEnvelope {
+  string message_id = 1;
+  string source_id = 2;
+  string external_event_id = 3;
+  string type = 4;
+  string title = 5;
+  optional string description = 6;
+  optional string location_label = 7;
+  optional sint64 latitude_microdegrees = 8;
+  optional sint64 longitude_microdegrees = 9;
+  Priority priority = 10;
+  string occurred_at_utc = 11;
+  int32 schema_version = 12;
+}
+
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_LOW = 1;
+  PRIORITY_NORMAL = 2;
+  PRIORITY_HIGH = 3;
+  PRIORITY_CRITICAL = 4;
+}
+
+message EventReceipt {
+  string event_id = 1;
+  string accepted_message_id = 2;
+  string persisted_at_utc = 3;
+  ReceiptDisposition disposition = 4;
+}
+
+enum ReceiptDisposition {
+  RECEIPT_DISPOSITION_UNSPECIFIED = 0;
+  RECEIPT_DISPOSITION_CREATED = 1;
+  RECEIPT_DISPOSITION_ALREADY_ACCEPTED = 2;
+}

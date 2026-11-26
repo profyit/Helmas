@@ -1,0 +1,13 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+certs
+secrets
+.env
+.env.*
+!.env.example
+artifacts
+TestResults

@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)**/*.cs" LinkBase="Contracts" />
+    <Protobuf Include="$(MSBuildThisFileDirectory)ingestion.proto" GrpcServices="$(ContractGrpcServices)" />
+  </ItemGroup>
+</Project>
