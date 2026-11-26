@@ -420,8 +420,9 @@ Angular 22 standalone, English UI, role-based lazy loading. Root `client/` owns 
 ### Application version updates and cache boundaries
 
 Public client configuration is selected at build time from
-`client/src/environments/environment.ts` or `environment.production.ts`; the
-production build uses an Angular file replacement. Changing endpoint values
+`client/src/environments/environment.ts` or `environment.development.ts`; the
+development build uses an Angular file replacement; the default file targets
+production. Changing endpoint values
 requires rebuilding the client, and these files contain no secrets. Each .NET
 host uses `appsettings.json` plus Development/Production JSON overrides and
 higher-priority environment/user-secret providers. Required production values

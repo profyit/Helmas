@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <ContractGrpcServices>Client</ContractGrpcServices>
     <UserSecretsId>FieldEventManagement.Agent</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
@@ -12,5 +11,7 @@
     <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
     <PackageReference Include="Google.Protobuf" />
   </ItemGroup>
-  <Import Project="../contracts/Contracts.props" />
+  <ItemGroup>
+    <Protobuf Include="../contracts/ingestion.proto" GrpcServices="Client" />
+  </ItemGroup>
 </Project>

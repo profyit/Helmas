@@ -13,7 +13,7 @@ jobs:
       - run: dotnet restore FieldEventManagement.slnx --locked-mode
       - run: dotnet build FieldEventManagement.slnx --no-restore -c Release
       - run: dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
-      - run: dotnet test FieldEventManagement.slnx --no-build -c Release
+      - run: dotnet test FieldEventManagement.slnx --no-build -c Release --filter "Category!=Integration"
   angular:
     runs-on: ubuntu-latest
     defaults:

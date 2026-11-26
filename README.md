@@ -53,7 +53,7 @@ The initializer's optional `-Trust` switch imports **only** `certs/ca.crt` into
 explicitly approved and completed on 26 November 2026; production browser tests
 now pass with normal TLS validation. Trust is specific to the current Windows
 user; another machine/user needs its own deliberate setup. Do not bypass TLS
-validation. The Node bootstrap verifier uses an explicit CA for its own requests.
+validation. Deployment tests use an explicit CA for their own requests.
 
 ```powershell
 docker compose ps
@@ -85,8 +85,8 @@ npm start
 The native .NET HTTPS profiles use the configured ASP.NET development certificate;
 their certificate trust and SQL CA trust must be provisioned before native HTTPS
 acceptance. Angular uses the generated `certs/server.crt` and `.key`. Public API
-address is configured in `client/src/environments/environment.ts` (development)
-or `environment.production.ts` (production), selected by Angular file replacements.
+address is configured in `client/src/environments/environment.ts` (production)
+or `environment.development.ts` (development), selected by Angular file replacements.
 These are public build-time values; changing them requires rebuilding Angular.
 Both .NET hosts load `appsettings.json` plus `appsettings.Development.json` or
 `appsettings.Production.json`, then higher-priority user secrets/environment
@@ -98,7 +98,7 @@ and Compose trust are separate acceptance checks.
 ```powershell
 dotnet restore FieldEventManagement.slnx --locked-mode
 dotnet build FieldEventManagement.slnx --no-restore
-dotnet test FieldEventManagement.slnx --no-build
+dotnet test FieldEventManagement.slnx --no-build --filter "Category!=Integration"
 npm ci --prefix client
 npm run verify --prefix client
 dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
@@ -110,20 +110,19 @@ package APIs and a real HTTP/2 gRPC fixture with certificate trust checks. Its
 test-certificate trust is isolated to the test client, not a global TLS bypass.
 The gRPC fixture is not Backend ingestion acceptance.
 
-Live bootstrap checks now live under `Integration/` in the existing .NET test
-projects. They are skipped during ordinary unit-test runs unless explicitly
-enabled, so CI unit tests do not require a running Compose stack. After starting
-Compose, run them using the normal test runner:
+Cross-service deployment checks live under `Integration/` in Backend.Tests,
+using standard xUnit facts, theories, traits and a class fixture. CI selects
+`Category!=Integration` so it does not require a running Compose stack. After
+starting Compose, run the deployment checks with VSTest's standard settings file:
 
 ```powershell
-$env:FIELD_EVENTS_BOOTSTRAP_TESTS = '1'
-$env:FIELD_EVENTS_BACKEND_URL = 'https://localhost:5001'
-$env:FIELD_EVENTS_AGENT_URL = 'https://localhost:5002'
-$env:FIELD_EVENTS_CLIENT_URL = 'https://localhost:4300'
-dotnet test FieldEventManagement.slnx --filter Category=Bootstrap
+dotnet test tests/FieldEventManagement.Backend.Tests -c Release --settings .runsettings --filter "Category=Integration"
 ```
 
-Use your configured client port. These integration tests check real health/SQL
+Use your configured client port in `.runsettings`; only test endpoints belong
+there. The public CA is copied to the test output through a standard MSBuild
+`None` item; tests never search parent directories for repository files. These
+integration tests check real health/SQL
 connectivity, CORS, client deep links/manifest and TLS trust/hostname rejection;
 they do not replace domain tests or establish business-flow acceptance.
 

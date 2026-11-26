@@ -7,6 +7,6 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../server/FieldEventManagement.Backend/FieldEventManagement.Backend.csproj" />
     <Using Include="Xunit" />
-    <Compile Include="../Support/*.cs" LinkBase="Support" />
+    <None Include="../../certs/ca.crt" Link="Certificates/ca.crt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../certs/ca.crt')" />
   </ItemGroup>
 </Project>

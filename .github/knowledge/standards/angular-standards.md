@@ -6,6 +6,13 @@ versions, import names, global bans or deprecated-API assumptions.
 
 - Enable strict TypeScript and Angular template checking. Fix unsafe models and
   missing checks rather than adding `any`, assertions or suppression comments.
+- Prefer Angular CLI builders, generated configuration names and default paths.
+  Use `environment.ts` for production and CLI `fileReplacements` for development.
+  Import these trusted build-time values directly; do not add runtime loaders,
+  configuration services or validation suites unless external runtime input
+  actually requires them. Use the CLI unit-test builder and colocated `.spec.ts`
+  files; Playwright owns browser tests. Separate Node tooling tsconfig settings
+  only where browser and Node types require different compilation contexts.
 - Organize by feature and use descriptive names. Keep a component's TypeScript,
   template, styles and tests together; reuse existing owners before creating
   generic helpers. Follow the official Angular style guide.
@@ -84,6 +91,7 @@ references do not authorize package upgrades or additional application scope.
 | Unit and component tests | [Angular testing](https://angular.dev/guide/testing): framework-aware setup and tests compatible with the selected version |
 | HTTP behavior tests | [HTTP testing](https://angular.dev/guide/http/testing): request assertions, controlled responses and failure paths; supplement with real integration tests |
 | Deployment | [Angular deployment](https://angular.dev/tools/cli/deployment): production output, routing fallback and hosting requirements |
+| Build environments | [CLI environments](https://angular.dev/tools/cli/environments): generated environment names and configuration-specific replacements |
 | Service-worker notifications | [Push notifications](https://angular.dev/ecosystem/service-workers/push-notifications): payloads and notification-click operations |
 | Service-worker updates | [Communicating with the worker](https://angular.dev/ecosystem/service-workers/communications): ready versions, reload prompts and unrecoverable states |
 | Asset/data cache policy | [Worker configuration](https://angular.dev/ecosystem/service-workers/config): asset groups, update modes and explicit data-cache strategies |

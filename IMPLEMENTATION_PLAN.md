@@ -393,10 +393,10 @@ is metadata review, not a full transitive dependency/security audit.
 |---|---|
 | ✅ .NET build | `dotnet build FieldEventManagement.slnx`: passed, zero warnings/errors; two application hosts and separate host-specific tests |
 | ✅ Locked dependencies | `dotnet restore FieldEventManagement.slnx --locked-mode` and `dotnet tool restore`: passed; EF tool 10.0.15 |
-| .NET verification | ✅ `dotnet test FieldEventManagement.slnx --no-build -c Release` with FIELD_EVENTS_BOOTSTRAP_TESTS=1 and explicit service URLs: 39 passed (Backend 26, Agent 13), including environment-file and migrated integration coverage; ordinary unit/host run passes 30 checks and skips the opt-in Bootstrap theory/fact groups |
-| Frontend verification | ✅ `npm run verify --prefix client`: strict lint/typecheck, 17 tests in 4 files and production build; environment validation, Material/Signal Forms, Community grid and update lifecycle/teardown tested; bundle 455.00 kB raw; development build also passes with isolated artifacts output |
+| .NET verification | ✅ `dotnet test FieldEventManagement.slnx --no-build -c Release --filter "Category!=Integration"`: 30 passed (Backend 19, Agent 11), zero skipped. `dotnet test tests/FieldEventManagement.Backend.Tests --no-build -c Release --settings .runsettings --filter "Category=Integration"`: 9 deployment checks passed, zero skipped; 39 total. Standard xUnit fixtures/traits replace custom attributes and enable flags |
+| Frontend verification | ✅ `npm run verify --prefix client`: strict lint/typecheck, 9 tests in 3 files and production build; Material/Signal Forms, Community grid, connection behavior and update lifecycle/teardown tested; bundle 454.29 kB raw. Development build passes. Eight tests for the removed runtime environment wrapper were retired; CLI environment files are compile-time inputs |
 | ✅ Containers | `docker compose config --quiet` and `docker compose up --build -d`: passed after configuring client port 4300 in ignored `.env` because 4200 was in use; all three application images built and all four runtime services started |
-| ✅ Real encrypted bootstrap | Migrated into the existing .NET test projects under Integration/BootstrapEnvironmentTests.cs; opt-in Category=Bootstrap runs Backend/Agent readiness, client deep links/manifest, CORS and untrusted/wrong-host TLS checks through dotnet test; the standalone MJS probe is removed |
+| ✅ Real encrypted bootstrap | Backend.Tests/Integration/DeploymentTests.cs owns cross-service deployment checks with IClassFixture, ordinary Fact/Theory attributes and Category=Integration; endpoints use VSTest .runsettings and the public CA uses a standard MSBuild test-output item. Covers Backend/Agent readiness, client deep links/manifest, CORS and untrusted/wrong-host TLS rejection, without repository-root searches or standalone probe runners |
 | ✅ Browser trust and verification | User explicitly approved importing `certs/ca.crt` into CurrentUser Root; import completed, thumbprint `C7B340DD5CE4F333C047F4C9328805EE39E43F41`. `npm run test:browser --prefix client`: 5 passed, normal Edge TLS validation; includes actual worker two-version rollout and HTTP cache/security headers. Native ASP.NET certificate trust remains separate and unverified |
 | ✅ Strict lint enforcement | `dotnet build FieldEventManagement.slnx --no-restore -c Release` and `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore`: SDK Roslyn recommended/style/disposal/cancellation/security checks and warnings-as-errors; Angular uses normal npm lint/typecheck. Auxiliary PowerShell/MJS lint probes and their CI steps are removed; rules remain enabled |
 
@@ -407,6 +407,25 @@ TLS, pending native-host checks, expired-certificate cases and full auth/hub pat
 validation coverage but still needs its complete process-start/feature matrix.
 V03–V06 and overall A01–A38 acceptance remain pending; A37/A38 specifically pass
 for the current bootstrap scope. Phase 0 is not marked complete.
+
+**Framework-convention audit:** ✅ completed for the current bootstrap. Angular
+uses the CLI application/unit-test builders, default production `environment.ts`
+and development file replacement, direct imports and colocated `.spec.ts` files.
+Service-worker options use Angular's documented DI token and provider factory,
+with its default registration strategy; no application options subclass is needed.
+Both server projects declare ordinary `Protobuf` items referencing the single
+contract source; the custom `Contracts.props` import/property is removed.
+SDK Roslyn, central package management, environment appsettings, xUnit and
+Playwright keep their existing standard runners/configuration formats.
+All three Docker images build successfully after this audit; both .NET Docker
+builds copy the root `.editorconfig` before publishing, preserving the same
+diagnostic severities as local builds. Running containers were not replaced.
+`tsconfig.tooling.json` is an ordinary TypeScript project needed to isolate Node
+tooling types from browser code. The TLS initializer, SQL/Nginx configuration
+and two-release browser fixture remain because they exercise/provision actual
+deployment requirements; no framework replacement provides those behaviors.
+The dependency inventory remains license-review evidence, not a configuration
+loader or dependency-version authority; standard lockfiles own resolved versions.
 
 **Current behavior limits:** Backend readiness probes `master` connectivity only,
 not a migrated domain schema; Agent has no durable ingestion and deliberately

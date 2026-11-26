@@ -7,6 +7,5 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../server/FieldEventManagement.Agent/FieldEventManagement.Agent.csproj" />
     <Using Include="Xunit" />
-    <Compile Include="../Support/*.cs" LinkBase="Support" />
   </ItemGroup>
 </Project>

@@ -4,6 +4,13 @@ Apply [clean-code standards](clean-code-standards.md). Framework versions,
 persistence choices and service topology belong to the application's design;
 use only APIs supported by the pinned SDK and installed dependencies.
 
+- Prefer SDK conventions: project files, `Directory.Build.props`,
+  `Directory.Packages.props`, `.editorconfig`, `appsettings.{Environment}.json`
+  and standard MSBuild items. Use ordinary xUnit facts/theories, traits,
+  fixtures and VSTest `.runsettings` rather than custom attributes, enable flags,
+  probe runners or linked test-source trees. Copy required public test assets
+  into test output through MSBuild; never search ancestor directories for a
+  repository root. Retain custom infrastructure only for a concrete unmet need.
 - Enable nullable reference analysis and appropriate analyzers. Treat warnings
   as errors for owned code; fix causes rather than hiding diagnostics.
 - Use truthful nullable types and narrow cohesive classes. Use records/classes
@@ -76,6 +83,8 @@ standards; they do not authorize framework upgrades or additional architecture.
 | Efficient persistence reads | [EF Core efficient querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying): indexes, projections, bounded results and loading strategies |
 | Database retry correctness | [EF Core connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency): execution strategies, explicit transactions and uncertain commits |
 | Maintainable unit tests | [Unit testing best practices](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices): readable, isolated and resilient behavioral tests |
+| Test configuration | [VSTest runsettings](https://learn.microsoft.com/en-us/visualstudio/test/configure-unit-tests-by-using-a-dot-runsettings-file): standard endpoint/environment settings |
+| Test lifetimes | [xUnit shared context](https://xunit.net/docs/shared-context): constructor cleanup and class/collection fixtures |
 | Automated code quality | [.NET code analysis](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview): compiler/platform analyzers and diagnostic configuration |
 | Analyzer enforcement | [Code analysis configuration](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-options): analysis modes and per-rule severity |
 
