@@ -268,5 +268,11 @@
     "name": "vitest",
     "version": "5.1.2",
     "license": "MIT"
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@types/node",
+    "version": "24.19.4",
+    "license": "MIT"
   }
 ]

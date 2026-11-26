@@ -67,7 +67,6 @@ test('a real service-worker deployment prompts before reloading into the new ver
       const requests = await Promise.all((await caches.keys()).map(async key => (await caches.open(key)).keys()));
       return requests.flat().map(request => new URL(request.url).pathname);
     });
-    expect(cachedUrls).not.toContain('/runtime-config.json');
     expect(cachedUrls.some(path => path.startsWith('/api/') || path.startsWith('/connect/'))).toBe(false);
   } finally {
     server.closeAllConnections();

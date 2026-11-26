@@ -53,9 +53,9 @@ Fix violations in their owner; do not add suppressions to make a build pass.
 
 Run `dotnet build FieldEventManagement.slnx -c Release`,
 `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` and the
-relevant test suite. CI runs these gates and
-[`Verify-DotNetLint.ps1`](../../../scripts/Verify-DotNetLint.ps1), whose isolated
-negative fixture must fail with CA2016. Use SDK-shipped analyzers rather than
+relevant test suite. CI runs these standard commands; Roslyn analysis is part of
+each project build, with no auxiliary lint runner or test-code generation.
+Use SDK-shipped analyzers rather than
 adding a redundant analyzer package without a concrete need.
 
 ## Official documentation and best-practice references

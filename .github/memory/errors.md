@@ -35,5 +35,5 @@ or security bypasses.
   location that defines its own headers; verify cache and security headers on
   actual responses. Do not assume inheritance features from a newer Nginx release.
 - Evidence: production browser regression asserts cache-control, CSP and
-  nosniff for manifest, worker, index and runtime configuration responses.
+  nosniff for manifest, worker and index responses.
   See [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header).

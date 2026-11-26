@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 1.4 — explicit server/client layout and project names
+**Version:** 1.6 — environment configuration and implementation tracking
 
 **Date:** 26 November 2026  
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** implementation started; Phase 0 bootstrap is partially verified. The two .NET hosts, Angular connection shell, configuration validation, protobuf generation, CI and TLS Compose setup exist. Builds, unit/host checks, a real gRPC TLS fixture and container SQL connectivity have been exercised. Browser trust/QA and remaining compatibility checks are pending; domain persistence, real identity flows, durable ingestion, business workflows and notifications are not implemented. See the implementation plan's bootstrap evidence; diagrams below describe the intended final system rather than current runtime coverage. Business assumptions, embedded OpenIddict and startup migrations remain selected design choices, not original assignment mandates.
+**Status:** implementation started; Phase 0 bootstrap is partially verified. The two .NET hosts, Angular connection shell, configuration validation, protobuf generation, CI and TLS Compose setup exist. Builds, strict static-analysis gates, unit/host checks, a real gRPC TLS fixture and container SQL connectivity have been exercised. User-approved development CA trust and five browser checks, including real application updates, now pass. Remaining compatibility/native checks are pending; domain persistence, real identity flows, durable ingestion, business workflows and notifications are not implemented. See the implementation plan's bootstrap evidence; diagrams below describe the intended final system rather than current runtime coverage. Business assumptions, embedded OpenIddict and startup migrations remain selected design choices, not original assignment mandates.
 
 ## 2. System context and deployment
 
@@ -417,6 +417,22 @@ If another user signs into the same browser, do not transfer an existing endpoin
 
 Angular 22 standalone, English UI, role-based lazy loading. Root `client/` owns its package manifest, Angular CLI configuration, assets, generated API SDK and tests. The SDK uses a configured absolute Backend API URL; SignalR and OIDC use their configured Backend URLs. Service worker and notification deep links belong to the SPA origin, not the API origin. Feature stores use private writable signals, readonly signals and computed derivations; RxJS for cancellable requests and SignalR streams. Use functional interceptors/guards, inject(), signal inputs, output(), built-in template flow, zoneless change detection. Use stable Signal Forms for supported Material controls; typed Reactive Forms fallback for control compatibility; do not mix form paradigms in one form without explicit adapter. Generated Angular HttpClient SDK from versioned OpenAPI spec, pin generator and verify reproducibility; feature-facing services/stores wrap generated calls, no edits to generated files. Use consistent errors, refresh/version conflict handling, debounced filters and stable IDs. No global NgRx or excessive abstractions. Browser JWT handled by OAuth client, not global persisted tokens.
 
+### Application version updates and cache boundaries
+
+Public client configuration is selected at build time from
+`client/src/environments/environment.ts` or `environment.production.ts`; the
+production build uses an Angular file replacement. Changing endpoint values
+requires rebuilding the client, and these files contain no secrets. Each .NET
+host uses `appsettings.json` plus Development/Production JSON overrides and
+higher-priority environment/user-secret providers. Required production values
+remain unset until deployment supplies them. Roslyn checks are inherited through
+root project properties and run during ordinary builds; executable tests live in
+the .NET test projects, Angular unit suites or Playwright, not in probe scripts.
+
+`assetGroups` prefetches the hashed app shell and uses lazy installation/update for optional media. The injected `AppUpdateService` observes `SwUpdate` with injector-bound subscription cleanup. `VERSION_READY` shows an accessible save-work/reload prompt; only an explicit user action performs a full page reload. Do not call `activateUpdate()` beneath an active page or force a reload during an operational workflow. Failed downloads leave the current session running; unrecoverable versions offer a separately worded recovery prompt. A real two-version service-worker browser test proves the old document remains active until confirmation and the new version loads afterward.
+
+Nginx sends `Cache-Control: no-cache, no-store, must-revalidate` for `ngsw.json`, `ngsw-worker.js` and `index.html`. The shared security-header include is applied at server level and in cache-specific locations so CSP/nosniff are preserved. `dataGroups` remains explicitly empty: event, inbox and identity/token responses are not cached. Public Angular settings are compiled from typed environment files and contain no secrets. Dynamic API data uses the authoritative reads/live reconciliation design below; network-first caching is not a substitute for real-time correctness or authorization. Any future public reference-data cache needs an explicit privacy/staleness contract.
+
 ### Screen inventory
 
 | Route | UI / interaction |
@@ -494,7 +510,7 @@ Future PWA persists authorized assigned-event snapshot and pending commands in I
 | 7c Skeleton, Git, README, compilation, tests | MQTT/AMQP skeleton plus extended working features; README/CI/test evidence to be implemented |
 | Bonus offline | Section 11, high-level only |
 
-Demonstration and acceptance test IDs A01–A36 and verification gates V00–V06 are defined in the companion plan's [verification gates and test suites](IMPLEMENTATION_PLAN.md#61-verification-gates-and-test-suites). Phase 0 must prove released-package integration, trusted native/container TLS and validated configuration; Phase 2 must prove real OIDC/PKCE, rotation/reuse, absolute session lifetime, validated session identity and persistent key behavior. Later phases verify those contracts on real business, SignalR and push paths rather than treating foundation probes as final acceptance. Each gate requires recorded commands, expected/observed outcomes and environment/version evidence; failed or skipped required tests do not count as passed. All gates are currently pending, with no implementation/test execution claimed. Final submission must include actual test output and implementation evidence; diagrams are currently planned topology, not proof of behavior.
+Demonstration and acceptance test IDs A01–A38 and verification gates V00–V06 are defined in the companion plan's [verification gates and test suites](IMPLEMENTATION_PLAN.md#61-verification-gates-and-test-suites). Phase 0 must prove released-package integration, trusted native/container TLS and validated configuration; Phase 2 must prove real OIDC/PKCE, rotation/reuse, absolute session lifetime, validated session identity and persistent key behavior. Later phases verify those contracts on real business, SignalR and push paths rather than treating foundation probes as final acceptance. Each gate requires recorded commands, expected/observed outcomes and environment/version evidence; failed or skipped required tests do not count as passed. Current scoped results and remaining work are recorded in plan section 6.2; bootstrap success does not establish business-flow acceptance. Final submission must include actual test output and implementation evidence; diagrams describe planned final topology rather than proof of all runtime behavior.
 
 ## 14. References and AI assistance disclosure
 

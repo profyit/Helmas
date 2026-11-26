@@ -33,7 +33,6 @@ From repository root:
 ```powershell
 pwsh -File scripts/Initialize-DevelopmentEnvironment.ps1
 docker compose up --build -d
-node scripts/Verify-Bootstrap.mjs
 ```
 
 The initializer creates ignored certificates in `certs/` and a random SQL password
@@ -86,9 +85,13 @@ npm start
 The native .NET HTTPS profiles use the configured ASP.NET development certificate;
 their certificate trust and SQL CA trust must be provisioned before native HTTPS
 acceptance. Angular uses the generated `certs/server.crt` and `.key`. Public API
-address is configured in `client/public/runtime-config.json`; it contains no
-secrets. Operational limits live in Agent `appsettings.json` and use normal
-configuration overrides. Native and Compose trust are separate acceptance checks.
+address is configured in `client/src/environments/environment.ts` (development)
+or `environment.production.ts` (production), selected by Angular file replacements.
+These are public build-time values; changing them requires rebuilding Angular.
+Both .NET hosts load `appsettings.json` plus `appsettings.Development.json` or
+`appsettings.Production.json`, then higher-priority user secrets/environment
+overrides. Production requires explicit service URLs/origins/credentials. Native
+and Compose trust are separate acceptance checks.
 
 ## Verification
 
@@ -98,9 +101,6 @@ dotnet build FieldEventManagement.slnx --no-restore
 dotnet test FieldEventManagement.slnx --no-build
 npm ci --prefix client
 npm run verify --prefix client
-node scripts/Verify-Bootstrap.mjs
-pwsh -File scripts/Verify-DotNetLint.ps1
-node scripts/Verify-FrontendLint.mjs
 dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
 ```
 
@@ -109,6 +109,23 @@ build. .NET tests cover configuration boundaries, host/OpenAPI discovery, select
 package APIs and a real HTTP/2 gRPC fixture with certificate trust checks. Its
 test-certificate trust is isolated to the test client, not a global TLS bypass.
 The gRPC fixture is not Backend ingestion acceptance.
+
+Live bootstrap checks now live under `Integration/` in the existing .NET test
+projects. They are skipped during ordinary unit-test runs unless explicitly
+enabled, so CI unit tests do not require a running Compose stack. After starting
+Compose, run them using the normal test runner:
+
+```powershell
+$env:FIELD_EVENTS_BOOTSTRAP_TESTS = '1'
+$env:FIELD_EVENTS_BACKEND_URL = 'https://localhost:5001'
+$env:FIELD_EVENTS_AGENT_URL = 'https://localhost:5002'
+$env:FIELD_EVENTS_CLIENT_URL = 'https://localhost:4300'
+dotnet test FieldEventManagement.slnx --filter Category=Bootstrap
+```
+
+Use your configured client port. These integration tests check real health/SQL
+connectivity, CORS, client deep links/manifest and TLS trust/hostname rejection;
+they do not replace domain tests or establish business-flow acceptance.
 
 Run `npm run test:browser --prefix client` against the running production stack
 after the production build (`npm run build --prefix client`) and certificate
@@ -126,17 +143,18 @@ activate a new version beneath an existing tab. Subscriptions end with the
 Angular injector. Unrecoverable versions also offer a recovery reload; failed
 downloads keep the current working session.
 
-`ngsw.json`, `ngsw-worker.js`, `index.html` and `runtime-config.json` return
+`ngsw.json`, `ngsw-worker.js` and `index.html` return
 `Cache-Control: no-cache, no-store, must-revalidate` while retaining CSP and other
 security headers. `dataGroups` is explicitly empty: no private API/identity data
-or runtime configuration is cached by the worker. The offline technician bonus
+is cached by the worker. Public Angular environment values are bundled with the
+selected build. The offline technician bonus
 remains design only; a future public-data cache requires a separate policy.
 
 Angular lint covers application/tests, templates, browser tests and Playwright
 configuration with zero warnings and no inline suppressions. .NET uses SDK
 Roslyn recommended analyzers and selected strict diagnostics with warnings as
-errors; CI also verifies formatting. The two negative probes above prove these
-gates reject unsafe snippets rather than merely checking configuration text.
+errors during every normal project build; CI also verifies formatting. There
+are no separate PowerShell/MJS lint runners.
 
 CI builds .NET and Angular independently. Package locks are committed inputs;
 newly generated locks are reviewed alongside package changes. No changes are

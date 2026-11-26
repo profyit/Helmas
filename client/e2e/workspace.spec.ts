@@ -25,7 +25,7 @@ test('deployment metadata and worker scripts are not cached by the web server', 
   const context = await browser.newContext({ serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
-    for (const path of ['/ngsw.json', '/ngsw-worker.js', '/index.html', '/runtime-config.json']) {
+    for (const path of ['/ngsw.json', '/ngsw-worker.js', '/index.html']) {
       const response = await page.goto(new URL(path, baseURL).href);
       if (!response) throw new Error('Expected an HTTP response.');
       expect(response.status()).toBe(200);

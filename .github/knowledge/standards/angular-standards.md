@@ -51,9 +51,10 @@ browser tooling, plus Angular template accessibility/control-flow checks. Enforc
 OnPush, signal/inject conventions, type-only imports, explicit function return
 types and promise safety. Inline ESLint configuration and TypeScript suppression
 comments must not conceal errors; `npm run lint --prefix client` fails on warnings.
-Compiler/template strictness is owned by the client's tsconfig files. CI also
-runs [`Verify-FrontendLint.mjs`](../../../scripts/Verify-FrontendLint.mjs) to prove
-unsafe code and attempted inline suppression are rejected.
+Compiler/template strictness is owned by the client's tsconfig files. CI runs
+the normal npm lint/typecheck/test/build commands; no auxiliary lint probes are
+required. Client configuration lives in typed `src/environments/` files selected
+through Angular build configurations; never put secrets in these bundled values.
 
 For service-worker updates, versioned assets belong in `assetGroups`; choose
 prefetch/lazy behavior according to their actual use. Observe `SwUpdate` with

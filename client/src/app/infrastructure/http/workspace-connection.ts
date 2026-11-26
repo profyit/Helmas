@@ -2,12 +2,12 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-import { RuntimeConfiguration } from '../config/runtime-config';
+import { EnvironmentConfiguration } from '../config/environment-configuration';
 
 @Injectable({ providedIn: 'root' })
 export class WorkspaceConnection {
   private readonly http = inject(HttpClient);
-  private readonly config = inject(RuntimeConfiguration);
+  private readonly config = inject(EnvironmentConfiguration);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pending = signal(false);
   private readonly status = signal('Connection has not been checked.');

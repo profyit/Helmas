@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
-import { RuntimeConfiguration } from './infrastructure/config/runtime-config';
+import { EnvironmentConfiguration } from './infrastructure/config/environment-configuration';
 import { SwUpdate } from '@angular/service-worker';
 import { EMPTY } from 'rxjs';
 
@@ -14,7 +14,7 @@ describe('Workspace connection', () => {
       imports: [App],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SwUpdate, useValue: { isEnabled: false, versionUpdates: EMPTY, unrecoverable: EMPTY } },
-        { provide: RuntimeConfiguration, useValue: { value: { apiBaseUrl: 'https://localhost:5001' } } }],
+        { provide: EnvironmentConfiguration, useValue: { value: { apiBaseUrl: 'https://localhost:5001', production: false } } }],
     });
   });
 
