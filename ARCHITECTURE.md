@@ -1,6 +1,7 @@
 # Field Event Management System — architecture and design
 
-**Version:** 1.3 — explicit verification gates and test suites  
+**Version:** 1.4 — explicit server/client layout and project names
+
 **Date:** 26 November 2026  
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 
@@ -88,28 +89,42 @@ Docker Compose runs SQL Server, API, Agent and a separate `client` static web se
 ### Repository and runtime boundaries
 
 ```text
-FieldEvents/
-  FieldEvents.slnx              # .NET projects and .NET tests only
-  src/
-    FieldEvents.Api/            # independent Backend executable
-    FieldEvents.Agent/          # independent Agent executable
-    FieldEvents.Contracts/      # shared wire contracts only
-  client/                       # independent Angular SPA workspace
+Helmas/                         # repository root
+  .git/                         # local Git metadata; stays at root
+  .github/                      # guidance, changelog and CI; stays at root
+  .codex/
+  AGENTS.md
+  ARCHITECTURE.md
+  IMPLEMENTATION_PLAN.md
+  FieldEventManagement.slnx     # two application projects plus .NET tests
+  server/
+    FieldEventManagement.Backend/
+      FieldEventManagement.Backend.csproj
+    FieldEventManagement.Agent/
+      FieldEventManagement.Agent.csproj
+    contracts/                  # shared wire source/proto; no .csproj
+  client/                       # Angular workspace: field-event-management-client
     angular.json
     package.json
     src/
     e2e/
     Dockerfile
     nginx.conf
-  tests/                        # .NET tests
+  tests/                        # host-specific .NET tests; not application projects
+  scripts/                      # repository-wide tooling
+  docs/                         # supplementary documentation
   compose.yaml
 ```
 
-API and Agent have independent `.csproj`, entry points, configuration and Docker images; neither references the other. `client/` is outside all .NET projects and solution membership, with independent npm build, tests, release and runtime. No `.esproj`, `SpaProxy`, ASP.NET SPA middleware or frontend build triggered by MSBuild. CI builds .NET and Angular separately. The only SPA-to-Backend dependency is the versioned HTTP/OpenAPI, SignalR and OIDC network contracts. The minimal hosted authentication login page is not part of the Angular application and does not serve operational screens.
+The two application projects under `server/` are `FieldEventManagement.Backend` (central Backend) and `FieldEventManagement.Agent` (central event-ingestion Agent). They have independent `.csproj`, entry points, configuration and Docker images; neither references the other. Shared integration DTO/canonicalizer source and protobuf definitions live once in `server/contracts/` and are explicitly linked/generated into each host; this source folder has no `.csproj`, domain entities or runtime service. Backend and Agent test projects stay under root `tests/`, each referencing its own host, avoiding ambiguous duplicate contract types in a combined test assembly. The root solution includes the two hosts and test projects only.
+
+The Angular CLI project and npm package are both named `field-event-management-client`, with display title **Field Event Management**. The workspace lives directly in `client/` (`client/angular.json`, `client/package.json`, `client/src/app/`); do not add a redundant nested application folder. `client/` is outside all .NET projects and solution membership, with independent npm build, tests, release and runtime. No `.esproj`, `SpaProxy`, ASP.NET SPA middleware or frontend build triggered by MSBuild. CI builds .NET and Angular separately. The only SPA-to-Backend dependency is the versioned HTTP/OpenAPI, SignalR and OIDC network contracts. The minimal hosted authentication login page is not part of the Angular application and does not serve operational screens.
+
+Git metadata, `.github/`, `.codex/`, agent guidance, existing planning documents and assignment remain at the repository root. Solution/build metadata, Compose orchestration, repository scripts and supplementary docs also remain at root; do not move them under `server/` or `client/`. Server Docker builds use repository-root context with an explicit host Dockerfile so linked contract source and root build metadata are available. Client builds use `client/` context.
 
 ## 3. Backend architecture
 
-Feature folder = use case; endpoint transport binding/authorization, FluentValidation input validation, handler orchestration, domain rules and EF Core persistence. EF entities are not API DTOs. Handler is a concrete DI dependency; use an interface only where multiple implementations or external dependency warrant it. Simple reads project directly to response DTO with `AsNoTracking`; page and allowlist sorting/filtering. No global command bus or generic repositories. `FieldEvents.Contracts` is integration DTO/protobuf only, not a domain/Core layer. All mutation APIs use typed results and ProblemDetails; common errors map to consistent gRPC status. Authentication middleware and exception handling are host-level infrastructure.
+Feature folder = use case; endpoint transport binding/authorization, FluentValidation input validation, handler orchestration, domain rules and EF Core persistence. EF entities are not API DTOs. Handler is a concrete DI dependency; use an interface only where multiple implementations or external dependency warrant it. Simple reads project directly to response DTO with `AsNoTracking`; page and allowlist sorting/filtering. No global command bus or generic repositories. `server/contracts/` is integration DTO/protobuf source only, not a domain/Core layer. All mutation APIs use typed results and ProblemDetails; common errors map to consistent gRPC status. Authentication middleware and exception handling are host-level infrastructure.
 
 ```mermaid
 flowchart LR
@@ -180,7 +195,7 @@ Deduplication is by `(SourceId, ExternalEventId)` with payload fingerprint; Mess
 
 #### Canonical payload contract v1
 
-One Contracts-owned canonicalizer computes SHA-256 over UTF-8 JSON with a fixed property order and explicit nulls: schemaVersion, sourceId, externalEventId, type, title, description, locationLabel, latitude, longitude, priority, occurredAtUtc. It hashes the original normalized ingestion payload, never the subsequently edited event entity. MessageId, operation/correlation IDs, fingerprints and receive/delivery timestamps are excluded. Validate schema version before canonicalization; new canonicalization rules require a new version, not a silent change to v1.
+One `server/contracts/`-owned canonicalizer computes SHA-256 over UTF-8 JSON with a fixed property order and explicit nulls: schemaVersion, sourceId, externalEventId, type, title, description, locationLabel, latitude, longitude, priority, occurredAtUtc. It hashes the original normalized ingestion payload, never the subsequently edited event entity. MessageId, operation/correlation IDs, fingerprints and receive/delivery timestamps are excluded. Validate schema version before canonicalization; new canonicalization rules require a new version, not a silent change to v1.
 
 Source/external identifiers are case-sensitive, nonempty and reject leading/trailing whitespace; configure equivalent SQL Server and SQLite uniqueness/comparison semantics. Other strings preserve exact whitespace and Unicode code points (no implicit trimming, case folding or Unicode normalization). Omitted optional fields and explicit null canonicalize to null; empty string remains distinct where permitted. Coordinates are decimal values with at most six fractional digits, validated without silent rounding and emitted as invariant JSON numbers without insignificant trailing zeroes or negative zero; require both coordinates or neither. Timestamp accepts UTC or explicit offset, normalizes to UTC, requires millisecond precision or coarser, and emits exactly `yyyy-MM-ddTHH:mm:ss.fffZ`; reject finer precision instead of truncating. Priority is the explicitly mapped numeric contract value. REST decimal parsing and protobuf coordinate representation must preserve this accepted domain without binary floating-point drift; choose decimal strings/scaled integers in protobuf rather than an unconstrained double.
 

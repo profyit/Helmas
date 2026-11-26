@@ -1,6 +1,6 @@
 # Field Event Management System — implementation plan
 
-**Version:** 1.3 (explicit verification gates and test suites) | **Date:** 26 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 1.4 (explicit server/client layout and project names) | **Date:** 26 November 2026 | **Audience:** implementers and AI coding agents
 
 Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. This document is a plan, not an implemented or tested repository. The assignment's required flow is the first delivery gate; the user additionally requested working dispatcher and technician workflows.
 
@@ -20,7 +20,7 @@ Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew
 | D10 | Angular 22 stable; Angular Material/CDK 22, Bootstrap 5 layout/spacing utilities only, AG Grid Community, native signals + RxJS, Signal Forms where controls support them, typed Reactive Forms fallback. English, light/dark, accessible responsive design. |
 | D11 | Docker Compose and native debug; RabbitMQ and Mosquitto as optional future-adapter profile, not runtime dependencies of working flow. ILogger structured logging and health checks. |
 | D12 | Unit + real SQL Server/SQLite integration + Playwright E2E + restart/retry/security tests. No offline technician implementation; high-level design only. |
-| D13 | Independent root `client/` Angular SPA; no .NET project or solution membership. Separate HTTPS static web server (Nginx in Compose), direct REST Web API and SignalR calls to Backend with configured API origin; OIDC on Backend. Agent and Backend are independent executable .NET projects. |
+| D13 | Two application projects under `server/`: `FieldEventManagement.Backend` and `FieldEventManagement.Agent`. Independent root `client/` Angular SPA named `field-event-management-client`, with no .NET project or solution membership. Separate HTTPS static web server (Nginx in Compose), direct REST Web API and SignalR calls to Backend with configured API origin; OIDC on Backend. Git, guidance and repository-wide metadata remain at root. |
 
 **Proposed defaults requiring owner review, not additional assignment requirements:** OpenIddict in the API; a minimal hosted login view (Identity); 10-minute access tokens, 7-day absolute refresh session; two initial technician accounts; a minimal available-event summary list (necessary to request an unassigned event), dispatcher approval of claims; reassignment preserves lifecycle state; dispatcher alone closes/cancels; event comments are append-only. See the architecture for exact policy. Change these centrally before coding if needed.
 
@@ -56,16 +56,22 @@ The architecture owns the detailed contracts. This table tracks execution rather
 ## 3. Repository layout
 
 ```text
-FieldEvents/
-  FieldEvents.slnx
+Helmas/                            # repository root
+  .git/                            # local metadata; never move into server/client
+  .github/                         # guidance, changelog, CI
+  .codex/
+  ARCHITECTURE.md
+  IMPLEMENTATION_PLAN.md
+  FieldEventManagement.slnx
   global.json
   Directory.Build.props
   Directory.Packages.props
   .config/dotnet-tools.json
   .editorconfig
   .env.example
-  src/
-    FieldEvents.Api/
+  server/                          # exactly two application .csproj projects
+    FieldEventManagement.Backend/
+      FieldEventManagement.Backend.csproj
       Features/
         Authentication/             # Identity/OIDC integration, login view
         Events/
@@ -85,7 +91,8 @@ FieldEvents/
         Grpc/                       # inbound gRPC adapter and error mapping
       Common/                       # errors, validation filter, DI utilities
       Program.cs
-    FieldEvents.Agent/
+    FieldEventManagement.Agent/
+      FieldEventManagement.Agent.csproj
       Sources/Rest/                # Carter endpoint, source API key auth
       Sources/Mqtt/                # skeleton mapping and configuration
       Sources/Amqp/                # skeleton mapping and configuration
@@ -95,10 +102,10 @@ FieldEvents/
       Operations/                  # restricted status, dead letters, replay
       Security/ Configuration/
       Program.cs
-    FieldEvents.Contracts/         # wire DTOs and .proto only; no EF/domain code
-  client/                           # standalone Angular CLI workspace, NOT in .NET solution
-    angular.json
-    package.json
+    contracts/                     # shared DTO/canonicalizer/proto source; no .csproj
+  client/                          # Angular workspace directly here; no nested app folder
+    angular.json                   # project: field-event-management-client
+    package.json                   # name: field-event-management-client
     package-lock.json
     Dockerfile                      # Node build, Nginx static runtime
     nginx.conf                      # HTTPS static hosting + SPA route fallback
@@ -109,21 +116,48 @@ FieldEvents/
       layout/
     e2e/
   tests/
-    FieldEvents.UnitTests/
-    FieldEvents.IntegrationTests/
+    FieldEventManagement.Backend.Tests/  # unit + real-provider integration suites
+    FieldEventManagement.Agent.Tests/    # unit + real-provider integration suites
   scripts/                         # setup, certs, source simulation, demo, API generation
   docs/decisions/
-  docs/architecture.md
+  # ARCHITECTURE.md remains the canonical architecture; do not duplicate it here
   docs/offline.md                   # may reference architecture section
   AGENTS.md
   README.md
   compose.yaml
-  .github/workflows/ci.yml
+  # CI workflow: .github/workflows/ci.yml (under root .github/)
 ```
 
-**Project boundaries:** `FieldEvents.slnx` contains only .NET projects and .NET tests. `src/FieldEvents.Api/FieldEvents.Api.csproj` and `src/FieldEvents.Agent/FieldEvents.Agent.csproj` are separate executable projects, each with its own Program.cs, configuration, launch settings, Dockerfile and process/container. Neither references the other; both may reference `FieldEvents.Contracts`. The root `client/` is an independent Angular CLI/npm workspace with its own build, test, dependency lock and deployment. No `.esproj`, MSBuild SPA integration, `SpaProxy`, `ClientApp`, backend static Angular hosting or copy of Angular dist into API publish output. Build and start independently; the SPA uses only network contracts, not .NET project references.
+**Project boundaries:** root `FieldEventManagement.slnx` contains the two application projects and host-specific .NET test projects. `server/FieldEventManagement.Backend/FieldEventManagement.Backend.csproj` and `server/FieldEventManagement.Agent/FieldEventManagement.Agent.csproj` are separate executables, each with its own Program.cs, configuration, launch settings, Dockerfile and process/container. Neither references the other. `server/contracts/` owns shared wire DTO/canonicalizer source and protobuf definitions, explicitly linked/generated into both hosts; it has no `.csproj` and is not a third application project. Keep Backend/Agent tests in separate host-specific projects under root `tests/`, each referencing only its own host.
 
-A slice normally contains `Endpoint.cs`, `Request.cs`, `Response.cs`, `Validator.cs`, `Handler.cs`; omit empty or redundant files. Simple reads may query directly in endpoints. Create reusable interfaces for external I/O or genuinely variable transports, not every class. `FieldEvents.Contracts` contains only integration contracts and protobuf generation; frontend client generation is independent.
+The root `client/` is an independent Angular CLI/npm workspace named `field-event-management-client` (both angular.json project ID and package.json name), displayed as **Field Event Management**, with application code directly at `client/src/app/`. It has its own build, tests, dependency lock and deployment. No `.esproj`, MSBuild SPA integration, `SpaProxy`, `ClientApp`, backend static Angular hosting or copy of Angular dist into API publish output. Build and start independently; the SPA uses only network contracts, not .NET project references.
+
+**Root ownership:** keep `.git/`, `.github/`, `.codex/`, AGENTS.md, the existing assignment/planning documents, solution/build metadata, Compose, repository scripts, tests and supplementary docs at root. No file moves or application scaffolding are part of this documentation update. Future server Docker builds use root context and the relevant `server/.../Dockerfile`; client Docker builds use `client/` context. Update CI, scripts, OpenAPI export, migration commands and documentation consistently with these paths.
+
+A slice normally contains `Endpoint.cs`, `Request.cs`, `Response.cs`, `Validator.cs`, `Handler.cs`; omit empty or redundant files. Simple reads may query directly in endpoints. Create reusable interfaces for external I/O or genuinely variable transports, not every class. `server/contracts/` contains integration source and protobuf definitions only, not a shared domain/Core layer; frontend client generation is independent.
+
+**Native command paths (planned; run hosts in separate terminals after scaffolding):**
+
+```powershell
+# From repository root: build the .NET solution.
+dotnet build FieldEventManagement.slnx
+
+# From repository root, in the Backend terminal.
+dotnet run --project server/FieldEventManagement.Backend/FieldEventManagement.Backend.csproj
+
+# From repository root, in the Agent terminal.
+dotnet run --project server/FieldEventManagement.Agent/FieldEventManagement.Agent.csproj
+
+# From repository root, in the Angular terminal.
+cd client
+npm ci
+npm start
+```
+
+Phase 0 verifies the two application project paths, independent launches, Angular
+project/package name, root-owned metadata and absence of frontend solution/MSBuild
+integration. Test projects are verification infrastructure, not extra application
+projects. Commands above are targets for implementation, not executed evidence.
 
 ## 4. Package and infrastructure checklist
 
@@ -145,13 +179,13 @@ Use official docs linked in the companion document. Exact resolved versions and 
 This phase proves package compatibility and infrastructure connectivity, not working application authentication, domain reads or business notifications. Use disposable spike endpoints/fixtures where needed; label their results separately from functional acceptance and remove them after verification. Later phases must pass their own real application gates.
 
 **Tasks**
-1. Create .NET-only solution with API, Agent and Contracts projects and .NET unit/integration test projects. Independently scaffold Angular standalone app in repository-root `client/` (not `src/` and not added to solution). Add central version management and lockfiles/tool manifest; enable nullable, analyzers, warnings policy and strict TypeScript/templates.
+1. Create root `FieldEventManagement.slnx` with exactly two application projects at `server/FieldEventManagement.Backend/` and `server/FieldEventManagement.Agent/`, plus host-specific test projects under root `tests/` covering unit/integration suites. Add shared linked wire source/protobuf at `server/contracts/`, without a Contracts project. Independently scaffold the Angular standalone workspace directly in root `client/`, with project/package name `field-event-management-client` and display title Field Event Management (not added to the .NET solution). Keep root metadata/guidance in place. Add central version management and lockfiles/tool manifest; enable nullable, analyzers, warnings policy and strict TypeScript/templates.
 2. Verify package versions and licenses; compile small Carter, gRPC, Stateless, OpenIddict, Material + Signal Forms, AG Grid, generated client and service worker spikes. Remove spike code once verified. Use native Reactive Forms if a Material control does not support Signal Forms reliably.
 3. Create Compose for SQL Server, Agent, API and separate `client` Nginx static web server. Use independent HTTPS origins, e.g. `https://localhost:4200` (SPA), `https://localhost:5001` (API/OIDC), `https://localhost:5002` (Agent external REST). Configure API base URL, hub URL and OIDC authority in public client runtime configuration (no secrets); use a single canonical API issuer reachable by browsers and Agent, including container DNS and certificate SANs. Nginx serves only Angular assets and deep-link fallback, not API reverse proxying. Native debug: run API and Agent via separate `dotnet run --project` commands, and `cd client && npm ci && npm start` with trusted HTTPS Angular dev server. Generate trusted development certificates for browser/Agent/container hostnames, mount read-only; persist data and auth keys outside images. Provide `.env.example`, secret setup and native-debug launch profiles. Keep brokers in opt-in profile with TLS/ACL configuration documented.
 4. Scaffold `/health/live` (process), `/health/ready` and Agent backlog/dependency diagnostics; prove database connectivity here and complete schema/backlog readiness when Phases 1 and 3 provide those dependencies. Backend unavailable does not make durable Agent ingestion unready while local queue remains writable and within capacity. Add request/message correlation, structured logs and redaction. Select and record the required capacity/retention option values and units from the architecture; bind and validate them at startup without hidden fallback limits.
 5. Prepare CI restore/build/test/lint and documented one-command demo target; avoid hardcoded credentials.
 
-**Gate:** `dotnet build FieldEvents.slnx` and independent `cd client && npm ci && npm run build` succeed; API, Agent and SPA start independently; browser direct HTTPS probe and CORS allow/deny checks pass; SQL connectivity and mounted-volume persistence are verified using explicit fixtures; trusted TLS REST and HTTP/2 gRPC probes connect; selected package spikes compile/run with recorded scope; optional brokers are not needed; baseline CI green. Record package versions, validated capacity settings and open issues. Real OIDC login/token lifecycle belongs to Phase 2, real event SignalR delivery and domain-data restart recovery to Phase 4, and full notification fallback to Phase 6.
+**Gate:** `dotnet build FieldEventManagement.slnx` and independent `cd client && npm ci && npm run build` succeed; API, Agent and SPA start independently; browser direct HTTPS probe and CORS allow/deny checks pass; SQL connectivity and mounted-volume persistence are verified using explicit fixtures; trusted TLS REST and HTTP/2 gRPC probes connect; selected package spikes compile/run with recorded scope; optional brokers are not needed; baseline CI green. Record package versions, validated capacity settings and open issues. Real OIDC login/token lifecycle belongs to Phase 2, real event SignalR delivery and domain-data restart recovery to Phase 4, and full notification fallback to Phase 6.
 
 **Required verification:** V00–V02 in section 6.1, with acceptance A30–A32. Dependency or TLS/configuration failures stop work that relies on the failing prerequisite; independent tasks may continue. No compatibility assumption is accepted solely because restore succeeded.
 
@@ -169,13 +203,13 @@ This phase proves package compatibility and infrastructure connectivity, not wor
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add InitialCreate --project src/FieldEvents.Api --startup-project src/FieldEvents.Api --context AppDbContext
-dotnet ef migrations add InitialQueue --project src/FieldEvents.Agent --startup-project src/FieldEvents.Agent --context AgentDbContext
+dotnet ef migrations add InitialCreate --project server/FieldEventManagement.Backend --startup-project server/FieldEventManagement.Backend --context AppDbContext
+dotnet ef migrations add InitialQueue --project server/FieldEventManagement.Agent --startup-project server/FieldEventManagement.Agent --context AgentDbContext
 # Optional manual apply, rather than startup apply:
-dotnet ef database update --project src/FieldEvents.Api --context AppDbContext
+dotnet ef database update --project server/FieldEventManagement.Backend --context AppDbContext
 ```
 
-Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development Compose and local debug. Existing DBs must not be deleted to fix a failed migration. When disabled, provide manual CLI instructions; readiness/startup reports schema mismatch. Agent local SQLite migration can remain a startup responsibility when deployed independently, with backup/upgrade policy beyond demo. Future SQL Server bundle: `dotnet ef migrations bundle --project src/FieldEvents.Api --context AppDbContext --output artifacts/field-events-migrate` (platform-specific output). No custom migration tables or engine.
+Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development Compose and local debug. Existing DBs must not be deleted to fix a failed migration. When disabled, provide manual CLI instructions; readiness/startup reports schema mismatch. Agent local SQLite migration can remain a startup responsibility when deployed independently, with backup/upgrade policy beyond demo. Future SQL Server bundle: `dotnet ef migrations bundle --project server/FieldEventManagement.Backend --context AppDbContext --output artifacts/field-events-migrate` (platform-specific output). No custom migration tables or engine.
 
 **Gate:** both DBs initialize/reinitialize correctly; legal transitions and invalid transitions are tested; application starts only after usable schema; no production auto migration by default.
 
@@ -196,7 +230,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 ### Phase 3 — Agent ingestion and durable forwarding (P0)
 
-1. `POST /api/v1/source/events` with `X-Api-Key` and normalized request fields. Validate lengths/type/priority/location/UTC time, require stable external event ID. Implement the architecture's canonical payload v1 once in Contracts, including fixed JSON order/nulls, exact string/identifier semantics, accepted timestamp/coordinate precision and schema version. Select protobuf fields preserving the accepted decimal domain; verify shared positive/negative REST/protobuf hash vectors. Derive SourceId; persist generated UUIDv7 MessageId and payload in SQLite **before** returning HTTP 202. Same key+same fingerprint returns same receipt; same key+different payload -> 409. Resolve existing identities before capacity rejection, including retained tombstones. If DB/full/backlog limit -> 503, never false acknowledgement.
+1. `POST /api/v1/source/events` with `X-Api-Key` and normalized request fields. Validate lengths/type/priority/location/UTC time, require stable external event ID. Implement the architecture's canonical payload v1 once in `server/contracts/`, including fixed JSON order/nulls, exact string/identifier semantics, accepted timestamp/coordinate precision and schema version. Select protobuf fields preserving the accepted decimal domain; verify shared positive/negative REST/protobuf hash vectors. Derive SourceId; persist generated UUIDv7 MessageId and payload in SQLite **before** returning HTTP 202. Same key+same fingerprint returns same receipt; same key+different payload -> 409. Resolve existing identities before capacity rejection, including retained tombstones. If DB/full/backlog limit -> 503, never false acknowledgement.
 2. Queue row includes `Pending/Processing/Delivered/DeadLetter`, attempt count, `NextAttemptAtUtc`, lease owner/expiry, last error code, created/delivered timestamps, message ID and fingerprint. Use WAL, short transactions, busy timeout; claim a bounded batch atomically with conditional updates/transaction. Recover expired leases on restart. Do not hold SQLite transaction while calling backend.
 3. Channel capacity 1 (coalescing wakeup); nonblocking TryWrite after commit; worker startup scan and periodic bounded fallback (e.g. 1s) and retry scheduling. Limit delivery parallelism (default 4); each delivery context isolated. Worker claims only capacity it can process; deadlines shorter than lease, or renew lease. Conditional updates fence expired lease owners. Graceful cancellation leaves item recoverable. SQLite synchronous I/O caveat documented.
 4. Implement `IEventTransport.DeliverAsync(envelope, ct)` in `GrpcEventTransport` and `RestEventTransport`. Select keyed DI/config `Grpc|Rest` at startup; invalid config fails fast. gRPC unary, deadline e.g. 5s; REST HttpClientFactory, equivalent timeout, both use same machine token provider. No dual sending and no automatic cross-transport fallback. Stable identity survives transport change on restart. Single durable retry layer; disable stacked automatic message retry.
