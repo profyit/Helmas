@@ -1,0 +1,12 @@
+# Normalize text in Git; retain native working-tree line endings.
+* text=auto
+
+# Shell scripts need LF when used in Linux containers.
+*.sh text eol=lf
+
+# Preserve binary assignment and document artifacts.
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary

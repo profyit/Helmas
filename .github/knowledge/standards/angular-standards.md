@@ -1,0 +1,71 @@
+# Angular standards
+
+Apply [clean-code standards](clean-code-standards.md). Verify APIs and defaults
+against the pinned Angular version; do not transplant another project's package
+versions, import names, global bans or deprecated-API assumptions.
+
+- Enable strict TypeScript and Angular template checking. Fix unsafe models and
+  missing checks rather than adding `any`, assertions or suppression comments.
+- Organize by feature and use descriptive names. Keep a component's TypeScript,
+  template, styles and tests together; reuse existing owners before creating
+  generic helpers. Follow the official Angular style guide.
+- Prefer standalone components and focused composition. Where supported, prefer
+  signal inputs/outputs, built-in template control flow and `inject()` in a valid
+  injection context. Do not rewrite compatible code solely for new syntax.
+- Keep synchronous local state in signals and derived state in `computed` where
+  appropriate. Avoid effects that merely copy one signal into another.
+- Use RxJS or supported resource APIs for cancellable route/query/filter reads.
+  Prevent stale responses from overwriting current state. Use promises for finite
+  command workflows when ordered steps are clearer imperatively.
+- Tie subscriptions and browser-resource cleanup to the owning lifetime using
+  `DestroyRef`/`takeUntilDestroyed` where supported; avoid unmanaged subscriptions.
+- Move complex route/API orchestration into a focused page store/facade when
+  useful. Presentational components take narrow data/actions; do not require a
+  facade for every simple component.
+- Use a deliberate change-detection strategy compatible with the selected
+  version and immutable/signal state. Keep complex business logic out of templates.
+- Use typed Reactive Forms or verified stable Signal Forms as appropriate.
+  Verify UI-control compatibility and keep one coherent model within a form.
+- Generate or explicitly own API contracts. Do not edit generated output,
+  duplicate DTOs without a reason or replicate server authorization as authority.
+- Put public operator settings in typed validated configuration with no secrets.
+  Manage credentials according to the application's documented auth contract.
+- Treat guards as UX. Enforce access on the server, clear private state on logout
+  and recheck access when following notification/deep links.
+- Handle expected API failures in their feature and unexpected failures through
+  a global reporting boundary. Show loading, empty, error, retry and reconnect
+  states rather than hiding errors in catch-all interceptors.
+- Preserve Angular sanitization. Avoid unsafe HTML, direct DOM manipulation and
+  trust-bypass APIs without a narrowly documented and reviewed reason.
+- Use semantic HTML, labels, keyboard support, focus management and indicators
+  independent of color. Scope styles and avoid conflicting UI resets.
+- Test user interactions, state races and cleanup through Angular's real
+  injector/lifecycle. Use production-build browser checks for service workers and
+  deployment routes. Mocks do not prove authentication or real delivery.
+
+## Official documentation and best-practice references
+
+Read the relevant topic before introducing or changing its behavior. Angular's
+live documentation may describe a newer release than this project: check API
+availability and defaults against the pinned Angular/TypeScript versions. These
+references do not authorize package upgrades or additional application scope.
+
+| Topic | Official reference / when to use |
+|---|---|
+| Maintainable organization and naming | [Angular style guide](https://angular.dev/style-guide): feature organization, component responsibilities and consistent file names |
+| Security | [Angular security](https://angular.dev/best-practices/security): sanitization, trust boundaries, CSP and browser protections |
+| Accessibility | [Angular accessibility](https://angular.dev/best-practices/a11y): semantic controls, keyboard interaction, focus and assistive technology |
+| Runtime performance | [Runtime performance](https://angular.dev/best-practices/runtime-performance): profiling and diagnosing framework/runtime work before optimizing |
+| Reactive state | [Angular signals](https://angular.dev/guide/signals): signal dependencies, computed state and appropriate effects |
+| Error ownership | [Unhandled errors in Angular](https://angular.dev/best-practices/error-handling): contextual recovery and global reporting responsibilities |
+| Unit and component tests | [Angular testing](https://angular.dev/guide/testing): framework-aware setup and tests compatible with the selected version |
+| HTTP behavior tests | [HTTP testing](https://angular.dev/guide/http/testing): request assertions, controlled responses and failure paths; supplement with real integration tests |
+| Deployment | [Angular deployment](https://angular.dev/tools/cli/deployment): production output, routing fallback and hosting requirements |
+| Service-worker notifications | [Push notifications](https://angular.dev/ecosystem/service-workers/push-notifications): payloads and notification-click operations |
+| Supported dependency combinations | [Version compatibility](https://angular.dev/reference/versions): Angular requirements for Node.js, TypeScript and RxJS |
+| Safe upgrades | [Keeping up-to-date](https://angular.dev/update): supported update tools and migration guidance |
+| TypeScript correctness | [TypeScript strict checking](https://www.typescriptlang.org/tsconfig/strict.html): strict-mode guarantees and the effect of compiler upgrades |
+
+References checked against official documentation on 26 November 2026. Recheck
+version-specific recommendations when dependencies change; sample code is not
+evidence of compatibility or passing tests in this repository.

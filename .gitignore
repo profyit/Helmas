@@ -1,0 +1,58 @@
+# .NET build and test output
+**/bin/
+**/obj/
+TestResults/
+**/coverage/
+*.trx
+*.coverage
+*.coveragexml
+artifacts/
+
+# Angular / Node
+**/node_modules/
+**/dist/
+**/.angular/
+**/out-tsc/
+**/playwright-report/
+**/test-results/
+**/blob-report/
+
+# Local IDE and user settings
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Local secrets and configuration (keep templates tracked)
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+secrets/
+.secrets/
+certs/
+certificates/
+*.pfx
+*.p12
+*.key
+
+# Runtime state and logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.log
+logs/
+
+# OS and temporary Office files
+.DS_Store
+Thumbs.db
+~$*

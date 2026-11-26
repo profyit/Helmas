@@ -1,0 +1,69 @@
+# Repository agent entry point
+
+Read this file first, then load only the focused guidance needed for the task.
+This structure adapts AutoAgent's entry point, standards, documentation ownership,
+error memory and review guides. Its project-specific implementation rules and
+incident history do not apply here.
+
+## Working rules
+
+- Read before editing. Preserve user changes and keep work within the requested
+  scope. Review requests authorize review; implementation requests authorize the
+  relevant changes without repeated confirmation for routine reversible steps.
+- Separate original requirements, approved extensions, proposed decisions,
+  implemented behavior and verified acceptance. Plans are not runtime evidence.
+- Search [error memory](.github/memory/errors.md) before planning, reviewing or
+  developing. Verify that dated lessons apply to current source and dependencies.
+- Follow [clean-code standards](.github/knowledge/standards/clean-code-standards.md)
+  and the relevant stack standards below. Prefer simple cohesive code over
+  speculative layers, interfaces, dependencies or configuration.
+- Search for an existing owner before adding shared logic. Keep dependencies
+  explicit and acyclic; do not duplicate business policy or contract definitions.
+- Resolve routine choices using documented boundaries. Raise unresolved scope,
+  security, data-loss or compatibility decisions before dependent implementation.
+- Check package APIs and compatibility against pinned dependencies and official
+  documentation. Do not import another repository's framework-version assumptions.
+- Verify affected behavior with proportionate checks. Fix root causes rather than
+  weakening tests, lint rules, compiler settings, validation or TLS checks.
+- Treat an unexpected failing test as a possible implementation bug. Change a
+  test only when its expectation is demonstrably wrong.
+- Keep credentials, private payloads and tokens out of source, logs and examples.
+  Never reset storage or discard user data to conceal an initialization failure.
+- Report actual commands, outcomes and limitations. Build success, unit tests,
+  provider integration and real delivery each support different acceptance claims.
+- Do not commit, publish or deploy unless authorized. Stage only task-owned files
+  when staging is requested; leave unrelated changes alone.
+
+## Guidance and ownership index
+
+| Subject | Canonical owner |
+|---|---|
+| Entry rules and navigation | This file |
+| SOLID, DRY, KISS, YAGNI, responsibilities and literals | [Clean-code standards](.github/knowledge/standards/clean-code-standards.md) |
+| C#, async, persistence, errors and configuration | [.NET standards](.github/knowledge/standards/dotnet-standards.md) |
+| Angular, TypeScript, state, templates and accessibility | [Angular standards](.github/knowledge/standards/angular-standards.md) |
+| Markdown ownership, plans, evidence and changelog | [Documentation management](.github/knowledge/documentation-management.md) |
+| Significant reusable failure-prevention lessons | [Error memory](.github/memory/errors.md) |
+| Completion review | [Meaningful-change checklist](.github/ai/checklists/meaningful-change.md) |
+| Substantive changes by month | `.github/changelog/YYYY-MM.md` |
+
+## Focused review guides
+
+These are task checklists, not instructions to spawn agents or duplicate work.
+
+- [Server architecture](.github/agents/server-architect.agent.md)
+- [Client architecture](.github/agents/client-architect.agent.md)
+- [Code review](.github/agents/code-review.agent.md)
+- [Documentation maintenance](.github/agents/documentation-maintainer.agent.md)
+
+Existing requirements and architecture/implementation plans retain ownership of
+application-specific decisions. These general standards do not choose an identity
+provider, database, framework version, project topology or business workflow.
+
+## Source of the adaptation
+
+General practices were adapted from `C:/DevProjects/AutoAgent/AGENTS.md`, its
+`.codex/AGENTS.md`, `.github/knowledge/standards/` files, documentation-management
+rules, memory policy and review guides read during this conversation. Maintain
+these local documents independently. Do not copy AutoAgent's deployment commands,
+services, schema/enum policies, tenant boundaries, migration tooling or incidents.
