@@ -1,0 +1,9 @@
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <FIELD_EVENTS_BACKEND_URL>https://localhost:5001</FIELD_EVENTS_BACKEND_URL>
+      <FIELD_EVENTS_AGENT_URL>https://localhost:5002</FIELD_EVENTS_AGENT_URL>
+      <FIELD_EVENTS_CLIENT_URL>https://localhost:4300</FIELD_EVENTS_CLIENT_URL>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

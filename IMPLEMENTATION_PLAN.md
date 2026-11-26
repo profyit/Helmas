@@ -421,9 +421,18 @@ All three Docker images build successfully after this audit; both .NET Docker
 builds copy the root `.editorconfig` before publishing, preserving the same
 diagnostic severities as local builds. Running containers were not replaced.
 `tsconfig.tooling.json` is an ordinary TypeScript project needed to isolate Node
-tooling types from browser code. The TLS initializer, SQL/Nginx configuration
-and two-release browser fixture remain because they exercise/provision actual
-deployment requirements; no framework replacement provides those behaviors.
+tooling types from browser code. The custom TLS initializer is removed; README
+documents standard OpenSSL commands for container DNS certificates, SDK
+`dotnet dev-certs` for native ASP.NET HTTPS, Windows certificate trust/ACL tools
+and Compose's `.env` setup. SQL/Nginx configuration and the two-release browser
+fixture remain to implement/test actual deployment requirements.
+✅ Replacement setup verification: executed README's OpenSSL 3.5.9 generation,
+signing, chain/server-purpose verification and Windows ACL commands in an
+isolated artifacts directory. Verified every documented DNS name and application
+loopback IP; cleanup left exactly the five expected certificate/key files.
+`docker compose config --quiet` and `dotnet dev-certs https --check` passed.
+Existing certificates, user trust, `.env`, running services and data volumes
+were preserved; no new native trust or fresh SQL provisioning is claimed.
 The dependency inventory remains license-review evidence, not a configuration
 loader or dependency-version authority; standard lockfiles own resolved versions.
 

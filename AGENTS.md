@@ -19,6 +19,16 @@ incident history do not apply here.
   speculative layers, interfaces, dependencies or configuration.
 - Search for an existing owner before adding shared logic. Keep dependencies
   explicit and acyclic; do not duplicate business policy or contract definitions.
+- Use framework-provided tools, generators, builders, analyzers, test runners
+  and documented configuration formats first. Before adding infrastructure,
+  check the installed framework and its official documentation for an existing
+  supported solution. Follow conventional filenames and default paths within
+  the approved repository layout. Do not invent configuration schemas, loaders,
+  wrapper scripts, test attributes, runners or directory conventions when the
+  framework already supplies the capability. Add custom infrastructure only
+  for a concrete requirement the standard tools cannot satisfy, and document
+  that gap in the existing owning design document. A project-specific value
+  inside a standard configuration file does not make its format custom.
 - Resolve routine choices using documented boundaries. Raise unresolved scope,
   security, data-loss or compatibility decisions before dependent implementation.
 - Check package APIs and compatibility against pinned dependencies and official

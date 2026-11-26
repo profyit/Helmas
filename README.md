@@ -24,22 +24,64 @@ assignment E2E flow. See evidence and remaining gates in the implementation plan
   installed or downloaded by repository setup.
 - Node 24.21.0 with npm 11, and PowerShell 7.4 or later.
 - Docker Desktop with Linux containers for Compose and SQL Server Developer.
+- OpenSSL 3 for container certificates (Git for Windows includes it in
+  `C:\Program Files\Git\usr\bin`; add that directory to this terminal's PATH
+  if `openssl version` is unavailable).
 - Microsoft Edge for the configured Playwright browser checks.
 
 ## Run the bootstrap stack
 
-From repository root:
+Existing checkouts with `.env` and all five certificate/key files in `certs/`
+can start directly from repository root:
 
 ```powershell
-pwsh -File scripts/Initialize-DevelopmentEnvironment.ps1
+docker compose config --quiet
 docker compose up --build -d
 ```
 
-The initializer creates ignored certificates in `certs/` and a random SQL password
-in ignored `.env`, preserving existing files. It does not install an SDK or change
-certificate trust by default. The temporary CA signing key is discarded after
-leaf generation; leaf private keys remain in the restricted ignored directory.
-Never use these development certificates/credentials for production.
+For a **fresh checkout**, copy `.env.example` to `.env` and set
+`SQL_SA_PASSWORD` to a strong, unique password from your password manager. Docker
+Compose reads `.env` directly; no setup script is used. Keep an existing `.env`
+and certificates when upgrading. Changing `.env` does not change the password
+inside an initialized SQL data volume.
+
+```powershell
+Copy-Item -LiteralPath .env.example -Destination .env
+```
+
+Generate container certificates only when `certs/` does not already contain
+certificates. Run these standard OpenSSL commands from repository root in
+PowerShell, stopping if any command fails. They create one local development CA
+and two signed server certificates with the host/container DNS names used by
+Compose. No additional OpenSSL configuration file is needed.
+
+```powershell
+New-Item -ItemType Directory -Path certs
+openssl req -x509 -newkey rsa:3072 -noenc -sha256 -days 365 -subj '/CN=Field Event Management Development CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout certs/ca.key -out certs/ca.crt
+openssl req -new -newkey rsa:2048 -noenc -sha256 -subj '/CN=localhost' -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature,keyEncipherment' -addext 'extendedKeyUsage=serverAuth' -addext 'subjectAltName=DNS:localhost,DNS:backend,DNS:agent,DNS:client,DNS:host.docker.internal,IP:127.0.0.1' -keyout certs/server.key -out certs/server.csr
+openssl x509 -req -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -days 90 -sha256 -copy_extensions copy -out certs/server.crt
+openssl req -new -newkey rsa:2048 -noenc -sha256 -subj '/CN=sql-server' -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature,keyEncipherment' -addext 'extendedKeyUsage=serverAuth' -addext 'subjectAltName=DNS:sql-server,DNS:localhost,DNS:host.docker.internal,IP:127.0.0.1' -keyout certs/sql-server.key -out certs/sql-server.csr
+openssl x509 -req -in certs/sql-server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -days 90 -sha256 -copy_extensions copy -out certs/sql-server.crt
+openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname backend certs/server.crt
+openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname sql-server certs/sql-server.crt
+```
+
+After successful verification, remove the temporary CA signing key and requests,
+then restrict access to the remaining private keys with Windows tools:
+
+```powershell
+Remove-Item -LiteralPath certs/ca.key, certs/ca.srl, certs/server.csr, certs/sql-server.csr
+$certificateUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls.exe certs /inheritance:r /grant:r "${certificateUser}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F'
+```
+
+The five retained files are `ca.crt`, `server.crt`, `server.key`,
+`sql-server.crt` and `sql-server.key`; `.env` and `certs/` are Git-ignored.
+Leaf certificates expire after 90 days. Plan certificate rotation before expiry;
+never use these development certificates/credentials for production. CLI option
+references: [OpenSSL req](https://docs.openssl.org/3.5/man1/openssl-req/),
+[OpenSSL x509](https://docs.openssl.org/3.5/man1/openssl-x509/) and
+[Compose environment interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
 
 Default addresses are client `https://localhost:4200`, Backend
 `https://localhost:5001`, Agent `https://localhost:5002`, and SQL on
@@ -48,8 +90,9 @@ the current local verification uses **4300**. Compose updates Backend CORS from
 that setting. Nginx serves only the Angular SPA; requests go directly to Backend.
 
 Browser/native Windows clients require explicit trust of the generated local CA.
-The initializer's optional `-Trust` switch imports **only** `certs/ca.crt` into
-`Cert:\CurrentUser\Root`. This persistent user security-setting change was
+For a newly provisioned machine/user, the standard Windows command is
+`Import-Certificate -FilePath certs/ca.crt -CertStoreLocation Cert:\CurrentUser\Root`.
+This imports only the public CA. This persistent user security-setting change was
 explicitly approved and completed on 26 November 2026; production browser tests
 now pass with normal TLS validation. Trust is specific to the current Windows
 user; another machine/user needs its own deliberate setup. Do not bypass TLS
@@ -82,9 +125,17 @@ npm ci
 npm start
 ```
 
-The native .NET HTTPS profiles use the configured ASP.NET development certificate;
-their certificate trust and SQL CA trust must be provisioned before native HTTPS
-acceptance. Angular uses the generated `certs/server.crt` and `.key`. Public API
+For native ASP.NET HTTPS, use the SDK's standard commands:
+
+```powershell
+dotnet dev-certs https --check
+dotnet dev-certs https --trust
+```
+
+The second command creates/trusts the ASP.NET development certificate for the
+current user. Native SQL connections also require trust of the container CA
+above. Native HTTPS acceptance remains separate from Compose verification.
+Angular uses `certs/server.crt` and `.key`. Public API
 address is configured in `client/src/environments/environment.ts` (production)
 or `environment.development.ts` (development), selected by Angular file replacements.
 These are public build-time values; changing them requires rebuilding Angular.
