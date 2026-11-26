@@ -31,7 +31,7 @@ services:
     volumes:
       - sql-data:/var/opt/mssql
       - sql-tls:/var/opt/mssql/tls:ro
-      - ./scripts/sql-server.conf:/var/opt/mssql/mssql.conf:ro
+      - ./server/mssql.conf:/var/opt/mssql/mssql.conf:ro
 
   backend:
     build: { context: ., dockerfile: server/FieldEventManagement.Backend/Dockerfile }
