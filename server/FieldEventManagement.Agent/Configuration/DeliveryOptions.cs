@@ -18,15 +18,5 @@ public sealed class DeliveryOptions
     public TimeSpan DeliveredPayloadRetention { get; set; }
     public TimeSpan CleanupInterval { get; set; }
 
-    public static bool IsValid(DeliveryOptions options) =>
-        Uri.TryCreate(options.BackendUrl, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo)
-        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)
-        && Enum.IsDefined(options.Transport)
-        && options.MaxConcurrency > 0 && options.Timeout > TimeSpan.Zero
-        && options.LeaseDuration > options.Timeout && options.MaxOutstandingItems > 0
-        && options.MaxBodyBytes > 0 && options.MaxOutstandingPayloadBytes >= options.MaxBodyBytes
-        && options.MaxStorageBytes > options.MaxOutstandingPayloadBytes
-        && options.MinFreeDiskBytes > 0 && options.DeliveredPayloadRetention > TimeSpan.Zero
-        && options.CleanupInterval > TimeSpan.Zero;
+    public static bool IsValid(DeliveryOptions options) => new DeliveryOptionsValidator().Validate(null, options).Succeeded;
 }

@@ -1,0 +1,37 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Options;
+
+namespace FieldEventManagement.Backend.Infrastructure;
+
+public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
+{
+    public ValidateOptionsResult Validate(string? name, BackendOptions options)
+    {
+        var failures = new List<string>();
+        try
+        {
+            var connection = new SqlConnectionStringBuilder(options.SqlConnectionString);
+            if (string.IsNullOrWhiteSpace(connection.DataSource) || string.IsNullOrWhiteSpace(connection.InitialCatalog)
+                || connection.Encrypt == SqlConnectionEncryptOption.Optional || connection.TrustServerCertificate)
+                failures.Add("Backend:SqlConnectionString requires a server, database, encryption and certificate validation.");
+            if (!connection.IntegratedSecurity
+                && connection.Authentication is SqlAuthenticationMethod.NotSpecified or SqlAuthenticationMethod.SqlPassword
+                && (string.IsNullOrWhiteSpace(connection.UserID) || string.IsNullOrWhiteSpace(connection.Password)))
+                failures.Add("Backend:SqlConnectionString requires SQL credentials or an explicit supported authentication mode.");
+        }
+        catch (ArgumentException)
+        {
+            failures.Add("Backend:SqlConnectionString must be a valid encrypted SQL connection string.");
+        }
+        if (options.AllowedOrigins.Length == 0) failures.Add("Backend:AllowedOrigins requires at least one HTTPS origin.");
+        for (var index = 0; index < options.AllowedOrigins.Length; index++)
+        {
+            var origin = options.AllowedOrigins[index];
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+                || uri.AbsolutePath != "/" || uri.Host.Contains('*') || !string.IsNullOrEmpty(uri.Query)
+                || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo) || origin.EndsWith('/'))
+                failures.Add($"Backend:AllowedOrigins:{index} must be an exact HTTPS origin without paths, credentials or wildcards.");
+        }
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}

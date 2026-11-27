@@ -1,8 +1,8 @@
 # Field Event Management System — architecture and design
 
-**Version:** 1.6 — environment configuration and implementation tracking
+**Version:** 1.7 — Phase 0 foundation verified
 
-**Date:** 26 November 2026  
+**Date:** 27 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 
 ## 1. Executive summary and scope
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** implementation started; Phase 0 bootstrap is partially verified. The two .NET hosts, Angular connection shell, configuration validation, protobuf generation, CI and TLS Compose setup exist. Builds, strict static-analysis gates, unit/host checks, a real gRPC TLS fixture and container SQL connectivity have been exercised. User-approved development CA trust and five browser checks, including real application updates, now pass. Real OpenIddict and generated-client compatibility probes also pass; native/startup acceptance remains pending; domain persistence, real identity flows, durable ingestion, business workflows and notifications are not implemented. See the implementation plan's bootstrap evidence; diagrams below describe the intended final system rather than current runtime coverage. Business assumptions, embedded OpenIddict and startup migrations remain selected design choices, not original assignment mandates.
+**Status:** Phase 0 foundation is implemented and verified on Windows and Linux, including clean-source builds, native/Compose HTTPS, encrypted SQL and restart persistence, strict analysis, fail-fast options, diagnostics, package compatibility and browser/service-worker checks. This is infrastructure acceptance: domain persistence, real application identity, durable ingestion, event workflows and notifications remain Phases 1–8. Agent readiness correctly stays 503 until its durable store exists. See implementation plan section 6.4 for commands, counts and limits; diagrams below describe the intended final system.
 
 ## 2. System context and deployment
 
@@ -84,7 +84,7 @@ The two internal transport implementations are alternative routes selected by co
 
 ### Deployment proposal
 
-Docker Compose runs SQL Server, API, Agent and a separate `client` static web server (Nginx). The Angular SPA is built with Node/npm and served by Nginx over HTTPS with SPA route fallback; no Angular files are hosted or published by the Backend. Browser requests go directly to the Backend origin using HTTPS REST Web API and JWT, SignalR for live updates, and standard OIDC endpoints for authentication. Example native demo origins: SPA `https://localhost:4200`, Backend `https://localhost:5001`, Agent REST `https://localhost:5002` (configurable). Use exact SPA-origin CORS for API, relevant OIDC endpoints and SignalR negotiation, and separately validate WebSocket Origin. Configure the public SPA API base URL, hub URL and OIDC authority without secrets. Exact redirect and post-logout URIs use the SPA origin; hosted login is a top-level navigation to the API origin. Nginx is static hosting only, not an API reverse proxy. The Agent connects directly to the API over trusted TLS, with HTTP/2 ALPN for gRPC. OIDC issuer is the canonical API HTTPS URL, reachable by both browser and Agent, with matching DNS/certificate SANs. Provision development certificates using the standard OpenSSL/SDK/Windows commands documented in README, with explicit host/container trust. Native debugging launches each .NET executable independently and Angular using its own HTTPS dev server (`cd client && npm start`), with the same direct-origin contract. TLS remains enabled on all network paths, including SQL connection encryption; use trusted certs rather than accepting arbitrary certs. Optional brokers require TLS, authenticated users and topic/queue ACLs before real use. No secrets committed or baked into images. SQL/SQLite data and signing/VAPID/Data Protection keys survive restarts. Single API/Agent instances are the demo assumption; horizontal scaling is a later design extension.
+Docker Compose runs SQL Server, API, Agent and a separate `client` static web server (Nginx). The Angular SPA is built with Node/npm and served by Nginx over HTTPS with SPA route fallback; no Angular files are hosted or published by the Backend. Browser requests go directly to the Backend origin using HTTPS REST Web API and JWT, SignalR for live updates, and standard OIDC endpoints for authentication. Example native demo origins: SPA `https://localhost:4200`, Backend `https://localhost:5001`, Agent REST `https://localhost:5002` (configurable). Use exact SPA-origin CORS for API, relevant OIDC endpoints and SignalR negotiation, and separately validate WebSocket Origin. Configure the public SPA API base URL, hub URL and OIDC authority without secrets. Exact redirect and post-logout URIs use the SPA origin; hosted login is a top-level navigation to the API origin. Nginx is static hosting only, not an API reverse proxy. The Agent connects directly to the API over trusted TLS, with HTTP/2 ALPN for gRPC. OIDC issuer is the fixed public API HTTPS identifier. Browser requests use the public address; Agent uses the same Backend's configured internal HTTPS endpoint (decision 17), with hostname/SAN validation on its actual connection. Phase 2 must verify unchanged issuer identity across these routes. Provision development certificates using the standard OpenSSL/SDK/Windows commands documented in README, with explicit host/container trust. Native debugging launches each .NET executable independently and Angular using its own HTTPS dev server (`cd client && npm start`), with the same direct-origin contract. TLS remains enabled on all network paths, including SQL connection encryption; use trusted certs rather than accepting arbitrary certs. Optional brokers require TLS, authenticated users and topic/queue ACLs before real use. No secrets committed or baked into images. SQL/SQLite data and signing/VAPID/Data Protection keys survive restarts. Single API/Agent instances are the demo assumption; horizontal scaling is a later design extension.
 
 ### Repository and runtime boundaries
 
@@ -111,7 +111,7 @@ Helmas/                         # repository root
     Dockerfile
     nginx.conf
   tests/                        # host-specific .NET tests; not application projects
-  scripts/                      # repository-wide tooling
+  # Standard SDK, npm, OpenSSL and Compose commands are documented in README.
   docs/                         # supplementary documentation
   compose.yaml
 ```
@@ -495,6 +495,14 @@ Future PWA persists authorized assigned-event snapshot and pending commands in I
 | 14 UI | Material/CDK + Bootstrap utilities + AG Grid Community | Custom UI redundant; Enterprise grid licensing unnecessary; avoid overlapping component frameworks |
 | 15 Deployment | Compose, independent API/Agent executables and root SPA with separate static server and direct HTTPS API | Integrated ASP.NET SPA hosting or same-origin gateway simplifies CORS but couples hosting or adds proxy routing; independent SPA allows separate releases and debugging. Aspire/Kubernetes unnecessary; brokers optional. |
 | 16 Tests | Real provider integration + Playwright | Unit-only insufficient to prove concurrency/reliability; mocks for external delivery failure only |
+| 17 Public issuer and internal routing | One fixed public issuer; explicit HTTPS endpoints per network profile | Container localhost identifies the Agent itself. Use Backend's internal TLS name for machine endpoint calls while preserving the canonical public issuer in issued tokens and validation. Avoid a second issuer, custom DNS/hosts edits or TLS bypass. Phase 0 verifies alias behavior with real OpenIddict middleware and internal HTTPS connectivity; Phase 2 must verify it on the real identity endpoints. |
+
+Decision 17 distinguishes issuer identity from endpoint location, as modeled in
+[OAuth authorization-server metadata](https://www.rfc-editor.org/rfc/rfc8414.html#section-2).
+The Agent's machine client uses explicitly configured trusted internal endpoints;
+issuer validation stays fixed to the public identifier. Browser discovery remains
+public. Phase 2 must enforce this on actual issuance/validation, not infer an
+issuer from whichever Host header reached the Backend.
 
 ## 13. Requirements coverage and acceptance
 
@@ -527,4 +535,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (planning record, not final candidate certification):** ChatGPT helped compare architecture alternatives, propose code structure and draft this plan from the assignment and user selections. Planning decisions refined through discussion include simpler startup migrations instead of a separate executable, no fully implemented external broker adapters, both REST/gRPC internal implementations, and reliability/authorization constraints. OpenIddict, specific workflow policies and defaults are AI-proposed pending owner review. Official documentation was checked for selected framework capabilities; no code has been built or tests executed. During implementation, maintain an accurate record of AI suggestions adopted, changed or rejected, independent review and actual verification. Candidate must review and understand each decision and update this disclosure honestly before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phase 0 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

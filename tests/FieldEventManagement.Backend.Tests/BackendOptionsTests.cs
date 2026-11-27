@@ -24,8 +24,8 @@ public sealed class BackendOptionsTests
     [Theory]
     [InlineData("")]
     [InlineData("not a connection string")]
-    [InlineData("Server=localhost;Database=FieldEvents;Encrypt=false")]
-    [InlineData("Server=localhost;Database=FieldEvents;Encrypt=true;TrustServerCertificate=true")]
+    [InlineData("Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=false")]
+    [InlineData("Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=true")]
     public void MissingOrInsecureDatabaseConfigurationIsRejected(string connection)
     {
         Assert.False(BackendOptions.IsValid(new BackendOptions

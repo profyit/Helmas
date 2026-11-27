@@ -1,12 +1,28 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace FieldEventManagement.Backend.Tests;
 
 public sealed class OpenIddictCompatibilityTests(OpenIddictCompatibilityFixture fixture)
     : IClassFixture<OpenIddictCompatibilityFixture>
 {
+    [Fact]
+    public async Task InternalEndpointRoutingPreservesTheSingleCanonicalIssuer()
+    {
+        using var tokenResponse = await fixture.RequestTokenAsync(endpoint: OpenIddictCompatibilityFixture.InternalOrigin + "connect/token");
+        tokenResponse.EnsureSuccessStatusCode();
+        using var token = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync(CancellationToken.None));
+        var accessToken = token.RootElement.GetProperty("access_token").GetString();
+        Assert.NotNull(accessToken);
+        Assert.Equal(OpenIddictCompatibilityFixture.Issuer, new JsonWebToken(accessToken).Issuer);
+        using var request = new HttpRequestMessage(HttpMethod.Get, OpenIddictCompatibilityFixture.InternalOrigin + "protected");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await fixture.Client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task DiscoveryPublishesTheIssuerTokenEndpointAndPublicSigningKey()
     {

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -6,6 +8,19 @@ namespace FieldEventManagement.Backend.Tests;
 
 public sealed class HostSmokeTests
 {
+    [Fact]
+    public async Task ProblemDetailsPreserveW3cTraceCorrelation()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/missing-route");
+        const string traceId = "0123456789abcdef0123456789abcdef";
+        request.Headers.Add("traceparent", $"00-{traceId}-0123456789abcdef-01");
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(CancellationToken.None));
+        Assert.Equal(traceId, body.RootElement.GetProperty("correlationId").GetString());
+    }
     [Fact]
     public async Task LivenessDoesNotDependOnSqlAvailability()
     {

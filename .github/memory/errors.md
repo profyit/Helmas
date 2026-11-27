@@ -24,6 +24,21 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Non-root applications do not inherit write ownership of existing volumes — 2026-11-27
+
+- Subjects: Docker, persistent storage, non-root users; paths: `compose.yaml`
+  and both application Dockerfiles.
+- Cause/impact: existing Agent data and Backend key volumes were root-owned;
+  running processes with the image's `APP_UID` did not make those directories
+  writable. Bootstrap liveness did not exercise storage writes.
+- Prevention: create image directories with the app owner and use a scoped
+  one-shot Compose permission initializer for existing directory roots. Keep
+  application processes non-root; preserve volume contents and never reset a
+  volume to conceal an ownership failure.
+- Evidence: non-root `test -w` probes and unique Agent/key marker writes passed;
+  markers survived restart and were removed afterward. SQL persistence was
+  verified independently. See implementation plan section 6.4.
+
 ### Cache-specific Nginx locations can remove inherited security headers — 2026-11-26
 
 - Subjects: frontend, deployment, security; paths: `client/nginx.conf`,

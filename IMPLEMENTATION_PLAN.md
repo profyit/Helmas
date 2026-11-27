@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 1.7 (Phase 0 package compatibility checks) | **Date:** 26 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 1.8 (Phase 0 foundation complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Execution has started with the Phase 0 bootstrap; only specifically recorded checks in section 6.2 have run. The remaining sections describe planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phase 0 foundation is complete; sections 6.2–6.4 distinguish historical and current evidence. Phases 1–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -21,6 +21,7 @@ Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew
 | D11 | Docker Compose and native debug; RabbitMQ and Mosquitto as optional future-adapter profile, not runtime dependencies of working flow. ILogger structured logging and health checks. |
 | D12 | Unit + real SQL Server/SQLite integration + Playwright E2E + restart/retry/security tests. No offline technician implementation; high-level design only. |
 | D13 | Two application projects under `server/`: `FieldEventManagement.Backend` and `FieldEventManagement.Agent`. Independent root `client/` Angular SPA named `field-event-management-client`, with no .NET project or solution membership. Separate HTTPS static web server (Nginx in Compose), direct REST Web API and SignalR calls to Backend with configured API origin; OIDC on Backend. Git, guidance and repository-wide metadata remain at root. |
+| D14 | One fixed public issuer identifier (`https://localhost:5001/` for demo), with explicit public/native and internal HTTPS endpoint routes to the same Backend. Container localhost is not the host API. Agent uses its configured internal Backend endpoint; actual Phase 2 issuance/validation must preserve the public issuer. Architecture decision 17 records the routing correction and alternatives. |
 
 **Proposed defaults requiring owner review, not additional assignment requirements:** OpenIddict in the API; a minimal hosted login view (Identity); 10-minute access tokens, 7-day absolute refresh session; two initial technician accounts; a minimal available-event summary list (necessary to request an unassigned event), dispatcher approval of claims; reassignment preserves lifecycle state; dispatcher alone closes/cancels; event comments are append-only. See the architecture for exact policy. Change these centrally before coding if needed.
 
@@ -42,7 +43,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Unit tests and real bootstrap transport/configuration checks | .NET test projects own backend/Agent integration checks; Angular unit tests and Playwright own client/browser checks |
 | ✅ | Service-worker updates and cache headers | User-confirmed reload, real two-version browser test, no private API data cache, no-store manifest/worker/index responses |
 | ✅ | Phase 0 task 2 package compatibility checks | Real OpenIddict discovery/issuance/validation, Carter HTTP validation, Stateless graph and generated Angular SDK compilation/HTTP/reproducibility checks; details in section 6.3 |
-| ❌ | Remaining Phase 0 complete environment acceptance | Full clean-checkout gate, native/expired-certificate coverage and the complete startup matrix |
+| ✅ | Phase 0 environment, diagnostics and configuration acceptance | Clean-source Windows/Linux checks, native and Compose TLS, expired/wrong-host/untrusted rejection, SQL/volume persistence, non-root ownership, startup failures, correlation/redaction and outage diagnostics; section 6.4 |
 | ❌ | Domain persistence, migrations and event state machine | Phase 1; package/API compatibility tests do not implement the business domain |
 | ❌ | Human/machine authentication and authorization | Phase 2 |
 | ❌ | Durable Agent ingestion, retries and delivery | Phase 3 |
@@ -143,7 +144,7 @@ Helmas/                            # repository root
   tests/
     FieldEventManagement.Backend.Tests/  # unit + real-provider integration suites
     FieldEventManagement.Agent.Tests/    # unit + real-provider integration suites
-  scripts/                         # setup, certs, source simulation, demo, API generation
+  # Standard setup, generation and demo commands live in README; no custom runners.
   docs/decisions/
   # ARCHITECTURE.md remains the canonical architecture; do not duplicate it here
   docs/offline.md                   # may reference architecture section
@@ -199,18 +200,18 @@ Use official docs linked in the companion document. Exact resolved versions and 
 
 ## 5. Ordered implementation phases
 
-### ❌ Phase 0 — Bootstrap and compatibility gate (P0)
+### ✅ Phase 0 — Bootstrap and compatibility gate (P0)
 
 This phase proves package compatibility and infrastructure connectivity, not working application authentication, domain reads or business notifications. Use disposable spike endpoints/fixtures where needed; label their results separately from functional acceptance and remove them after verification. Later phases must pass their own real application gates.
 
 **Tasks**
 1. ✅ Create root `FieldEventManagement.slnx` with exactly two application projects at `server/FieldEventManagement.Backend/` and `server/FieldEventManagement.Agent/`, plus host-specific test projects under root `tests/` covering unit/integration suites. Add shared linked wire source/protobuf at `server/contracts/`, without a Contracts project. Independently scaffold the Angular standalone workspace directly in root `client/`, with project/package name `field-event-management-client` and display title Field Event Management (not added to the .NET solution). Keep root metadata/guidance in place. Add central version management and lockfiles/tool manifest; enable nullable, analyzers, warnings policy and strict TypeScript/templates.
 2. ✅ Verify package versions and licenses; compile small Carter, gRPC, Stateless, OpenIddict, Material + Signal Forms, AG Grid, generated client and service worker spikes. Remove spike code once verified. Use native Reactive Forms if a Material control does not support Signal Forms reliably. Completed for the currently selected bootstrap surfaces; disposable generated source/test removed, reusable .NET compatibility regression tests retained (section 6.3). Later business schemas and additional controls need their own verification.
-3. ❌ Create Compose for SQL Server, Agent, API and separate `client` Nginx static web server. Use independent HTTPS origins, e.g. `https://localhost:4200` (SPA), `https://localhost:5001` (API/OIDC), `https://localhost:5002` (Agent external REST). Configure API base URL, hub URL and OIDC authority in public client environment configuration (no secrets); use a single canonical API issuer reachable by browsers and Agent, including container DNS and certificate SANs. Nginx serves only Angular assets and deep-link fallback, not API reverse proxying. Native debug: run API and Agent via separate `dotnet run --project` commands, and `cd client && npm ci && npm start` with trusted HTTPS Angular dev server. Generate trusted development certificates for browser/Agent/container hostnames, mount read-only; persist data and auth keys outside images. Provide `.env.example`, secret setup and native-debug launch profiles. Keep brokers in opt-in profile with TLS/ACL configuration documented.
-4. ❌ Scaffold `/health/live` (process), `/health/ready` and Agent backlog/dependency diagnostics; prove database connectivity here and complete schema/backlog readiness when Phases 1 and 3 provide those dependencies. Backend unavailable does not make durable Agent ingestion unready while local queue remains writable and within capacity. Add request/message correlation, structured logs and redaction. Select and record the required capacity/retention option values and units from the architecture; bind and validate them at startup without hidden fallback limits.
+3. ✅ Create Compose for SQL Server, Agent, API and separate `client` Nginx static web server. Use independent HTTPS origins, e.g. `https://localhost:4200` (SPA), `https://localhost:5001` (API/OIDC), `https://localhost:5002` (Agent external REST). Configure API base URL, hub URL and OIDC authority in public client environment configuration (no secrets); use one fixed public issuer identifier with explicit public/internal HTTPS endpoint routing and validated DNS/certificate SANs (D14, architecture decision 17). Nginx serves only Angular assets and deep-link fallback, not API reverse proxying. Native debug: run API and Agent via separate `dotnet run --project` commands, and `cd client && npm ci && npm start` with trusted HTTPS Angular dev server. Generate trusted development certificates for browser/Agent/container hostnames, mount read-only; persist data and auth keys outside images. Provide `.env.example`, secret setup and native-debug launch profiles. Keep brokers in opt-in profile with TLS/ACL configuration documented.
+4. ✅ Scaffold `/health/live` (process), `/health/ready` and Agent backlog/dependency diagnostics; prove database connectivity here and complete schema/backlog readiness when Phases 1 and 3 provide those dependencies. Backend unavailable does not make durable Agent ingestion unready while local queue remains writable and within capacity. Add request/message correlation, structured logs and redaction. Select and record the required capacity/retention option values and units from the architecture; bind and validate them at startup without hidden fallback limits.
 5. ✅ Prepare CI restore/build/test/lint and documented one-command demo target; avoid hardcoded credentials.
 
-**Gate: ❌ pending full acceptance** `dotnet build FieldEventManagement.slnx` and independent `cd client && npm ci && npm run build` succeed; API, Agent and SPA start independently; browser direct HTTPS probe and CORS allow/deny checks pass; SQL connectivity and mounted-volume persistence are verified using explicit fixtures; trusted TLS REST and HTTP/2 gRPC probes connect; selected package spikes compile/run with recorded scope; optional brokers are not needed; baseline CI green. Record package versions, validated capacity settings and open issues. Real OIDC login/token lifecycle belongs to Phase 2, real event SignalR delivery and domain-data restart recovery to Phase 4, and full notification fallback to Phase 6.
+**Gate: ✅ Phase 0 foundation passed on 27 November 2026 (section 6.4)** `dotnet build FieldEventManagement.slnx` and independent `cd client && npm ci && npm run build` succeed; API, Agent and SPA start independently; browser direct HTTPS probe and CORS allow/deny checks pass; SQL connectivity and mounted-volume persistence are verified using explicit fixtures; trusted TLS REST and HTTP/2 gRPC probes connect; selected package spikes compile/run with recorded scope; optional brokers are not needed; baseline CI green. Record package versions, validated capacity settings and open issues. Real OIDC login/token lifecycle belongs to Phase 2, real event SignalR delivery and domain-data restart recovery to Phase 4, and full notification fallback to Phase 6.
 
 **Required verification:** V00–V02 in section 6.1, with acceptance A30–A32. Dependency or TLS/configuration failures stop work that relies on the failing prerequisite; independent tasks may continue. No compatibility assumption is accepted solely because restore succeeded.
 
@@ -350,7 +351,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A27 | ❌ Pending | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
 | A28 | ❌ Pending | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
 | A29 | ❌ Pending | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
-| A30 | ❌ Pending | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
+| A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
 | A31 | ❌ Pending | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
 | A32 | ❌ Pending | Missing/malformed/unsafe configuration and valid boundary settings | Required settings fail startup before serving/processing work with safe diagnostics; valid override precedence/units honored; no secret in public config/logs/images; invalid limits and inconsistent timeout/lease settings rejected |
 | A33 | ❌ Pending | Real authorization-code/PKCE flow and invalid protocol/token inputs | Correct code exchange succeeds; missing/wrong PKCE, replayed code, wrong redirect, mismatched state/nonce and invalid issuer/audience/signature/expiry are rejected at the responsible server/client boundary |
@@ -366,9 +367,9 @@ All gates below started **pending / not executed**; section 6.2 records current 
 
 | Gate | Status | Owner / acceptance | Required tests and pass conditions |
 |---|---|---|---|
-| V00 — Dependency compatibility | ❌ Pending full gate | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
-| V01 — Certificates and network boundaries | ❌ Pending full gate | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, canonical issuer reachability from browser/container, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
-| V02 — Configuration and fail-fast behavior | ❌ Pending full gate | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
+| V00 — Dependency compatibility | ✅ Phase 0 passed | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
+| V01 — Certificates and network boundaries | ✅ Phase 0; ❌ later feature checks | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
+| V02 — Configuration and fail-fast behavior | ✅ Phase 0; ❌ later feature settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
 | V03 — Human protocol and authorization | ❌ Pending full gate | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ❌ Pending full gate | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
 | V05 — Session, keys and machine lifecycle | ❌ Pending full gate | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
@@ -401,14 +402,11 @@ is metadata review, not a full transitive dependency/security audit.
 | ✅ Browser trust and verification | User explicitly approved importing `certs/ca.crt` into CurrentUser Root; import completed, thumbprint `C7B340DD5CE4F333C047F4C9328805EE39E43F41`. `npm run test:browser --prefix client`: 5 passed, normal Edge TLS validation; includes actual worker two-version rollout and HTTP cache/security headers. Native ASP.NET certificate trust remains separate and unverified |
 | ✅ Strict lint enforcement | `dotnet build FieldEventManagement.slnx --no-restore -c Release` and `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore`: SDK Roslyn recommended/style/disposal/cancellation/security checks and warnings-as-errors; Angular uses normal npm lint/typecheck. Auxiliary PowerShell/MJS lint probes and their CI steps are removed; rules remain enabled |
 
-**Gate status:** V00's package/runtime probes now pass for the selected bootstrap
-surfaces (section 6.3), but its full clean-checkout/CI gate remains pending;
-local locked restore and npm ci pass. V01 is partially
-verified for container HTTPS/SQL, isolated HTTP/2 tests and production browser
-TLS, pending native-host checks, expired-certificate cases and full auth/hub paths; V02 has configuration
-validation coverage but still needs its complete process-start/feature matrix.
-V03–V06 and overall A01–A38 acceptance remain pending; A37/A38 specifically pass
-for the current bootstrap scope. Phase 0 is not marked complete.
+**Latest gate status:** Phase 0 foundation is complete (27 November, section 6.4).
+V00 and the Phase 0 portions of V01/V02 pass. Later identity, hub, schema and
+queue consumer repetitions remain in their owning phases; A31/A32 therefore
+retain pending overall acceptance. A30/A37/A38 pass for bootstrap. No business
+flow, real application authentication or notification acceptance is claimed.
 
 **Framework-convention audit:** ✅ completed for the current bootstrap. Angular
 uses the CLI application/unit-test builders, default production `environment.ts`
@@ -488,12 +486,92 @@ production authentication endpoints, business schema or generated SDK were added
   its 3.1 support beta; future business schemas remain an explicit compatibility
   gate. Upstream generated annotations are not owned application-code policy.
 
-Current .NET verification: **36** ordinary tests plus **9** live deployment
+Task 2 verification on 26 November: **36** ordinary tests plus **9** live deployment
 tests, zero failed/skipped; Release build has zero warnings/errors and standard
 format verification passes. The .NET CI job already runs the retained checks;
-remote CI execution is not claimed. Full Phase 0, V01/V02 and Phase 2–8 gates
-remain ❌ pending. Next ordered work is Phase 0 task 3's remaining environment
-acceptance, followed by task 4 diagnostics/capacity/fail-fast configuration.
+remote CI execution is not claimed. This historical task-2 record is superseded
+by the Phase 0 completion evidence in section 6.4; Phases 1–8 remain pending.
+
+### 6.4 Phase 0 completion — 27 November 2026
+
+✅ Phase 0 foundation is complete. Source baseline: `be825ca` plus this task's
+working-tree changes. Toolchain remains global SDK 10.0.404/runtime 10.0.15,
+Angular 22.3.0/TypeScript 6.0.3, Node 24.21.0/npm 11.19.0, Windows 11 x64 and
+the official Linux SDK image. No workspace SDK, custom runner or custom
+configuration schema was introduced. Hosted GitHub Actions execution is not
+claimed; its commands passed on isolated source snapshots locally.
+
+| Verification | Actual command / result |
+|---|---|
+| ✅ Windows clean-source CI equivalent | Source copied without ignored build output, node_modules, `.env` or certificates; `dotnet restore --locked-mode`, Release build, format verify and ordinary test filter passed: Backend **45**, Agent **32**, zero failed/skipped and zero build warnings/errors |
+| ✅ Linux CI equivalent | Same commands in official `mcr.microsoft.com/dotnet/sdk:10.0.404`, mounting only a secret-free source snapshot: **77** tests passed, zero warnings/errors |
+| ✅ Angular clean install/build | Source-only client `npm ci` and `npm run verify`: strict lint/type checks, **9** retained unit tests and production build; no rule exceptions |
+| ✅ Compose deployment | `docker compose config --quiet` and `docker compose up --build -d` passed; SQL encrypted health, non-root volume permission initializer and all four runtime services work |
+| ✅ Container integration | Standard `.runsettings`/`Category=Integration`: **12** passed, including actual manifest JSON/deep links, SQL readiness, Agent dependency separation, CORS/preflight and TLS rejection |
+| ✅ Native hosts | Actual `dotnet run` launch profiles with existing approved CA files and environment overrides; **10** service checks passed against native Backend/Agent, including SQL readiness and real Agent-to-Backend HTTPS |
+| ✅ Native browser | Angular CLI HTTPS dev server on 4500, direct API on 5001, normal Edge trust: existing connection/deep-link/keyboard checks **2** passed |
+| ✅ Production browser | Existing Playwright suite **5** passed, including real two-version service-worker updates and cache/security headers |
+| ✅ Invalid certificates | Real Kestrel HTTPS/HTTP2 fixtures cover trusted, untrusted, expired and wrong-host certificates for both HTTPS and unary gRPC: **8** cases; built-in `CertificateChainPolicy`, no permissive validation callback |
+| ✅ SQL encryption/persistence | Standard sqlcmd with encryption/certificate validation reports `encrypt_option=TRUE`; uniquely named scratch database row survived SQL restart, then only that verified scratch database was dropped |
+| ✅ Application-volume persistence | Non-root Agent/key-directory write probes and unique marker files survived restart; only task-created markers removed. Existing volume contents preserved |
+| ✅ Failure/observability | Real native Backend outage leaves Agent live, dependency probe 503 and uninitialized ingestion unready; recovery verified. Real query/body/bearer/API-key markers absent from logs while response and JSON logs preserve W3C trace IDs |
+| ✅ Secret/mount boundary | Actual SQL password absent from client JS/JSON/HTML and image environment metadata; certificate bind mounts verified read-only |
+
+Final retained evidence uses standard outputs: TRX files in each test project's
+`TestResults/` and `client/playwright-report/index.html`. They are Git-ignored
+local artifacts. Final root run: **77** ordinary plus **12** live .NET tests
+(**89** distinct checks), zero failed/skipped. The native profile repeats ten
+applicable deployment checks; it is not counted as ten additional distinct tests.
+Temporary source snapshots are removed after verification.
+
+**Implemented foundation:** standard `IValidateOptions` validators report field
+names without secret values. Actual child-process tests reject missing/insecure
+URLs/connections, unknown transport, nonpositive capacities, numeric overflow,
+body/queue/storage conflicts and invalid deadline/lease/timer relationships before
+listening. Unit/host checks cover valid overrides, diagnostics guarded by
+Development, correlated ProblemDetails and safe error fallback. JSON console and
+built-in HTTP logging exclude payload/query/credential fields. Message IDs and
+durable queue measurements will be attached when Phases 1/3 create those records;
+bootstrap diagnostics do not invent counts or claim ingestion readiness.
+
+| Selected Delivery setting | Demo value / unit |
+|---|---|
+| Transport / concurrency | Grpc / 4 concurrent deliveries |
+| Timeout / lease | 5 seconds / 30 seconds |
+| MaxOutstandingItems | 10,000 rows |
+| MaxOutstandingPayloadBytes | 67,108,864 bytes (64 MiB) |
+| MaxStorageBytes | 536,870,912 bytes (512 MiB) |
+| MinFreeDiskBytes | 134,217,728 bytes (128 MiB) |
+| MaxBodyBytes | 32,768 bytes (32 KiB) |
+| DeliveredPayloadRetention | 7 days |
+| CleanupInterval | 5 minutes |
+
+Values live in Agent `appsettings.json`; no hidden fallbacks. HTTP timeouts and
+timer-backed intervals respect framework ranges. Admission/cleanup enforcement
+and real backlog/schema readiness remain Phases 1/3 as originally scoped.
+
+**Corrections verified:** native SQL uses `tcp:127.0.0.1,14333`, matching the
+published IPv4 port; the previous implicit localhost connection failed native
+readiness. Existing named volumes were unwritable by non-root processes; image
+directory ownership plus a scoped Compose initializer fixed this without a
+reset. SQL health uses encrypted sqlcmd before Backend startup. Native SDK
+certificate trust was not changed: explicit Kestrel paths reused the already
+approved CA certificates. Native test processes were stopped and Compose restored.
+
+**Routing decision:** D14/architecture decision 17 replaces the overstrong
+assumption that container localhost reaches the host. Public issuer identity
+stays `https://localhost:5001/`; internal machine endpoints use the same Backend's
+TLS alias. The real OpenIddict fixture now additionally proves tokens issued
+through an internal host alias retain that issuer and pass validation. Actual
+identity endpoints/discovery, signing-key persistence and token lifecycle remain
+Phase 2; this correction does not claim they exist in the application.
+
+**Scope of signoff:** V00/A30 pass. Phase 0 portions of V01/V02 pass; A31/A32
+retain later auth/hub/queue/schema consumer checks. A37/A38 remain implemented.
+V03–V06 and the assignment business flow are still pending in their owning
+phases. Optional brokers are not required or enabled; introduce only through an
+explicit opt-in configuration when their future adapters are developed. No
+existing database, storage volume, key or credential was reset. Next: Phase 1.
 
 ## 7. Definition of done and handoff
 

@@ -7,6 +7,10 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
+Phase 0 foundation checks are complete; current evidence is in implementation
+plan section 6.4. Hosted GitHub Actions execution is not claimed; its commands
+were verified locally on Windows and in the official Linux SDK image.
+
 Bootstrap is implemented: independent builds, typed configuration validation,
 Carter liveness endpoints, SQL connectivity readiness, shared protobuf source,
 an Angular connection screen, production service-worker app shell, TLS-enabled
@@ -106,6 +110,10 @@ docker compose stop
 
 `stop` preserves SQL/Agent/key volumes. No automatic reset or data deletion is
 performed. Brokers are not needed or started by this bootstrap configuration.
+Compose's one-shot `volume-permissions` service gives the image's non-root
+`APP_UID` ownership of the Agent data and Backend key directories. SQL startup
+waits for certificate provisioning; Backend waits for SQL's encrypted health
+probe. These services preserve existing volume contents.
 
 ## Native development
 
@@ -115,7 +123,23 @@ a database with `Encrypt=True;TrustServerCertificate=False`, and
 `Backend:AllowedOrigins:0` must be the exact client HTTPS origin. Configure
 `Delivery:BackendUrl` for Agent. Missing/insecure settings fail startup.
 
-Launch each application in its own terminal from root:
+For the local Compose SQL instance, use `Server=tcp:127.0.0.1,14333` and the
+existing `.env` SQL password in that native configuration. Keep encryption and
+certificate validation enabled. Phase 0 probes `master`; Phase 1 supplies the
+domain database/migrations. The explicit IPv4 TCP endpoint matches Compose's
+loopback-only port binding and passed native SQL readiness verification.
+
+To reuse the already-trusted CA certificates, set these standard Kestrel
+environment variables in each .NET terminal, from repository root:
+
+```powershell
+$env:ASPNETCORE_Kestrel__Certificates__Default__Path = (Resolve-Path certs/server.crt).Path
+$env:ASPNETCORE_Kestrel__Certificates__Default__KeyPath = (Resolve-Path certs/server.key).Path
+```
+
+Stop the Compose Backend/Agent first if using their same ports:
+`docker compose stop backend agent`. Keep SQL running. Launch each application
+in its own terminal from root:
 
 ```powershell
 dotnet run --project server/FieldEventManagement.Backend
@@ -125,7 +149,14 @@ npm ci
 npm start
 ```
 
-For native ASP.NET HTTPS, use the SDK's standard commands:
+Native verification used Angular port **4500**, with
+`npm start -- --port 4500` and Backend's `Backend:AllowedOrigins:0` set to
+`https://localhost:4500`. The API stays on 5001. Match the allowed origin to
+your chosen Angular port. After stopping native processes, restore containers
+with `docker compose start backend agent`.
+
+If using the SDK development certificate instead of the explicit Kestrel
+certificate paths, its standard commands are:
 
 ```powershell
 dotnet dev-certs https --check
@@ -133,8 +164,10 @@ dotnet dev-certs https --trust
 ```
 
 The second command creates/trusts the ASP.NET development certificate for the
-current user. Native SQL connections also require trust of the container CA
-above. Native HTTPS acceptance remains separate from Compose verification.
+current user. This SDK certificate was not newly trusted during verification;
+the already-approved CA files above were used instead. Native SQL connections
+also require trust of the container CA. Native and Compose checks both passed
+with normal certificate validation.
 Angular uses `certs/server.crt` and `.key`. Public API
 address is configured in `client/src/environments/environment.ts` (production)
 or `environment.development.ts` (development), selected by Angular file replacements.
@@ -149,7 +182,7 @@ and Compose trust are separate acceptance checks.
 ```powershell
 dotnet restore FieldEventManagement.slnx --locked-mode
 dotnet build FieldEventManagement.slnx --no-restore
-dotnet test FieldEventManagement.slnx --no-build --filter "Category!=Integration"
+dotnet test FieldEventManagement.slnx --no-build --filter "Category!=Integration" --logger trx
 npm ci --prefix client
 npm run verify --prefix client
 dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
@@ -248,9 +281,45 @@ Roslyn recommended analyzers and selected strict diagnostics with warnings as
 errors during every normal project build; CI also verifies formatting. There
 are no separate PowerShell/MJS lint runners.
 
+## Health and configuration diagnostics
+
+| Endpoint | Current meaning |
+|---|---|
+| Backend `/health/live` | Process liveness, independent of SQL |
+| Backend `/health/ready` | Encrypted SQL connectivity; domain schema remains Phase 1 |
+| Agent `/health/live` | Process liveness, independent of Backend |
+| Agent `/health/ready` | 503 until durable ingestion exists; Backend reachability is excluded |
+| Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity |
+| Agent `/health/diagnostics` | Development-only per-check state and selected limits; uninitialized queue has no fabricated backlog count |
+
+Both hosts use standard JSON console logging, W3C `Activity` trace propagation
+and correlated ProblemDetails. HTTP logging records method, status and duration
+with framework scopes; it excludes query strings, bodies and credential headers.
+Unexpected-error logs record exception type and trace ID rather than private
+exception messages. Detailed Agent probes are absent in Production.
+
+Delivery limits live in Agent `appsettings.json`: concurrency 4, timeout 5s,
+lease 30s, 10,000 outstanding rows, 64 MiB outstanding payload, 512 MiB storage,
+128 MiB minimum free disk, 32 KiB body, seven-day delivered-payload retention
+and five-minute cleanup. Named-field `IValidateOptions` validators run at
+startup; timer/HTTP ranges, units, transport and capacity relationships are
+checked. Actual queue admission, retention and backlog counts belong to Phases
+1/3; these settings do not implement a queue.
+
+Public Angular API/authority/hub values are in its standard environment files.
+The canonical public authority is `https://localhost:5001/`; Compose Agent uses
+`https://backend:5001` as the same Backend's internal network address. The fixed
+issuer/internal-endpoint distinction is recorded in architecture decision 17;
+real application authentication and SignalR endpoints remain Phases 2/4.
+
 CI builds .NET and Angular independently. Package locks are committed inputs;
 newly generated locks are reviewed alongside package changes. No changes are
 automatically committed or published.
+The standard TRX logger writes into each .NET test project's `TestResults/`.
+For an ignored local browser report, run
+`npm run test:browser --prefix client -- --reporter=list,html` with
+`PLAYWRIGHT_HTML_OPEN=never`; Playwright uses its normal `client/playwright-report/`
+directory. These generated reports are local evidence, not repository sources.
 
 ## AI assistance
 

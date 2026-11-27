@@ -19,6 +19,7 @@ namespace FieldEventManagement.Backend.Tests;
 public sealed class OpenIddictCompatibilityFixture : IAsyncLifetime, IAsyncDisposable
 {
     public const string Issuer = "https://identity.compatibility.test/";
+    public const string InternalOrigin = "https://backend.compatibility.test/";
     public const string ClientId = "compatibility-agent";
     public const string IngestScope = "events.ingest";
     public const string Audience = "field-events-api";
@@ -33,7 +34,7 @@ public sealed class OpenIddictCompatibilityFixture : IAsyncLifetime, IAsyncDispo
     {
         await connection.OpenAsync(CancellationToken.None);
         var builder = WebApplication.CreateBuilder();
-        builder.Configuration["AllowedHosts"] = new Uri(Issuer).Host;
+        builder.Configuration["AllowedHosts"] = new Uri(Issuer).Host + ";" + new Uri(InternalOrigin).Host;
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Services.AddDbContext<CompatibilityDbContext>(options => options.UseSqlite(connection).UseOpenIddict());
@@ -101,7 +102,7 @@ public sealed class OpenIddictCompatibilityFixture : IAsyncLifetime, IAsyncDispo
         client.BaseAddress = new Uri(Issuer);
     }
 
-    public async Task<HttpResponseMessage> RequestTokenAsync(bool validSecret = true, string scope = IngestScope)
+    public async Task<HttpResponseMessage> RequestTokenAsync(bool validSecret = true, string scope = IngestScope, string endpoint = "connect/token")
     {
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -110,7 +111,7 @@ public sealed class OpenIddictCompatibilityFixture : IAsyncLifetime, IAsyncDispo
             ["client_secret"] = validSecret ? clientSecret : "incorrect-secret",
             ["scope"] = scope
         });
-        return await Client.PostAsync("connect/token", content, CancellationToken.None);
+        return await Client.PostAsync(endpoint, content, CancellationToken.None);
     }
 
     public async Task DisposeAsync()

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
 
@@ -30,6 +31,42 @@ public sealed class DeploymentTests(DeploymentFixture fixture) : IClassFixture<D
     {
         using var response = await fixture.Client.GetAsync(new Uri(fixture.ClientUrl, path), CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var content = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        if (path == "/ngsw.json")
+        {
+            using var manifest = JsonDocument.Parse(content);
+            Assert.NotEmpty(manifest.RootElement.GetProperty("hashTable").EnumerateObject());
+        }
+        else
+        {
+            Assert.Contains("<app-root", content);
+        }
+    }
+
+    [Fact]
+    public async Task AgentSeparatesBackendReachabilityFromUninitializedIngestion()
+    {
+        using var response = await fixture.Client.GetAsync(new Uri(fixture.AgentUrl, "/health/diagnostics"), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(CancellationToken.None));
+        var checks = body.RootElement.GetProperty("checks");
+        Assert.Equal("Healthy", checks.GetProperty("backend").GetProperty("status").GetString());
+        Assert.False(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("initialized").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CorsPreflightAllowsOnlyTheConfiguredOrigin(bool allowed)
+    {
+        var origin = allowed ? fixture.ClientUrl.GetLeftPart(UriPartial.Authority) : "https://unapproved.invalid";
+        using var request = new HttpRequestMessage(HttpMethod.Options, new Uri(fixture.BackendUrl, "/health/live"));
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+        request.Headers.Add("Access-Control-Request-Headers", "Authorization");
+        using var response = await fixture.Client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(allowed, response.Headers.Contains("Access-Control-Allow-Origin"));
+        if (allowed) Assert.Equal(origin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
     }
 
     [Fact]
