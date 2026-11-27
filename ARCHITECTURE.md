@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 2.0 — Phase 3 durable Agent intake and forwarding
+**Version:** 2.1 — Phase 4 Backend ingestion and live dispatcher flow
 
 **Date:** 27 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–3 are implemented: foundation, persistence/domain, authentication/authorization and durable Agent intake/forwarding. Angular owns account UI; Identity/OpenIddict provide PKCE, rotation and framework-backed sessions. Agent has separate machine/source/operator credentials, durable receipts, bounded retries/recovery and replay. Local readiness is healthy when admission capacity/storage are usable, independently of Backend availability. Backend ingestion, business APIs/UI, SignalR and notifications remain Phases 4–8. Scoped evidence is in plan sections 6.4–6.7; diagrams describe the intended final system.
+**Status:** Phases 0–4 are implemented, including durable Agent intake and both real internal transport paths into one Backend SQL ingestion transaction. Dispatchers receive SignalR invalidations, authoritative generated-client grid/detail/history reads, persistent inbox and snackbar without reload. Source retries/conflicts, connection/session boundaries, server/Agent restart and SQL outage recovery are verified. Full workflow mutations, ACK/presence/push and remaining UI/handoff stay in Phases 5–8. Plan sections 6.4–6.8 separate current and historical evidence; diagrams describe the intended final system.
 
 ## 2. System context and deployment
 
@@ -165,6 +165,47 @@ Use CancellationToken, TimeProvider, async SQL/HTTP/gRPC I/O, BackgroundService,
 | OIDC discovery/authorize/token/logout | Registered clients | Standard identity flows; use library endpoints |
 
 List responses have page items + total count and bounded page size (default 25/max 100). Mutating current event status/assignee/priority requests carry expected event version (base64 rowversion); mismatch returns 409 and current authorized version or asks client to refetch. Comment append requires current access and active event and checks event version in transaction (touch/update event revision or equivalent concurrency guard); authorization cannot race with reassignment. Request decisions validate claim and event versions together. Assignment endpoints set status with domain rules, not arbitrary direct status assignment. Validation 400; missing/invalid token 401; forbidden role 403; inaccessible resource 404; domain/identity/concurrency conflict 409; transient availability 503; source throttling 429. Avoid revealing resource existence to unauthorized technician. Create APIs return 201 or 202 as appropriate; idempotent backend ingestion returns 200 on duplicate, 201 on new. Error contract uses machine-readable codes and correlation ID, no stack traces.
+
+### Implemented Phase 4 ingestion and dispatcher flow
+
+- REST and gRPC are thin adapters around `EventIngestionService`; the service name
+  follows SDK analyzer conventions. Shared FluentValidation/canonical v1 owns the
+  normalized contract. JWT subject and enabled source grants authorize ingestion.
+  REST/gRPC bodies are bounded by validated `Ingestion:MaxBodyBytes` (32 KiB).
+- One SaveChanges transaction commits New event, machine history, active dispatcher
+  inbox and separate notification/live-invalidation outbox kinds. SQL uniqueness
+  and fresh-context resolution handle duplicate/racing/uncertain requests. No
+  external send occurs inside the transaction. Original EventId and receive time
+  survive retries; `acceptedMessageId` acknowledges the current validated envelope,
+  allowing an identical external identity through a fresh Agent store without
+  duplicating history or notification. gRPC receipt metadata uses round-trip time
+  precision; business payload timestamps retain canonical v1 rules.
+- The typed dispatcher hub checks JWT/session/role and browser Origin, closes on
+  token expiry, and accepts no client-selected recipients. Its connection registry
+  serves authorization selection only; it is not online presence. Recipients
+  revalidate session eligibility before sends so cached connection principals do
+  not bypass revocation/disabled-user checks. In-flight sends can still finish.
+- Minimal SQL outbox delivery uses bounded claims, rowversion/owner/expiry fences,
+  expired-lease recovery, send deadlines and finite retries with retained dead
+  letters. Phase 4 completes a SignalR attempt and preserves inbox state; ACK
+  eligibility/fallback/push stages remain Phase 6 and are not inferred from sends.
+- Dispatcher list/detail/history APIs use server authorization, stable order,
+  no-tracking reads, bounded offset paging and opaque Base64 rowversion. Inbox
+  reads select the authenticated human only. Rows and counts may observe concurrent
+  commits; this page is not a global aggregate/snapshot contract. Phase 5 owns
+  server filters/sorting/summary semantics and technician resource reads.
+- The Angular dispatcher feature is lazy, with named component folders and
+  external templates/styles, AG Grid Community stable IDs, keyboard detail access,
+  a signal store, Material snackbar and real SignalR. Listener setup precedes
+  snapshot; invalidations cancel older reads and reconnect fetches list/inbox.
+  Notice history is bounded and session end clears private state/cancels work.
+  Detail/history are authoritative read-only views until Phase 5 mutations.
+- Native OpenAPI 3.0 with strict numeric JSON produces the committed contract for
+  pinned Generator 7.27.0/Angular 22. Standard configuration/supporting-file filters
+  and organize-imports formatting produce the SDK; no custom generator/templates.
+  Tool-only Compose has no network/runtime secrets. Host-schema comparison and
+  regeneration diff guard drift. Generated upstream annotations remain intact,
+  while strict application compilation checks real client consumption.
 
 ### Mutation retries and uncertain commits
 
@@ -448,8 +489,8 @@ Three distinct identity classes: human dispatcher/technician, Agent service clie
   the operator/source caller; Agent receives only the digest. Authentication
   probes enforce rate/body limits, including chunked bodies, without acknowledging
   durable admission. Phase 3 now implements Agent ingress and transport consumers;
-  Backend ingestion remains Phase 4. Hub/push
-  consumers and their additional security checks remain Phases 4–6.
+  Phase 4 now implements Backend ingestion and the dispatcher hub; additional
+  workflow/push consumers and their checks remain Phases 5–6.
 
 **Human JWT:** ASP.NET Core Identity for users, roles, password hashing, lockout; embedded OpenIddict server issues real JWT access tokens using standards-based OIDC. SPA authorization code + PKCE, state/nonce, registered redirect URIs and refresh scope; Angular sign-in/sign-out UI with CSRF-protected Identity account APIs, not server-rendered pages. Prefer library rolling refresh rotation, token storage and reuse handling over implementing custom issuance/rotation. Demo defaults access 10 min and refresh session absolute 7 days; enforce/verify with library settings and tests (if not supported directly, document the supported mechanism before implementation). Access tokens contain subject/role/scope and intended audience, not private event data; issuer/signature/expiry/audience validated. Use signed JWT (configure encryption appropriately for validator; do not mistake ASP.NET Identity's proprietary bearer tokens for JWT). Browser tokens in memory, temporary redirect correlation only in session storage; reload can reauthorize via secure hosted session. CSRF protection on cookie-based Angular login/logout requests, secure HttpOnly cookies, SameSite, exact SPA-origin CORS for direct cross-origin requests; no wildcard credentials; validate WebSocket Origin separately. Rate-limit login, disable public registration. Logout clears stores/hub/subscription, revokes refresh/auth session; existing access token can remain valid until short expiry unless token-entry validation/revocation is configured.
 
@@ -635,4 +676,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–3 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–4 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

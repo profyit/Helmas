@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.1 (Phase 3 durable Agent complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.2 (Phase 4 mandatory live flow complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–3 are complete; sections 6.2–6.7 distinguish historical and current evidence. Phases 4–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–4 are complete; sections 6.2–6.8 distinguish historical and current evidence. Phases 5–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -47,9 +47,9 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Domain persistence, migrations and event state machine | Phase 1 SQL/SQLite migrations, safe startup/seeding, domain matrix and real provider tests; section 6.5 |
 | ✅ | Human/machine/source authentication and authorization | Phase 2 issuer, Angular UI, session, source and live transport verification; section 6.6 |
 | ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
-| ❌ | Backend ingestion and required live event flow | Phase 4 |
+| ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
 | ❌ | Dispatcher/technician business workflows | Phase 5 |
-| ❌ | Inbox/outbox delivery, presence and Web Push | Phase 6 |
+| ❌ | Complete ACK/push delivery and presence | Phase 6; initial inbox/outbox and dispatcher live delivery implemented in Phase 4 |
 | ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
 
 ### Review fixes and owning phases
@@ -266,15 +266,15 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Gate: ✅ passed Phase 3 scoped acceptance (section 6.7)** against a controlled transport fixture, source receives durable 202; reopen/restart Agent with queued work; recover leases; verify both transport adapters' serialization/outcome mapping; duplicate sends retain one queue identity; permanent invalid item dead-letters; replay retains ID; temporary failure retries; max concurrency and atomic capacity boundaries enforced; canonical vectors pass; cleanup preserves duplicate receipts. These are Agent/contract checks, not proof of real backend persistence. Real backend restart/deduplication and both complete transport paths are Phase 4 acceptance once ingestion exists.
 
-### ❌ Phase 4 — Backend ingestion and mandatory live flow (P0)
+### ✅ Phase 4 — Backend ingestion and mandatory live flow (P0)
 
-1. ❌ Implement `IngestEventHandler` accepting normalized internal contract, authenticated Agent identity and `CancellationToken`. REST `POST /api/v1/ingestion/events`; gRPC `Ingestion.SubmitEvent`. Both use same FluentValidation validator, source grant check, mapping, service result. No feature logic in protocol adapters.
-2. ❌ Use unique `(SourceId, ExternalEventId)` and unique MessageId. Persist Event with New status, initial audit row (machine actor), inbox rows for active dispatchers, and outbox work atomically with single `SaveChangesAsync` when possible. On unique violation, use new clean context/read existing row and compare canonical fingerprint; return original event receipt on identical duplicate, conflict otherwise. Do not generate duplicate history or notifications. Only ACK after commit.
-3. ❌ Implement authenticated SignalR `/hubs/events`, typed event messages and server-managed recipients. Minimal outbox worker claim/send/record with durable retry for NotificationDelivery and separate LiveInvalidation work; establish both work kinds now so Phase 5 mutations can update UIs even without a personal notification. Deliver dispatcher `EventCreated` update, persistent inbox entry and correlation ID. Complete ACK fallback, presence and per-subscription work in Phase 6; design tables now.
-4. ❌ Implement the minimal authenticated dispatcher list/detail/history read endpoints required for this phase, including stable ordering, bounded paging and server authorization. Create the real OpenAPI export and pinned Angular client-generation pipeline now, with reproducibility check; Phase 7 extends and hardens it rather than introducing this prerequisite. Build Angular login and dispatcher shell; generated list client, EventStore signal, AG Grid Community with stable row ID, real-time connection and authoritative fetch/reconciliation; Material snackbar. No polling-only imitation of real-time. Basic event detail and New state history. Verify unauthorized hub/business requests and cross-origin real OIDC/SignalR behavior here.
-5. ❌ Add source simulator script (`curl` or PowerShell) with stable ID, random title fixture and secret read from environment. Demonstrate REST external -> Agent SQLite -> selected gRPC/REST -> SQL -> dispatcher grid/snackbar without reload.
+1. ✅ Implement `EventIngestionService` accepting normalized internal contract, authenticated Agent identity and `CancellationToken`. REST `POST /api/v1/ingestion/events`; gRPC `Ingestion.SubmitEvent`. Both use same FluentValidation validator, source grant check, mapping, service result. No feature logic in protocol adapters.
+2. ✅ Use unique `(SourceId, ExternalEventId)` and unique MessageId. Persist Event with New status, initial audit row (machine actor), inbox rows for active dispatchers, and outbox work atomically with single `SaveChangesAsync` when possible. On unique violation, use new clean context/read existing row and compare canonical fingerprint; return original event receipt on identical duplicate, conflict otherwise. Do not generate duplicate history or notifications. Only ACK after commit.
+3. ✅ Implement authenticated SignalR `/hubs/events`, typed event messages and server-managed recipients. Minimal outbox worker claim/send/record with durable retry for NotificationDelivery and separate LiveInvalidation work; establish both work kinds now so Phase 5 mutations can update UIs even without a personal notification. Deliver dispatcher `EventCreated` update, persistent inbox entry and correlation ID. Complete ACK fallback, presence and per-subscription work in Phase 6; design tables now.
+4. ✅ Implement the minimal authenticated dispatcher list/detail/history read endpoints required for this phase, including stable ordering, bounded paging and server authorization. Create the real OpenAPI export and pinned Angular client-generation pipeline now, with reproducibility check; Phase 7 extends and hardens it rather than introducing this prerequisite. Build Angular login and dispatcher shell; generated list client, EventStore signal, AG Grid Community with stable row ID, real-time connection and authoritative fetch/reconciliation; Material snackbar. No polling-only imitation of real-time. Basic event detail and New state history. Verify unauthorized hub/business requests and cross-origin real OIDC/SignalR behavior here.
+5. ✅ Add source simulator script (`curl` or PowerShell) with stable ID, random title fixture and secret read from environment. Demonstrate REST external -> Agent SQLite -> selected gRPC/REST -> SQL -> dispatcher grid/snackbar without reload.
 
-**Gate: ❌ pending full acceptance** Playwright authenticates dispatcher and sends event through external Agent endpoint, sees row and notification without manual refresh, asserts SQL via API/integration; repeat using both internal transports, verify duplicate and outage recovery. Tag/checkpoint P0. No later phase may regress it.
+**Gate: ✅ passed scoped Phase 4 acceptance (section 6.8)** Playwright authenticates dispatcher and sends event through external Agent endpoint, sees row and notification without manual refresh, asserts SQL via API/integration; repeat using both internal transports, verify duplicate and outage recovery. P0 checkpoint recorded in section 6.8; Git commit/tag remains user-controlled. No later phase may regress it.
 
 ### ❌ Phase 5 — Complete dispatcher and technician workflows (P1)
 
@@ -322,22 +322,22 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 | ID | Status | Scenario | Expected / evidence |
 |---|---|---|---|
-| A01 | ❌ Pending | Valid external REST event, gRPC mode | 202 only after local commit, one SQL event, initial history/inbox, live dispatcher row without reload |
-| A02 | ❌ Pending | Same flow, REST mode | Same receipt semantics and DB/notification behavior |
-| A03 | ✅ Agent identity; ❌ Phase 4 persistence | Repeat same ID/payload including concurrent retry and transport switch | One event, one initial history, one notification per recipient |
-| A04 | ✅ Agent conflict; ❌ Phase 4 Backend | Same ID/different payload | 409 / AlreadyExists conflict; no overwrite |
-| A05 | ✅ Agent restart; ❌ Phase 4 Backend | Agent/backend restart or lost backend ACK | Durable queue survives and retries; backend dedupes |
-| A06 | ✅ Agent durability/backpressure; ❌ Phase 4 SQL path | Backend/SQL unavailable; Agent storage full | 202 only if locally durable; backlog retained; storage full rejects safely |
+| A01 | ✅ Passed Phase 4 | Valid external REST event, gRPC mode | 202 only after local commit, one SQL event, initial history/inbox, live dispatcher row without reload |
+| A02 | ✅ Passed Phase 4 | Same flow, REST mode | Same receipt semantics and DB/notification behavior |
+| A03 | ✅ Passed Phase 4 | Repeat same ID/payload including concurrent retry and transport switch | One event, one initial history, one notification per recipient |
+| A04 | ✅ Passed Phase 4 | Same ID/different payload | 409 / AlreadyExists conflict; no overwrite |
+| A05 | ✅ Passed Phase 4 | Agent/backend restart or lost backend ACK | Durable queue survives and retries; backend dedupes |
+| A06 | ✅ Passed Phases 3–4 | Backend/SQL unavailable; Agent storage full | 202 only if locally durable; backlog retained; storage full rejects safely |
 | A07 | ✅ Passed Phase 3 | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
-| A08 | ❌ Pending | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
+| A08 | ✅ Passed Phases 2–4 | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
 | A09 | ❌ Pending | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
 | A10 | ❌ Pending | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
 | A11 | ❌ Pending | Assign disconnected tech, start/wait/resume, comments, priority, reassign, close/cancel | Correct allowed triggers, role checks, audit history and live updates |
 | A12 | ❌ Pending | Concurrent assignment/status update or claim approval | One winner, conflict returned; no inconsistent history/outbox |
-| A13 | ❌ Pending | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
-| A14 | ❌ Pending | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
+| A13 | ✅ Phase 4 ingestion; ❌ Phase 5 mutations | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
+| A14 | ✅ Phase 4 fenced work/client dedup; ❌ Phase 6 ACK stages | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
 | A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
-| A16 | ❌ Pending | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
+| A16 | ✅ Phase 4 reconnect; ❌ Phase 6 presence | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
 | A17 | ❌ Pending | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
 | A18 | ❌ Pending | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
 | A19 | ❌ Pending | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
@@ -372,7 +372,7 @@ All gates below started **pending / not executed**; section 6.2 records current 
 | V02 — Configuration and fail-fast behavior | ✅ Phases 0/3; ❌ Phase 6 settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
 | V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
-| V05 — Session, keys and machine lifecycle | ✅ Phase 2; ❌ hub/push consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
+| V05 — Session, keys and machine lifecycle | ✅ Phases 2/4 scoped consumers; ❌ Phase 6 push | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
 | V06 — Regression and handoff | ❌ Pending full gate | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
@@ -768,8 +768,9 @@ and original accepted timestamp. The outstanding payload remained measurable.
 Backend was restored afterward. Switching the selected transport to REST,
 replaying the same dead letter and returning to gRPC preserved its identity.
 Current Backend intentionally returns `grpc-Unimplemented` / `http-404` because
-its ingestion belongs to Phase 4; the queue retains these permanent failures
-and audit. Successful real business persistence is **❌ pending Phase 4**.
+ingestion was then scheduled for Phase 4; the queue retained those failures
+and audit. This is historical Phase 3 evidence; section 6.8 records successful
+real Backend persistence after Phase 4 implementation.
 
 **✅ Tooling:** locked restore, strict Release build/Roslyn, standard `dotnet format`
 verification and EF's Release `has-pending-model-changes` check pass. No new
@@ -785,7 +786,87 @@ audit and tombstone growth can halt admission at storage watermarks. SQLite I/O
 is synchronous even via async APIs, so transactions stay short with a bounded
 busy timeout. Cleanup deletes at most 1,000 eligible payloads per interval and
 does not promise immediate file shrinkage. Optional brokers were not started.
-Next: **❌ Phase 4 — Backend ingestion and mandatory live flow**.
+At this historical checkpoint Phase 4 was next; its completed gate is recorded
+in section 6.8.
+
+## 6.8 Phase 4 mandatory live flow — 27 November 2026
+
+**✅ P0 checkpoint:** external authenticated REST source → Agent SQLite → selected
+real gRPC/REST adapter → Backend SQL transaction → dispatcher SignalR invalidation,
+generated-client grid refresh, inbox and Material snackbar. All five Phase 4
+implementation items and their scoped gate pass. No mock business page or polling
+substitute is used. Workflow mutations remain **❌ Phase 5**; ACK/presence/push
+remain **❌ Phase 6**. Git commit/tag and hosted CI execution are not claimed.
+
+**Implementation:** `EventIngestionService` validates both protocols with the
+shared canonical contract, derives the Agent from its JWT and verifies an enabled
+source grant. One SaveChanges transaction persists New event/machine history,
+active dispatcher inbox and separate NotificationDelivery/LiveInvalidation work.
+Unique source/external and MessageId constraints resolve retries in a fresh
+context without duplicate side effects; transient/uncertain outcomes can retry
+using the durable envelope identity. A matching duplicate acknowledges the
+incoming envelope ID while returning the original EventId/stored receive time,
+including a retry through a fresh Agent store. gRPC metadata timestamps preserve
+stored precision (round-trip format); canonical business time remains millisecond
+precision. SQL failures map to retryable transport failures; gRPC Unknown is
+conservatively retryable within the finite Agent budget.
+
+The typed `/hubs/events` surface authorizes dispatchers, checks browser Origin and
+closes on authentication expiry. Server-managed connection recipients recheck
+session eligibility before sends. SQL rowversion/owner/expiry fence outbox claims
+and completion, recover expired claims and retain exhausted work. Input bounds,
+scan/send/lease/retry settings use validated normal appsettings. Current outbox
+completion records a SignalR attempt, not client ACK or push success. The inbox
+survives missed sends and reconnect fetches current authorized state.
+
+Angular retains the auth shell and lazily loads dispatcher grid/detail. Shared
+OIDC initialization is awaited by the role guard. Generated Events/Notifications
+clients use the configured HTTPS API origin. The signal store cancels stale
+reads, reconciles invalidations/reconnect, bounds notification dedup history and
+clears private state on session end. Components keep named folders and separate
+TS/HTML/SCSS. AG Grid uses stable IDs, keyboard Enter opens details, and paging is
+server-bounded; server sorting/filtering is still Phase 5.
+
+**✅ Automated evidence:** **257 .NET checks pass** (Agent 97, Backend 160), including
+real SQL concurrency/uniqueness, conflicting identities, grant enforcement,
+machine/human/hub authorization, established WebSocket closure on real JWT expiry,
+bounded reads, original duplicate receipts,
+lost successful response, and mid-SaveChanges rollback of event/history/inbox/
+outbox. The rollback test forces one-command batches so earlier inserts execute
+before the injected outbox failure. Outbox tests cover expiry recovery, stale
+owners, scheduled retries and exhaustion without deleting payload. API host tests
+compare real OpenAPI paths/schemas to the exported snapshot. Both contexts report
+no pending model changes; no schema migration was required for the existing tables.
+
+**✅ Angular:** strict lint/type checking, **16 unit tests** and production build
+pass. Initial assets are **454.48 kB**, within the unchanged 500 kB warning budget;
+AG Grid/SignalR feature code is lazy. Store tests cover stale-read cancellation,
+notification deduplication, safe retry and session-end cleanup.
+
+**✅ Real browser evidence:** the full production Edge suite passes **12/12** in
+gRPC mode, including prior authentication/renewal/state/nonce, trusted TLS,
+service-worker cache headers and real two-version update regression. Phase 4
+acceptance passes **3/3 again in REST mode**: source event reaches SQL/grid/inbox/
+snackbar without reload; Agent and Backend restart preserve the original source
+receipt and deliver queued work on reconnect; SQL shutdown still permits durable
+202/local readiness and the same event appears once after SQL recovery. Grid
+keyboard detail navigation and initial Created → New history pass. Both transport
+modes were explicitly verified from the running Agent configuration. Trace/video/
+screenshots are disabled for credential-bearing browser checks; TLS validation
+remains enabled. Tests restore stopped services and the original gRPC profile.
+
+**✅ Generated contract/tooling:** checked-in OpenAPI 3.0 and 32 generated SDK files,
+Generator 7.27.0 image digest, standard generator/Compose configuration, standard
+Prettier organize-imports plugin and compiler checks. Repeated generation is
+byte-identical. OpenAPI 3.0 plus strict numeric JSON avoid empty numeric-union
+models from this generator's 3.1 handling. A separate tool-only Compose file avoids
+runtime secrets/dependencies and mounts only public inputs/output; CI uses host
+UID/GID for build-artifact ownership and checks regeneration with git diff. No
+custom templates, handwritten generated code, runner or analyzer suppression.
+The repeatable PowerShell source simulator preserves its public JSON fixture and
+reads the API key only from caller environment. No volumes/data were reset.
+
+Next: **❌ Phase 5 — complete dispatcher and technician workflows**.
 
 ## 7. Definition of done and handoff
 

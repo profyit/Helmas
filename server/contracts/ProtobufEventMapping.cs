@@ -6,6 +6,8 @@ namespace FieldEventManagement.Contracts;
 
 public static class ProtobufEventMapping
 {
+    public const string ReceiptTimestampFormat = "O";
+    private static readonly string[] ReceiptTimestampFormats = [ReceiptTimestampFormat, CanonicalPayload.TimestampFormat];
     public static EventEnvelope ToProtobuf(DeliveryEnvelope envelope)
     {
         var value = envelope.Payload;
@@ -46,7 +48,7 @@ public static class ProtobufEventMapping
     public static bool IsValidReceipt(EventReceipt receipt, Guid messageId) =>
         Guid.TryParse(receipt.AcceptedMessageId, out var accepted) && accepted == messageId
         && Guid.TryParse(receipt.EventId, out var eventId) && eventId != Guid.Empty
-        && DateTimeOffset.TryParseExact(receipt.PersistedAtUtc, CanonicalPayload.TimestampFormat,
+        && DateTimeOffset.TryParseExact(receipt.PersistedAtUtc, ReceiptTimestampFormats,
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _)
         && receipt.Disposition is ReceiptDisposition.Created or ReceiptDisposition.AlreadyAccepted;
 }

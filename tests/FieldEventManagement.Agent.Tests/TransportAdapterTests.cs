@@ -76,6 +76,7 @@ public sealed class TransportAdapterTests
     [InlineData(StatusCode.DeadlineExceeded, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.ResourceExhausted, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.Internal, DeliveryDisposition.Retry)]
+    [InlineData(StatusCode.Unknown, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.InvalidArgument, DeliveryDisposition.DeadLetter)]
     [InlineData(StatusCode.AlreadyExists, DeliveryDisposition.DeadLetter)]
     [InlineData(StatusCode.PermissionDenied, DeliveryDisposition.DeadLetter)]

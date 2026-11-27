@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Carter;
 using FieldEventManagement.Backend.Authentication;
+using FieldEventManagement.Backend.Features.Ingestion;
+using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
@@ -20,7 +22,8 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Extensions["correlationId"] = Activity.Current?.TraceId.ToString() ?? context.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
 builder.Services.AddCarter();
-builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
+builder.Services.AddOpenApi(options => options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0);
 builder.Services.AddGrpc();
 builder.Services.AddGrpcHealthChecks();
 builder.Services.AddOptions<BackendOptions>()
@@ -34,6 +37,7 @@ builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddHostedService<BackendDatabaseInitializer>();
+builder.Services.AddLiveEventFlow();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     var settings = builder.Configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();
@@ -57,9 +61,22 @@ app.Use(async (context, next) =>
 app.UseCors();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account"))
+    if (context.Request.Path.StartsWithSegments("/hubs/events") && context.Request.Headers.TryGetValue("Origin", out var origin)
+        && !context.RequestServices.GetRequiredService<IOptions<BackendOptions>>().Value.AllowedOrigins.Contains(origin.ToString(), StringComparer.Ordinal))
     {
-        var maximum = context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next(context);
+});
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account")
+        || context.Request.Path.StartsWithSegments("/api/v1/ingestion"))
+    {
+        var maximum = context.Request.Path.StartsWithSegments("/api/v1/ingestion")
+            ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes
+            : context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
         if (context.Request.ContentLength > maximum)
         {
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
@@ -75,6 +92,8 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGrpcHealthChecksService().RequireAuthorization(AuthPolicies.Machine);
+app.MapGrpcService<IngestionGrpcService>();
+app.MapHub<EventHub>("/hubs/events", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Dispatcher);
 app.MapCarter();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 if (app.Environment.IsDevelopment())

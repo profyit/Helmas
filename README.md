@@ -7,8 +7,8 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phases 0–3 are implemented; scoped verification is recorded in implementation
-plan sections 6.4–6.7. Hosted GitHub
+Phases 0–4 are implemented; scoped verification is recorded in implementation
+plan sections 6.4–6.8. Hosted GitHub
 Actions execution is not claimed.
 
 Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
@@ -21,9 +21,10 @@ Backend reachability is reported independently.
 
 Authentication uses Angular account screens, Identity/OpenIddict, PKCE, rotating
 refresh tokens, session revocation and separate Agent/source credentials.
-Agent intake, retries and both forwarding adapters are implemented. Backend
-ingestion, business APIs/UI and notification delivery remain later phases. The Angular connection screen is not
-the assignment E2E flow. Database tables alone do not implement these features.
+The source → durable Agent → REST/gRPC → SQL → live dispatcher flow is
+implemented, including persistent inbox, event detail and initial history. Full
+assignment/status/comment/request workflows remain Phase 5; ACK/presence/Web Push
+remain Phase 6. The bootstrap connection screen remains available independently.
 
 ## Prerequisites
 
@@ -287,8 +288,9 @@ validation/conflict/authentication/configuration failures dead-letter; unavailab
 timeout, 429 and server failures retry. Auth failures retain data and require an
 operator to fix credentials and replay. A valid matching Backend persistence
 receipt is required for Delivered; arbitrary successful HTTP status is insufficient.
-Backend ingestion is Phase 4: the current Backend will return an unimplemented/
-missing-route failure, so a real business delivery is not claimed yet.
+Backend ingestion is implemented for both transports. Existing Phase 3 verification
+dead letters retain their original unimplemented-route error until an authenticated
+operator explicitly replays them; a new release never silently replays dead letters.
 
 The worker scans at startup, coalesces post-commit channel wakeups and polls at
 the configured fallback interval for missed wakeups and due retries. Each lane
@@ -326,6 +328,64 @@ free space on the queue's filesystem are additional admission watermarks, not a
 byte-exact storage quota. Deletion does not imply filesystem shrinkage. Retained
 receipts/audit can eventually fill storage: provision headroom and review manual
 backup/archival policy; do not delete outstanding work or reset the database.
+
+## Backend ingestion and live dispatcher flow
+
+Sign in as a dispatcher and select **Open dispatcher**. The lazy Angular page
+uses generated Events/Notifications clients, a signal store and AG Grid Community
+with stable event IDs. Select a row, or focus a cell and press Enter, for event
+detail and initial New history. Paging is server-bounded; column sorting remains
+disabled until server sort/filter support in Phase 5. Loading, errors, retry and
+live connection state are visible. SignalR listeners are registered before the
+initial snapshot; newer invalidations cancel stale reads, and reconnect fetches
+authoritative list/inbox state. Notifications merge by stable ID with bounded
+notice history; session end cancels requests, clears private state and stops live
+updates. The snackbar is based on the authenticated inbox, not untrusted event
+payloads from the socket.
+
+| Backend surface | Authorization / behavior |
+|---|---|
+| `POST /api/v1/ingestion/events` | Agent JWT and enabled source grant; 201 after first commit, 200 for identical duplicate, 400 invalid envelope/hash, 403 ungranted source, 409 conflicting identity |
+| gRPC `Ingestion.SubmitEvent` | Same ingestion service, grant, canonical hash and SQL transaction; matching typed persistence receipt; validation/conflict/permission/unavailable codes |
+| `GET /api/v1/events?skip=0&take=25` | Dispatcher; stable ReceivedAtUtc/ID descending; positive page size at most 100 |
+| `GET /api/v1/events/{id}` | Dispatcher; real persisted detail and opaque Base64 rowversion |
+| `GET /api/v1/events/{id}/history?skip=0&take=25` | Dispatcher; stable timestamp/ID ordering, bounded page |
+| `GET /api/v1/notifications?skip=0&take=25` | Current human's inbox only, stable timestamp/ID descending |
+| `/hubs/events` | Dispatcher session, exact allowed browser Origin, connection closes on token expiry; no client-controlled audience/group registration |
+
+One SQL SaveChanges transaction creates the New event, machine audit history,
+active dispatcher inbox rows and separate NotificationDelivery/LiveInvalidation
+outbox work. Unique MessageId and source/external identity resolve retries using
+a fresh context and recalculated canonical fingerprint. The event ID and stored
+receive time stay original; `acceptedMessageId` acknowledges the incoming
+validated envelope, including an identical external event retried via another
+Agent store. gRPC receipt timestamps preserve full stored precision; business
+occurrence timestamps still follow canonical v1's millisecond precision.
+
+The typed outbox dispatcher uses bounded claims, SQL rowversion/lease fencing,
+recovery, send deadlines and retained retry/dead-letter state. It revalidates
+connection session eligibility before sends, so revoked/disabled sessions are
+excluded even though SignalR caches its initial principal. Payloads are generic
+notification metadata or invalidation IDs; clients fetch authorized data.
+`Outbox` settings select 1s scan, 5s send deadline, 30s lease, 20 attempts and
+1s-to-60s retry backoff. `Ingestion:MaxBodyBytes` bounds REST and gRPC input at
+32 KiB. Settings validate at startup. Phase 4 completion means a SignalR send
+attempt and durable inbox; it does not claim client ACK, presence or push delivery.
+Those stages remain Phase 6. Delivery is at least once; reconnect/inbox reconciliation
+handles missed sends without fabricating delivery acknowledgments.
+
+A repeatable source simulator persists its public JSON fixture so repeated calls
+reuse the external ID, random title and occurrence time. Supply the caller key
+only through `DEMO_SOURCE_API_KEY` and use an ignored artifact path:
+
+```powershell
+New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+./scripts/Send-SourceEvent.ps1 -AgentUrl https://localhost:5002 -ExternalEventId demo-incident-001 -PayloadPath artifacts/demo-incident-001.json
+```
+
+Run the same command to verify the original receipt, not a changed-input conflict.
+Use a new external ID and fixture path for a new event. Both internal transport
+modes are covered by real browser tests; see plan section 6.8 for exact evidence.
 
 ## Future broker skeletons
 
@@ -387,36 +447,41 @@ not application login, SQL-backed identity or network TLS acceptance.
 dotnet test tests/FieldEventManagement.Backend.Tests -c Release --filter FullyQualifiedName~OpenIddictCompatibilityTests
 ```
 
-The generated Angular SDK compatibility check uses released OpenAPI Generator
-7.27.0, pinned by image digest. From repository root with Backend running:
+The production Angular client is generated from the checked-in
+[`server/contracts/backend-openapi.json`](server/contracts/backend-openapi.json)
+using OpenAPI Generator 7.27.0 pinned by image digest and standard
+[`client/openapi-generator-config.json`](client/openapi-generator-config.json).
+From repository root, with Backend running, refresh the real export and regenerate:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path artifacts,client/.angular/api-compatibility
-Invoke-WebRequest -Uri https://localhost:5001/openapi/v1.json -OutFile artifacts/backend-openapi.json
-$workspacePath = (Get-Location).Path
-$generatorImage = 'openapitools/openapi-generator-cli:v7.27.0@sha256:949efd0d5cf3c093ef169887b2ebe0879ee2e8074b6476264232ce4fd8ef46d0'
-docker run --rm `
-  --mount "type=bind,source=$workspacePath/artifacts/backend-openapi.json,target=/input/openapi.json,readonly" `
-  --mount "type=bind,source=$workspacePath/client/.angular/api-compatibility,target=/output" `
-  $generatorImage generate -i /input/openapi.json -g typescript-angular -o /output `
-  --additional-properties=ngVersion=22.3.0,tsVersion=6.0.3,npmName=@field-event-management/api-client,providedInRoot=true,hideGenerationTimestamp=true
-cd client
-npx prettier --plugin=prettier-plugin-organize-imports --write '.angular/api-compatibility/**/*.ts'
-npx tsc --ignoreConfig --noEmit --strict --isolatedModules --importHelpers --noUncheckedSideEffectImports `
-  --noImplicitOverride --noPropertyAccessFromIndexSignature --noImplicitReturns --noFallthroughCasesInSwitch `
-  --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noUnusedLocals --noUnusedParameters --skipLibCheck `
-  --experimentalDecorators --target ES2022 --module preserve --moduleResolution bundler .angular/api-compatibility/index.ts
+Invoke-WebRequest -Uri https://localhost:5001/openapi/v1.json -OutFile server/contracts/backend-openapi.json
+npm run generate:api --prefix client
+npm run verify --prefix client
 ```
 
-The standard Prettier plugin invokes TypeScript's Organize Imports action to
-remove unused imports emitted by upstream templates. No custom templates,
-manual generated-code edits or application compiler/lint exceptions are used.
-The generator's OpenAPI 3.1 support is labeled beta; the current liveness schema
-passes, and later business schemas require their own generation checks. Upstream
-generated code retains its own annotations and is not owned application source.
-The disposable generated SDK and HTTP test were removed after verification;
-production SDK generation/integration belongs to Phase 4. Do not mount `.env`,
-certificate keys or the whole repository into the generator container.
+The separate standard [`compose.openapi.yaml`](compose.openapi.yaml) runs only the
+CLI generator, without application secrets, TLS keys or runtime services. It
+mounts the public spec/config read-only and only the generated output writable;
+the tool container has no network. Windows uses Docker's default root ownership
+for these build artifacts. On Linux, match the host UID/GID so subsequent host
+formatting can write the files (CI does this):
+
+```sh
+cd client
+OPENAPI_GENERATOR_UID=$(id -u) OPENAPI_GENERATOR_GID=$(id -g) npm run generate:api
+```
+
+The generator's standard supporting-file filter omits publishing scripts/docs/
+package scaffolding. Prettier's standard organize-imports plugin removes unused
+imports from upstream templates; generated files are not edited manually.
+Generated upstream annotations are retained, generated code is outside owned-code
+ESLint rules, and the real application's strict TypeScript compilation still
+checks it. The server emits OpenAPI **3.0** with strict numeric JSON types to
+avoid the generator's 3.1 numeric-union empty-model limitation. Host tests compare
+exported paths/schemas to the real document; CI regenerates from the snapshot
+and checks `git diff` before Angular verification. Two local generation runs
+produced identical content for all 32 generated files. No custom generator
+schema, template, postprocessor script or runner is used.
 
 Cross-service deployment checks live under `Integration/` in Backend.Tests,
 using standard xUnit facts, theories, traits and a class fixture. CI selects
@@ -441,15 +506,15 @@ there. The public CA is copied to the test output through a standard MSBuild
 `None` item; tests never search parent directories for repository files. These
 integration tests check real schema/startup, uniqueness, concurrency, rollback,
 ownership constraints, real identity/protected probes, health, CORS, client deep links/manifest and TLS rejection.
-They do not establish business-flow acceptance.
+Phase 4 browser checks separately establish the initial business flow.
 
 Run `npm run test:browser --prefix client` against the running production stack
 after the production build (`npm run build --prefix client`) and certificate
 setup. Set `FIELD_EVENTS_CLIENT_URL` for a different client port. Browser checks
 cover connection, SPA deep links, keyboard entry, service-worker registration,
 HTTP cache/security headers, a real two-version deployment, Angular login/SSO/
-logout, automatic renewal and negative state/nonce checks. They do not establish
-the event business flow.
+logout, automatic renewal and negative state/nonce checks. The event-ingestion suite adds source → SQL/grid/inbox acceptance, duplicate/
+conflict handling, Agent/Backend restart and SQL outage recovery.
 
 Full `.NET` verification uses `dotnet test FieldEventManagement.slnx -c Release
 --settings .runsettings --logger trx`. Supply the test process with the encrypted
@@ -519,7 +584,7 @@ Public Angular API/authority/hub values are in its standard environment files.
 The canonical public authority is `https://localhost:5001/`; Compose Agent uses
 `https://backend:5001` as the same Backend's internal network address. The fixed
 issuer/internal-endpoint distinction is recorded in architecture decision 17;
-real application authentication is implemented; SignalR belongs to Phase 4.
+real application authentication and the dispatcher SignalR flow are implemented.
 
 CI builds .NET and Angular independently. Package locks are committed inputs;
 newly generated locks are reviewed alongside package changes. No changes are
@@ -537,4 +602,5 @@ implementation. Initial dependency pins were checked against actual restore
 constraints; the protobuf pin was corrected after a reported downgrade. Strict
 lint findings were fixed without suppressions. Container startup, production
 frontend build and SQL TLS connectivity were verified separately from business
-acceptance; authentication and push behavior have not been claimed as tested.
+acceptance. Authentication and the initial event business flow have passing
+evidence; complete workflow mutations and push acceptance remain later phases.

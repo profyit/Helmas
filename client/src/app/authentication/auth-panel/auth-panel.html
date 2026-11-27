@@ -1,6 +1,7 @@
 <section aria-label="Account" class="mt-4">
   @if (auth.status() === 'authenticated') {
     <p>Signed in as {{ auth.displayName() }} · {{ auth.roles().join(', ') }}</p>
+    @if (auth.roles().includes('Dispatcher')) { <a mat-flat-button routerLink="/dispatcher/events">Open dispatcher</a> }
     <button mat-stroked-button type="button" (click)="auth.logout()">Sign out</button>
   } @else {
     <p aria-live="polite">{{ auth.message() }}</p>

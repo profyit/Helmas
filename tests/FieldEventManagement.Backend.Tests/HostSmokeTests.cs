@@ -42,6 +42,10 @@ public sealed class HostSmokeTests
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         var response = await client.GetStringAsync("/openapi/v1.json", CancellationToken.None);
         Assert.Contains("/health/live", response);
+        var actual = System.Text.Json.Nodes.JsonNode.Parse(response)!;
+        var exported = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "backend-openapi.json")))!;
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(actual["paths"], exported["paths"]), "Exported OpenAPI paths differ from the running host.");
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(actual["components"], exported["components"]), "Exported OpenAPI schemas differ from the running host.");
     }
 
     private static WebApplicationFactory<Program> CreateFactory() => new TestBackendFactory();
@@ -55,6 +59,9 @@ public sealed class HostSmokeTests
                 var initializer = services.Single(service => service.ServiceType == typeof(IHostedService)
                     && service.ImplementationType == typeof(BackendDatabaseInitializer));
                 services.Remove(initializer);
+                var outbox = services.Single(service => service.ServiceType == typeof(IHostedService)
+                    && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Realtime.OutboxWorker));
+                services.Remove(outbox);
             });
             builder.UseEnvironment("Development")
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>

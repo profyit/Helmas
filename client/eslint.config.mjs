@@ -3,7 +3,7 @@ import angular from 'angular-eslint';
 
 export default tseslint.config(
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error', reportUnusedInlineConfigs: 'error' } },
-  { ignores: ['dist/**', '.angular/**', 'node_modules/**'] },
+  { ignores: ['dist/**', '.angular/**', 'node_modules/**', 'src/app/api/generated/**'] },
   {
     files: ['src/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts'],
     extends: [...tseslint.configs.strictTypeChecked, ...angular.configs.tsRecommended],

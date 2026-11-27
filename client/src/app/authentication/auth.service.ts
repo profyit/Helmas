@@ -21,6 +21,7 @@ export class AuthService {
   private readonly session = signal<HumanSession | null>(null);
   private refreshing: Promise<string> | undefined;
   private generation = 0;
+  private initialization: Promise<void> | undefined;
   readonly status = signal<'loading' | 'signed-out' | 'authenticated' | 'error'>('signed-out');
   readonly message = signal('Sign in to access your workspace.');
   readonly displayName = computed(() => this.session()?.name ?? '');
@@ -31,7 +32,12 @@ export class AuthService {
     return this.oauth;
   }
 
-  async initialize(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
+  initialize(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
+    this.initialization ??= this.initializeSession(oauth, storage);
+    return this.initialization;
+  }
+
+  private async initializeSession(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
     if (this.oauth) return;
     this.oauth = oauth;
     oauth.events.pipe(filter(event => event.type === 'token_expires'), takeUntilDestroyed(this.destroyRef))

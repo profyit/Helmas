@@ -91,3 +91,18 @@ or security bypasses.
 - Evidence: production browser regression asserts cache-control, CSP and
   nosniff for manifest, worker and index responses.
   See [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header).
+
+### Numeric OpenAPI unions can lose generated TypeScript types — 2026-11-27
+
+- Subjects: ASP.NET Core OpenAPI 10.0.15, Generator 7.27.0 typescript-angular;
+  paths: Backend OpenAPI/HTTP JSON registration and client generated SDK.
+- Cause/impact: default OpenAPI 3.1 numeric-or-string/nullable schemas generated
+  empty interfaces for numeric pagination/count/coordinate fields, losing the
+  actual contract instead of providing usable number types.
+- Prevention for these pins: use the framework's OpenAPI 3.0 output and strict
+  numeric JSON handling, then regenerate with the pinned standard tooling.
+  Recheck when versions change; do not hand-edit generated types or weaken
+  TypeScript. Keep model/number/nullability compatibility covered by real use.
+- Evidence: strongly typed Events/Notifications clients compile under unchanged
+  strict settings; exported host paths/schemas match the snapshot; two generation
+  runs produce identical files. Phase 4 browser flows exercise both transports.

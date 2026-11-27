@@ -30,7 +30,7 @@ public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Inges
             catch (RpcException exception)
             {
                 var disposition = exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
-                    or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal
+                    or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal or StatusCode.Unknown
                     ? DeliveryDisposition.Retry : DeliveryDisposition.DeadLetter;
                 var retryValue = exception.Trailers.GetValue("retry-after");
                 TimeSpan? delay = int.TryParse(retryValue, out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;

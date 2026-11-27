@@ -27,4 +27,6 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      - run: OPENAPI_GENERATOR_UID=$(id -u) OPENAPI_GENERATOR_GID=$(id -g) npm run generate:api
+      - run: git diff --exit-code -- src/app/api/generated
       - run: npm run verify

@@ -10,7 +10,8 @@
     "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.tooling.json --noEmit",
     "lint": "eslint src e2e playwright.config.ts --max-warnings 0",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "generate:api": "docker compose -f ../compose.openapi.yaml run --rm openapi-generator && prettier --write --plugin prettier-plugin-organize-imports \"src/app/api/generated/**/*.ts\""
   },
   "private": true,
   "packageManager": "npm@11.19.0",
