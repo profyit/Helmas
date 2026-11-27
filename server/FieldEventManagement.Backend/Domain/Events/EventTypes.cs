@@ -1,0 +1,20 @@
+namespace FieldEventManagement.Backend.Domain.Events;
+
+public enum EventStatus { New = 1, Assigned, InProgress, Waiting, Closed, Cancelled }
+public enum EventTrigger { Assign = 1, Start, Wait, Resume, Close, Cancel }
+public enum EventPriority { Low = 1, Normal, High, Critical }
+public enum ActorRole { Dispatcher = 1, Technician }
+public enum AuditActorType { Machine = 1, Human }
+public enum EventAction { Created = 1, Assign, Reassign, Start, Wait, Resume, Close, Cancel, ChangePriority, AddComment }
+
+public sealed record EventActor(string UserId, ActorRole Role, bool IsEnabled);
+public sealed record EventOrigin(Guid MessageId, string SourceId, string ExternalEventId, string PayloadHash, string MachineActorId);
+public sealed record EventDetails(string Type, string Title, string? Description, string? LocationLabel,
+    decimal? Latitude, decimal? Longitude, EventPriority Priority, DateTimeOffset OccurredAtUtc);
+
+public static class EventLimits
+{
+    public const int UserId = 128;
+    public const int Comment = 2000;
+    public const int Reason = 500;
+}

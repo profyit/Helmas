@@ -3,8 +3,10 @@ using Carter;
 using FieldEventManagement.Agent.Configuration;
 using FieldEventManagement.Agent.Health;
 using FieldEventManagement.Agent.Infrastructure;
+using FieldEventManagement.Agent.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +23,10 @@ builder.Services.AddCarter();
 builder.Services.AddOptions<DeliveryOptions>().BindConfiguration(DeliveryOptions.SectionName)
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<DeliveryOptions>, DeliveryOptionsValidator>();
+builder.Services.AddDbContext<AgentDbContext>(options => options.UseSqlite(
+    builder.Configuration.GetConnectionString("AgentDatabase")
+        ?? throw new InvalidOperationException("ConnectionStrings:AgentDatabase is required.")));
+builder.Services.AddHostedService<AgentDatabaseInitializer>();
 builder.Services.AddHttpClient<BackendConnectivityHealthCheck>((services, client) =>
 {
     var settings = services.GetRequiredService<IOptions<DeliveryOptions>>().Value;

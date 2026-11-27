@@ -29,6 +29,8 @@ public sealed class HostSmokeTests
         var queue = checks.GetProperty("durable-ingestion");
         Assert.Equal("Unhealthy", queue.GetProperty("status").GetString());
         Assert.False(queue.GetProperty("data").GetProperty("initialized").GetBoolean());
+        Assert.True(queue.GetProperty("data").GetProperty("storeInitialized").GetBoolean());
+        Assert.Equal(0, queue.GetProperty("data").GetProperty("outstandingItems").GetInt32());
         Assert.Equal(32768, queue.GetProperty("data").GetProperty("maxBodyBytes").GetInt32());
         Assert.Equal(1, factory.BackendProbeCount);
     }
@@ -59,15 +61,27 @@ public sealed class HostSmokeTests
 
     private sealed class AgentFactory(HttpStatusCode backendStatus, string environment = "Development") : WebApplicationFactory<Program>
     {
+        private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"field-events-host-{Guid.NewGuid():N}.db");
         private int probeCount;
         public int BackendProbeCount => Volatile.Read(ref probeCount);
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment(environment).ConfigureAppConfiguration((_, configuration) => configuration
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Delivery:BackendUrl"] = "https://backend.invalid" }));
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Delivery:BackendUrl"] = "https://backend.invalid",
+                    ["ConnectionStrings:AgentDatabase"] = $"Data Source={databasePath};Pooling=False",
+                    ["Database:ApplyMigrationsOnStartup"] = "true"
+                }));
             builder.ConfigureServices(services => services.AddHttpClient<BackendConnectivityHealthCheck>()
                 .ConfigurePrimaryHttpMessageHandler(() => new ProbeHandler(backendStatus, () => Interlocked.Increment(ref probeCount))));
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(databasePath + suffix);
         }
     }
 

@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="../contracts/ingestion.proto" GrpcServices="Client" />
+    <Compile Include="../contracts/IngestionLimits.cs" Link="Contracts/IngestionLimits.cs" />
   </ItemGroup>
 </Project>

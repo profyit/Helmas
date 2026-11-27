@@ -1,0 +1,202 @@
+using FieldEventManagement.Contracts;
+
+namespace FieldEventManagement.Backend.Domain.Events;
+
+public sealed class FieldEvent
+{
+    private readonly List<EventHistory> history = [];
+    private readonly List<EventComment> comments = [];
+    private FieldEvent() { }
+
+    public Guid Id { get; private set; }
+    public Guid MessageId { get; private set; }
+    public string SourceId { get; private set; } = "";
+    public string ExternalEventId { get; private set; } = "";
+    public string PayloadHash { get; private set; } = "";
+    public string Type { get; private set; } = "";
+    public string Title { get; private set; } = "";
+    public string? Description { get; private set; }
+    public string? LocationLabel { get; private set; }
+    public decimal? Latitude { get; private set; }
+    public decimal? Longitude { get; private set; }
+    public EventPriority Priority { get; private set; }
+    public EventStatus Status { get; private set; }
+    public string? AssignedTechnicianId { get; private set; }
+    public DateTimeOffset OccurredAtUtc { get; private set; }
+    public DateTimeOffset ReceivedAtUtc { get; private set; }
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
+    public long Revision { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
+    public IReadOnlyCollection<EventHistory> History => history.AsReadOnly();
+    public IReadOnlyCollection<EventComment> Comments => comments.AsReadOnly();
+
+    public static FieldEvent Create(EventOrigin origin, EventDetails details, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(clock);
+        if (origin.MessageId == Guid.Empty) throw new ArgumentException("MessageId is required.", nameof(origin));
+        Identifier(origin.SourceId, IngestionLimits.SourceId);
+        Identifier(origin.ExternalEventId, IngestionLimits.ExternalEventId);
+        Identifier(origin.MachineActorId, EventLimits.UserId);
+        if (origin.PayloadHash is null || origin.PayloadHash.Length != IngestionLimits.Hash || origin.PayloadHash.Any(character => !char.IsAsciiHexDigit(character)))
+            throw new ArgumentException("A SHA-256 hex fingerprint is required.", nameof(origin));
+        Text(details.Type, IngestionLimits.Type);
+        Text(details.Title, IngestionLimits.Title);
+        OptionalText(details.Description, IngestionLimits.Description);
+        OptionalText(details.LocationLabel, IngestionLimits.LocationLabel);
+        if (!Enum.IsDefined(details.Priority)) throw new ArgumentOutOfRangeException(nameof(details));
+        if (details.Latitude.HasValue != details.Longitude.HasValue
+            || details.Latitude is < -90 or > 90 || details.Longitude is < -180 or > 180
+            || (details.Latitude.HasValue && decimal.Round(details.Latitude.Value, 6) != details.Latitude.Value)
+            || (details.Longitude.HasValue && decimal.Round(details.Longitude.Value, 6) != details.Longitude.Value))
+            throw new ArgumentException("Coordinates must be a valid pair with at most six fractional digits.", nameof(details));
+        var occurred = details.OccurredAtUtc.ToUniversalTime();
+        if (occurred.Ticks % TimeSpan.TicksPerMillisecond != 0)
+            throw new ArgumentException("Occurrence time requires millisecond precision or coarser.", nameof(details));
+        var now = clock.GetUtcNow().ToUniversalTime();
+        var value = new FieldEvent
+        {
+            Id = Guid.CreateVersion7(now),
+            MessageId = origin.MessageId,
+            SourceId = origin.SourceId,
+            ExternalEventId = origin.ExternalEventId,
+            PayloadHash = origin.PayloadHash,
+            Type = details.Type,
+            Title = details.Title,
+            Description = details.Description,
+            LocationLabel = details.LocationLabel,
+            Latitude = details.Latitude,
+            Longitude = details.Longitude,
+            Priority = details.Priority,
+            Status = EventStatus.New,
+            OccurredAtUtc = occurred,
+            ReceivedAtUtc = now,
+            UpdatedAtUtc = now,
+            Revision = 1
+        };
+        value.history.Add(EventHistory.Create(value, EventAction.Created, null, null, null,
+            AuditActorType.Machine, origin.MachineActorId, now, null));
+        return value;
+    }
+
+    public IReadOnlyCollection<EventTrigger> AllowedTriggers(EventActor actor) =>
+        EventStateMachine.Create(Status).PermittedTriggers.Where(trigger => Authorized(actor, trigger)).ToArray();
+
+    public void Assign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock)
+    {
+        Require(actor, EventTrigger.Assign);
+        Technician(technicianId, technicianEnabled);
+        var old = Status;
+        AssignedTechnicianId = technicianId;
+        EventStateMachine.Create(() => Status, status => Status = status).Fire(EventTrigger.Assign);
+        Record(EventAction.Assign, old, null, Priority, actor, clock, null);
+    }
+
+    public void Reassign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, string? reason = null)
+    {
+        RequireDispatcher(actor);
+        if (Status is not (EventStatus.Assigned or EventStatus.InProgress or EventStatus.Waiting))
+            throw new InvalidOperationException("Reassignment requires an assigned active event.");
+        Technician(technicianId, technicianEnabled);
+        if (technicianId == AssignedTechnicianId) throw new InvalidOperationException("The technician is already assigned.");
+        OptionalText(reason, EventLimits.Reason);
+        var old = AssignedTechnicianId;
+        AssignedTechnicianId = technicianId;
+        Record(EventAction.Reassign, Status, old, Priority, actor, clock, reason);
+    }
+
+    public void Transition(EventActor actor, EventTrigger trigger, TimeProvider clock, string? reason = null)
+    {
+        if (trigger == EventTrigger.Assign) throw new InvalidOperationException("Use Assign to set the technician atomically.");
+        Require(actor, trigger);
+        OptionalText(reason, EventLimits.Reason);
+        var old = Status;
+        EventStateMachine.Create(() => Status, status => Status = status).Fire(trigger);
+        var action = trigger switch
+        {
+            EventTrigger.Start => EventAction.Start,
+            EventTrigger.Wait => EventAction.Wait,
+            EventTrigger.Resume => EventAction.Resume,
+            EventTrigger.Close => EventAction.Close,
+            EventTrigger.Cancel => EventAction.Cancel,
+            _ => throw new ArgumentOutOfRangeException(nameof(trigger))
+        };
+        Record(action, old, AssignedTechnicianId, Priority, actor, clock, reason);
+    }
+
+    public void ChangePriority(EventActor actor, EventPriority priority, TimeProvider clock)
+    {
+        RequireDispatcher(actor);
+        Active();
+        if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
+        if (priority == Priority) return;
+        var old = Priority;
+        Priority = priority;
+        Record(EventAction.ChangePriority, Status, AssignedTechnicianId, old, actor, clock, null);
+    }
+
+    public EventComment AddComment(EventActor actor, string text, TimeProvider clock)
+    {
+        Active();
+        if (!Human(actor) || (actor.Role != ActorRole.Dispatcher && actor.UserId != AssignedTechnicianId))
+            throw new UnauthorizedAccessException("The actor cannot comment on this event.");
+        Text(text, EventLimits.Comment);
+        var comment = EventComment.Create(Id, actor.UserId, text, clock.GetUtcNow().ToUniversalTime());
+        comments.Add(comment);
+        Record(EventAction.AddComment, Status, AssignedTechnicianId, Priority, actor, clock, null);
+        return comment;
+    }
+
+    private void Require(EventActor actor, EventTrigger trigger)
+    {
+        if (!Authorized(actor, trigger)) throw new UnauthorizedAccessException("The actor cannot perform this event action.");
+        if (!EventStateMachine.Create(Status).CanFire(trigger)) throw new InvalidOperationException("The transition is not allowed in the current state.");
+    }
+
+    private bool Authorized(EventActor actor, EventTrigger trigger) => Human(actor) &&
+        (actor.Role == ActorRole.Dispatcher || (actor.UserId == AssignedTechnicianId
+            && trigger is EventTrigger.Start or EventTrigger.Wait or EventTrigger.Resume));
+
+    private static bool Human(EventActor actor) => actor.IsEnabled && Enum.IsDefined(actor.Role)
+        && !string.IsNullOrWhiteSpace(actor.UserId) && actor.UserId.Length <= EventLimits.UserId;
+
+    private static void RequireDispatcher(EventActor actor)
+    {
+        if (!Human(actor) || actor.Role != ActorRole.Dispatcher) throw new UnauthorizedAccessException("Dispatcher access is required.");
+    }
+
+    private void Active()
+    {
+        if (Status is EventStatus.Closed or EventStatus.Cancelled) throw new InvalidOperationException("The event is read-only.");
+    }
+
+    private static void Technician(string id, bool enabled)
+    {
+        Identifier(id, EventLimits.UserId);
+        if (!enabled) throw new InvalidOperationException("The technician is disabled.");
+    }
+
+    private void Record(EventAction action, EventStatus oldStatus, string? oldAssignee, EventPriority oldPriority,
+        EventActor actor, TimeProvider clock, string? reason)
+    {
+        UpdatedAtUtc = clock.GetUtcNow().ToUniversalTime();
+        Revision = checked(Revision + 1);
+        history.Add(EventHistory.Create(this, action, oldStatus, oldAssignee, oldPriority,
+            AuditActorType.Human, actor.UserId, UpdatedAtUtc, reason));
+    }
+
+    private static void Identifier(string value, int maximum)
+    {
+        Text(value, maximum);
+        if (value != value.Trim()) throw new ArgumentException("Identifiers cannot contain edge whitespace.");
+    }
+    private static void Text(string value, int maximum)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > maximum) throw new ArgumentException("Text is missing or exceeds its field limit.");
+    }
+    private static void OptionalText(string? value, int maximum)
+    {
+        if (value?.Length > maximum) throw new ArgumentException("Text exceeds its field limit.");
+    }
+}

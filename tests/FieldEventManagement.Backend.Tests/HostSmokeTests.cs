@@ -1,8 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using FieldEventManagement.Backend.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace FieldEventManagement.Backend.Tests;
 
@@ -46,6 +50,12 @@ public sealed class HostSmokeTests
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.ConfigureTestServices(services =>
+            {
+                var initializer = services.Single(service => service.ServiceType == typeof(IHostedService)
+                    && service.ImplementationType == typeof(BackendDatabaseInitializer));
+                services.Remove(initializer);
+            });
             builder.UseEnvironment("Development")
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {

@@ -7,20 +7,21 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phase 0 foundation checks are complete; current evidence is in implementation
-plan section 6.4. Hosted GitHub Actions execution is not claimed; its commands
-were verified locally on Windows and in the official Linux SDK image.
+Phase 0 foundation and Phase 1 persistence/domain are implemented; scoped
+verification is recorded in implementation plan sections 6.4–6.5. Hosted GitHub
+Actions execution is not claimed.
 
-Bootstrap is implemented: independent builds, typed configuration validation,
-Carter liveness endpoints, SQL connectivity readiness, shared protobuf source,
-an Angular connection screen, production service-worker app shell, TLS-enabled
-Compose, CI and automated checks. Agent readiness intentionally returns 503 until
-its durable ingestion store exists. Backend readiness currently verifies SQL
-connectivity only, using `master` for the bootstrap probe.
+Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
+separate SQLite queue and retained deduplication receipts. Both have checked-in
+EF migrations and startup schema verification. The synchronous event domain
+enforces lifecycle, role/ownership, audit and reassignment rules. Compose enables
+demo migration/seeding explicitly. Backend readiness verifies its application
+schema. Agent reports real stored backlog counts but readiness stays 503 until
+Phase 3 implements durable admission.
 
-Authentication, event persistence, durable forwarding, business workflows and
-notifications have not been implemented. The connection screen is not the
-assignment E2E flow. See evidence and remaining gates in the implementation plan.
+Authentication endpoints, event ingestion/delivery, business APIs/UI and
+notification delivery remain later phases. The Angular connection screen is not
+the assignment E2E flow. Database tables alone do not implement these features.
 
 ## Prerequisites
 
@@ -44,7 +45,9 @@ docker compose up --build -d
 ```
 
 For a **fresh checkout**, copy `.env.example` to `.env` and set
-`SQL_SA_PASSWORD` to a strong, unique password from your password manager. Docker
+`SQL_SA_PASSWORD`, the three demo account passwords and `DEMO_AGENT_CLIENT_SECRET`
+to strong, unique values from your password manager. Review the non-secret demo
+identity/source fields in that template. Docker
 Compose reads `.env` directly; no setup script is used. Keep an existing `.env`
 and certificates when upgrading. Changing `.env` does not change the password
 inside an initialized SQL data volume.
@@ -125,9 +128,34 @@ a database with `Encrypt=True;TrustServerCertificate=False`, and
 
 For the local Compose SQL instance, use `Server=tcp:127.0.0.1,14333` and the
 existing `.env` SQL password in that native configuration. Keep encryption and
-certificate validation enabled. Phase 0 probes `master`; Phase 1 supplies the
-domain database/migrations. The explicit IPv4 TCP endpoint matches Compose's
+certificate validation enabled and target `Database=FieldEvents`. System
+databases such as `master` are rejected by application initialization.
+The explicit IPv4 TCP endpoint matches Compose's
 loopback-only port binding and passed native SQL readiness verification.
+
+Migrations default to disabled in both hosts. For local development set
+`Database__ApplyMigrationsOnStartup=true` in each terminal, or apply them manually
+with the standard EF tool (after supplying the relevant connection settings):
+
+```powershell
+dotnet ef database update --project server/FieldEventManagement.Backend
+dotnet ef database update --project server/FieldEventManagement.Agent
+```
+
+The Agent defaults to `data/field-events-agent.db` relative to its working
+directory (`/app/data` in Compose), with pooling disabled and WAL enabled at
+startup. Never delete a database to resolve a migration failure. Production
+should apply reviewed SQL or an EF migration bundle using a deployment identity;
+the runtime account should have only its necessary data privileges.
+
+Demo seeding defaults to disabled. Compose sets the `Demo` options from `.env`:
+three accounts, Dispatcher/Technician roles, an authorization-code/PKCE SPA
+client, a confidential client-credentials Agent, `events.ingest` scope, source
+metadata and its grant. It creates missing records while preserving existing
+passwords, disabled users and client secrets. A mismatched Agent secret fails
+startup; editing `.env` does not rotate stored credentials. Seeded client records
+do not expose authentication endpoints until Phase 2. Native seeding uses the
+same `Demo:*` keys in user secrets or standard environment variables.
 
 To reuse the already-trusted CA certificates, set these standard Kestrel
 environment variables in each .NET terminal, from repository root:
@@ -245,12 +273,21 @@ starting Compose, run the deployment checks with VSTest's standard settings file
 dotnet test tests/FieldEventManagement.Backend.Tests -c Release --settings .runsettings --filter "Category=Integration"
 ```
 
+This also runs real SQL provider tests: supply `Backend__SqlConnectionString`
+in the test process environment, using the native encrypted SQL endpoint above.
+The fixture creates a unique `FieldEventsTest_<guid>` database and removes only
+that database afterward. The SQL login needs database creation privileges for
+these tests. No secret belongs in `.runsettings`. For HTTP deployment checks
+alone, filter `FullyQualifiedName~DeploymentTests`; for SQL alone, filter
+`FullyQualifiedName~SqlPersistenceTests`. Ordinary tests include real isolated
+SQLite file migrations and the complete domain state/trigger matrix.
+
 Use your configured client port in `.runsettings`; only test endpoints belong
 there. The public CA is copied to the test output through a standard MSBuild
 `None` item; tests never search parent directories for repository files. These
-integration tests check real health/SQL
-connectivity, CORS, client deep links/manifest and TLS trust/hostname rejection;
-they do not replace domain tests or establish business-flow acceptance.
+integration tests check real schema/startup, uniqueness, concurrency, rollback,
+ownership constraints, health, CORS, client deep links/manifest and TLS rejection.
+They do not establish business-flow acceptance.
 
 Run `npm run test:browser --prefix client` against the running production stack
 after the production build (`npm run build --prefix client`) and certificate
@@ -286,11 +323,11 @@ are no separate PowerShell/MJS lint runners.
 | Endpoint | Current meaning |
 |---|---|
 | Backend `/health/live` | Process liveness, independent of SQL |
-| Backend `/health/ready` | Encrypted SQL connectivity; domain schema remains Phase 1 |
+| Backend `/health/ready` | Encrypted SQL connectivity and applied application migrations |
 | Agent `/health/live` | Process liveness, independent of Backend |
 | Agent `/health/ready` | 503 until durable ingestion exists; Backend reachability is excluded |
 | Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity |
-| Agent `/health/diagnostics` | Development-only per-check state and selected limits; uninitialized queue has no fabricated backlog count |
+| Agent `/health/diagnostics` | Development-only storage initialization, real outstanding row/byte counts and selected limits; admission remains uninitialized |
 
 Both hosts use standard JSON console logging, W3C `Activity` trace propagation
 and correlated ProblemDetails. HTTP logging records method, status and duration
@@ -303,8 +340,9 @@ lease 30s, 10,000 outstanding rows, 64 MiB outstanding payload, 512 MiB storage,
 128 MiB minimum free disk, 32 KiB body, seven-day delivered-payload retention
 and five-minute cleanup. Named-field `IValidateOptions` validators run at
 startup; timer/HTTP ranges, units, transport and capacity relationships are
-checked. Actual queue admission, retention and backlog counts belong to Phases
-1/3; these settings do not implement a queue.
+checked. Phase 1 supplies queue storage, retained receipts and real backlog
+counts; admission, delivery and cleanup remain Phase 3. Pending, Processing and
+DeadLetter rows count toward outstanding storage.
 
 Public Angular API/authority/hub values are in its standard environment files.
 The canonical public authority is `https://localhost:5001/`; Compose Agent uses

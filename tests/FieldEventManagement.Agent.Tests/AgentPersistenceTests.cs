@@ -1,0 +1,161 @@
+using System.Text;
+using FieldEventManagement.Agent.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FieldEventManagement.Agent.Tests;
+
+public sealed class AgentPersistenceTests : IAsyncLifetime
+{
+    private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"field-events-queue-{Guid.NewGuid():N}.db");
+    private AgentDbContext CreateContext() => new(new DbContextOptionsBuilder<AgentDbContext>()
+        .UseSqlite($"Data Source={databasePath};Pooling=False;Default Timeout=5").Options);
+
+    public async Task InitializeAsync()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync(CancellationToken.None);
+    }
+
+
+
+    public Task DisposeAsync()
+    {
+        foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(databasePath + suffix);
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task InitializerIsRepeatableAndMigrationOptOutFailsOnMissingSchema()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Database:ApplyMigrationsOnStartup"] = "true"
+        }).Build();
+        var services = new ServiceCollection().AddDbContext<AgentDbContext>(options => options.UseSqlite($"Data Source={databasePath};Pooling=False"));
+        await using var provider = services.BuildServiceProvider();
+        var initializer = new AgentDatabaseInitializer(provider.GetRequiredService<IServiceScopeFactory>(), config);
+        await initializer.StartAsync(CancellationToken.None);
+        await using (var context = CreateContext()) { Add(context, "source", "id"); await context.SaveChangesAsync(CancellationToken.None); }
+        await initializer.StartAsync(CancellationToken.None);
+        await using (var context = CreateContext())
+        {
+            Assert.Single(await context.QueuedEvents.ToListAsync(CancellationToken.None));
+            Assert.Empty(await context.Database.GetPendingMigrationsAsync(CancellationToken.None));
+        }
+        var missingPath = databasePath + ".missing";
+        try
+        {
+            await using var missing = new ServiceCollection().AddDbContext<AgentDbContext>(options => options.UseSqlite($"Data Source={missingPath};Pooling=False")).BuildServiceProvider();
+            var disabled = new AgentDatabaseInitializer(missing.GetRequiredService<IServiceScopeFactory>(), new ConfigurationBuilder().Build());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => disabled.StartAsync(CancellationToken.None));
+        }
+        finally { File.Delete(missingPath); }
+    }
+
+    [Fact]
+    public async Task RetainedReceiptsEnforceCaseSensitiveIdentityAfterPayloadCleanup()
+    {
+        await using (var context = CreateContext())
+        {
+            Add(context, "source", "id"); Add(context, "Source", "id"); Add(context, "source", "Id");
+            await context.SaveChangesAsync(CancellationToken.None);
+            Assert.Equal(3, await context.QueuedEvents.CountAsync(CancellationToken.None));
+            context.QueuedEvents.RemoveRange(await context.QueuedEvents.ToListAsync(CancellationToken.None));
+            await context.SaveChangesAsync(CancellationToken.None);
+            Assert.Equal(3, await context.IngestionReceipts.CountAsync(CancellationToken.None));
+        }
+        await using var duplicate = CreateContext();
+        Add(duplicate, "source", "id");
+        await Assert.ThrowsAsync<DbUpdateException>(() => duplicate.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ConcurrentClaimsDetectStaleVersion()
+    {
+        await using (var setup = CreateContext()) { Add(setup, "source", "id"); await setup.SaveChangesAsync(CancellationToken.None); }
+        await using var first = CreateContext();
+        await using var second = CreateContext();
+        var a = await first.QueuedEvents.SingleAsync(CancellationToken.None);
+        var b = await second.QueuedEvents.SingleAsync(CancellationToken.None);
+        a.Attempts++;
+        b.Attempts++;
+        await first.SaveChangesAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ReceiptAndPayloadRollbackTogetherAndUtcDatesSortOnServer()
+    {
+        await using (var context = CreateContext())
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(CancellationToken.None);
+            Add(context, "source", "rolled-back");
+            await context.SaveChangesAsync(CancellationToken.None);
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+        await using var verification = CreateContext();
+        Assert.Empty(await verification.IngestionReceipts.ToListAsync(CancellationToken.None));
+        Assert.Empty(await verification.QueuedEvents.ToListAsync(CancellationToken.None));
+        var first = Add(verification, "source", "first");
+        first.NextAttemptAtUtc = new DateTimeOffset(2026, 11, 27, 14, 0, 0, TimeSpan.FromHours(2));
+        var second = Add(verification, "source", "second");
+        second.NextAttemptAtUtc = first.NextAttemptAtUtc.AddMinutes(1);
+        await verification.SaveChangesAsync(CancellationToken.None);
+        verification.ChangeTracker.Clear();
+        var rows = await verification.QueuedEvents.OrderBy(row => row.NextAttemptAtUtc).ToListAsync(CancellationToken.None);
+        Assert.Equal("first", rows[0].ExternalEventId);
+        Assert.All(rows, row => Assert.Equal(TimeSpan.Zero, row.NextAttemptAtUtc.Offset));
+    }
+
+    [Fact]
+    public async Task DatabaseRejectsWrongByteCountsAndIdentityMismatch()
+    {
+        await using var context = CreateContext();
+        var item = Add(context, "source", "id");
+        item.PayloadBytes--;
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+        context.ChangeTracker.Clear();
+        item = Add(context, "source", "different");
+        item.ExternalEventId = "mismatched";
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RetainedReceiptsAreImmutable()
+    {
+        await using var context = CreateContext();
+        Add(context, "source", "id"); await context.SaveChangesAsync(CancellationToken.None);
+        var receipt = await context.IngestionReceipts.SingleAsync(CancellationToken.None);
+        receipt.PayloadHash = new string('b', 64);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    private static QueuedEvent Add(AgentDbContext context, string source, string external)
+    {
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        context.IngestionReceipts.Add(new IngestionReceipt
+        {
+            MessageId = id,
+            SourceId = source,
+            ExternalEventId = external,
+            PayloadHash = new string('a', 64),
+            AcceptedAtUtc = now
+        });
+        const string payload = "{\"title\":\"אירוע\"}";
+        var item = new QueuedEvent
+        {
+            MessageId = id,
+            SourceId = source,
+            ExternalEventId = external,
+            PayloadJson = payload,
+            PayloadBytes = Encoding.UTF8.GetByteCount(payload),
+            AcceptedAtUtc = now,
+            NextAttemptAtUtc = now
+        };
+        context.QueuedEvents.Add(item);
+        return item;
+    }
+}

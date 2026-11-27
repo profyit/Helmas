@@ -52,6 +52,7 @@ public sealed class DeploymentTests(DeploymentFixture fixture) : IClassFixture<D
         var checks = body.RootElement.GetProperty("checks");
         Assert.Equal("Healthy", checks.GetProperty("backend").GetProperty("status").GetString());
         Assert.False(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("initialized").GetBoolean());
+        Assert.True(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("storeInitialized").GetBoolean());
     }
 
     [Theory]

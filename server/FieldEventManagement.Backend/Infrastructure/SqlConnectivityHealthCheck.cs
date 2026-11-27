@@ -1,19 +1,24 @@
+using FieldEventManagement.Backend.Persistence;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Infrastructure;
 
-public sealed partial class SqlConnectivityHealthCheck(IOptions<BackendOptions> options, ILogger<SqlConnectivityHealthCheck> logger) : IHealthCheck
+public sealed partial class SqlConnectivityHealthCheck(IServiceScopeFactory scopes, ILogger<SqlConnectivityHealthCheck> logger) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var connection = new SqlConnection(options.Value.SqlConnectionString);
-            await connection.OpenAsync(cancellationToken);
-            return HealthCheckResult.Healthy("SQL connectivity verified; domain schema verification is not implemented yet.");
+            await using var scope = scopes.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (!await database.Database.CanConnectAsync(cancellationToken)
+                || (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+                return HealthCheckResult.Unhealthy("SQL schema unavailable or migrations pending.");
+            return HealthCheckResult.Healthy("SQL connectivity and migration schema verified.");
         }
         catch (SqlException exception)
         {

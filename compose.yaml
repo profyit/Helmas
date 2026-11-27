@@ -53,7 +53,22 @@ services:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5001
       Backend__AllowedOrigins__0: https://localhost:${CLIENT_HTTPS_PORT:-4200}
-      Backend__SqlConnectionString: Server=sql-server;Database=master;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
+      Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
+      Database__ApplyMigrationsOnStartup: "true"
+      Demo__Enabled: "true"
+      Demo__DispatcherEmail: ${DEMO_DISPATCHER_EMAIL:?Set DEMO_DISPATCHER_EMAIL in .env}
+      Demo__DispatcherPassword: ${DEMO_DISPATCHER_PASSWORD:?Set DEMO_DISPATCHER_PASSWORD in .env}
+      Demo__TechnicianEmail: ${DEMO_TECHNICIAN_EMAIL:?Set DEMO_TECHNICIAN_EMAIL in .env}
+      Demo__TechnicianPassword: ${DEMO_TECHNICIAN_PASSWORD:?Set DEMO_TECHNICIAN_PASSWORD in .env}
+      Demo__SecondTechnicianEmail: ${DEMO_SECOND_TECHNICIAN_EMAIL:?Set DEMO_SECOND_TECHNICIAN_EMAIL in .env}
+      Demo__SecondTechnicianPassword: ${DEMO_SECOND_TECHNICIAN_PASSWORD:?Set DEMO_SECOND_TECHNICIAN_PASSWORD in .env}
+      Demo__AgentClientId: ${DEMO_AGENT_CLIENT_ID:?Set DEMO_AGENT_CLIENT_ID in .env}
+      Demo__AgentClientSecret: ${DEMO_AGENT_CLIENT_SECRET:?Set DEMO_AGENT_CLIENT_SECRET in .env}
+      Demo__SourceId: ${DEMO_SOURCE_ID:?Set DEMO_SOURCE_ID in .env}
+      Demo__SourceDisplayName: ${DEMO_SOURCE_DISPLAY_NAME:?Set DEMO_SOURCE_DISPLAY_NAME in .env}
+      Demo__SpaClientId: ${DEMO_SPA_CLIENT_ID:?Set DEMO_SPA_CLIENT_ID in .env}
+      Demo__SpaRedirectUri: https://localhost:${CLIENT_HTTPS_PORT:-4200}/auth/callback
+      Demo__SpaPostLogoutRedirectUri: https://localhost:${CLIENT_HTTPS_PORT:-4200}/
     ports: ["127.0.0.1:5001:5001"]
     volumes:
       - ./certs/server.crt:/https/server.crt:ro
@@ -70,6 +85,7 @@ services:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5002
       Delivery__BackendUrl: https://backend:5001
+      Database__ApplyMigrationsOnStartup: "true"
     ports: ["127.0.0.1:5002:5002"]
     volumes:
       - ./certs/server.crt:/https/server.crt:ro

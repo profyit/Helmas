@@ -1,0 +1,282 @@
+using FieldEventManagement.Backend.Domain.Events;
+using FieldEventManagement.Backend.Persistence;
+using FieldEventManagement.Backend.Persistence.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
+
+namespace FieldEventManagement.Backend.Tests.Integration;
+
+[Trait("Category", "Integration")]
+public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixture<SqlDatabaseFixture>
+{
+    private static readonly EventActor Dispatcher = new("dispatcher", ActorRole.Dispatcher, true);
+
+    [Fact]
+    public async Task FreshMigrationAndRepeatedStartupPreserveAccountsClientsAndData()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = (await users.FindByEmailAsync(fixture.Demo.DispatcherEmail))!;
+        var passwordHash = user.PasswordHash;
+        var clientManager = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+        var client = (await clientManager.FindByClientIdAsync(fixture.Demo.AgentClientId, CancellationToken.None))!;
+        var secret = ((OpenIddictEntityFrameworkCoreApplication)client).ClientSecret;
+        var id = NewEvent(context).Id;
+        await context.SaveChangesAsync(CancellationToken.None);
+        await fixture.StartAsync();
+        await fixture.StartAsync(migrate: false);
+        await using var verification = fixture.CreateContext();
+        Assert.Empty(await verification.Database.GetPendingMigrationsAsync(CancellationToken.None));
+        Assert.Equal(passwordHash, (await verification.Users.SingleAsync(row => row.Id == user.Id, CancellationToken.None)).PasswordHash);
+        Assert.True(await verification.Events.AnyAsync(row => row.Id == id, CancellationToken.None));
+        Assert.Equal(3, await verification.Users.CountAsync(CancellationToken.None));
+        Assert.Equal(2, await verification.Roles.CountAsync(CancellationToken.None));
+        Assert.Equal(1, await verification.AgentSourceGrants.CountAsync(CancellationToken.None));
+        Assert.Equal(secret, (await verification.Set<OpenIddictEntityFrameworkCoreApplication>().SingleAsync(
+            row => row.ClientId == fixture.Demo.AgentClientId, CancellationToken.None)).ClientSecret);
+        Assert.True(await clientManager.ValidateClientSecretAsync(client, fixture.Demo.AgentClientSecret, CancellationToken.None));
+        Assert.True(await users.IsInRoleAsync(user, "Dispatcher"));
+        Assert.True(await users.CheckPasswordAsync(user, fixture.Demo.DispatcherPassword));
+    }
+
+    [Fact]
+    public async Task IdentifiersAreCaseSensitiveAndUniqueByMessageAndSourceExternalPair()
+    {
+        var external = "case-" + Guid.NewGuid().ToString("N");
+        await using (var context = fixture.CreateContext())
+        {
+            context.EventSources.Add(new EventSource { Id = "Source", DisplayName = "Case-sensitive source" });
+            NewEvent(context, "source", external); NewEvent(context, "Source", external); NewEvent(context, "source", external.ToUpperInvariant());
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+        await using (var duplicate = fixture.CreateContext())
+        {
+            NewEvent(duplicate, "source", external);
+            await Assert.ThrowsAsync<DbUpdateException>(() => duplicate.SaveChangesAsync(CancellationToken.None));
+        }
+        await using var sameMessage = fixture.CreateContext();
+        var saved = await sameMessage.Events.AsNoTracking().FirstAsync(row => row.ExternalEventId == external, CancellationToken.None);
+        var value = FieldEvent.Create(new EventOrigin(saved.MessageId, "source", Guid.NewGuid().ToString("N"), new string('a', 64), "agent"), Details(), TimeProvider.System);
+        sameMessage.Events.Add(value);
+        await Assert.ThrowsAsync<DbUpdateException>(() => sameMessage.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RowVersionRejectsStaleUpdateAndRollsBackItsAudit()
+    {
+        Guid id;
+        await using (var setup = fixture.CreateContext()) { id = NewEvent(setup).Id; await setup.SaveChangesAsync(CancellationToken.None); }
+        await using var first = fixture.CreateContext();
+        await using var second = fixture.CreateContext();
+        var a = await first.Events.SingleAsync(row => row.Id == id, CancellationToken.None);
+        var b = await second.Events.SingleAsync(row => row.Id == id, CancellationToken.None);
+        var originalVersion = a.RowVersion.ToArray();
+        a.ChangePriority(Dispatcher, EventPriority.High, TimeProvider.System);
+        b.ChangePriority(Dispatcher, EventPriority.Critical, TimeProvider.System);
+        await first.SaveChangesAsync(CancellationToken.None);
+        Assert.False(originalVersion.SequenceEqual(a.RowVersion));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(CancellationToken.None));
+        await using var verification = fixture.CreateContext();
+        Assert.Equal(EventPriority.High, (await verification.Events.SingleAsync(row => row.Id == id, CancellationToken.None)).Priority);
+        Assert.Equal(2, await verification.EventHistory.CountAsync(row => row.EventId == id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EventHistoryNotificationOutboxAndReceiptRollbackAtomically()
+    {
+        var operation = Guid.NewGuid();
+        Guid id;
+        await using (var context = fixture.CreateContext())
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(CancellationToken.None);
+            id = NewEvent(context).Id;
+            var user = await context.Users.FirstAsync(CancellationToken.None);
+            var notification = new UserNotification
+            {
+                UserId = user.Id,
+                EventId = id,
+                Kind = NotificationKind.EventCreated,
+                OperationId = operation,
+                Title = "Event",
+                Message = "Created",
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            };
+            context.UserNotifications.Add(notification);
+            context.OutboxMessages.Add(new OutboxMessage
+            {
+                WorkKind = OutboxWorkKind.NotificationDelivery,
+                NotificationId = notification.Id,
+                OperationId = operation,
+                NextAttemptAtUtc = DateTimeOffset.UtcNow
+            });
+            context.CommandReceipts.Add(new CommandReceipt
+            {
+                ActorUserId = user.Id,
+                OperationId = operation,
+                CommandKind = "create",
+                TargetId = id,
+                RequestHash = new string('a', 64),
+                ResultId = id,
+                ResultCode = "created",
+                CompletedAtUtc = DateTimeOffset.UtcNow
+            });
+            await context.SaveChangesAsync(CancellationToken.None);
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+        await using var verification = fixture.CreateContext();
+        Assert.False(await verification.Events.AnyAsync(row => row.Id == id, CancellationToken.None));
+        Assert.False(await verification.EventHistory.AnyAsync(row => row.EventId == id, CancellationToken.None));
+        Assert.False(await verification.UserNotifications.AnyAsync(row => row.OperationId == operation, CancellationToken.None));
+        Assert.False(await verification.OutboxMessages.AnyAsync(row => row.OperationId == operation, CancellationToken.None));
+        Assert.False(await verification.CommandReceipts.AnyAsync(row => row.OperationId == operation, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task HistoryAndCommentsAreAppendOnly()
+    {
+        await using var context = fixture.CreateContext();
+        var value = NewEvent(context);
+        var user = await context.Users.FirstAsync(CancellationToken.None);
+        value.AddComment(new EventActor(user.Id, ActorRole.Dispatcher, true), "immutable", TimeProvider.System);
+        await context.SaveChangesAsync(CancellationToken.None);
+        context.EventHistory.Remove(value.History.First());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+        context.ChangeTracker.Clear();
+        var comment = await context.EventComments.SingleAsync(row => row.EventId == value.Id, CancellationToken.None);
+        context.EventComments.Remove(comment);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task OwnershipForeignKeysRejectCrossUserBindingsAndDeliveries()
+    {
+        await using var context = fixture.CreateContext();
+        var users = await context.Users.Take(2).ToListAsync(CancellationToken.None);
+        var subscription = new PushSubscription
+        {
+            UserId = users[0].Id,
+            DeviceId = "device",
+            Endpoint = "https://push.tests.localhost/subscription",
+            EndpointHash = Guid.NewGuid().ToString("N").PadRight(64, 'a'),
+            P256dh = "key",
+            Auth = "auth",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        };
+        context.PushSubscriptions.Add(subscription);
+        var notification = new UserNotification
+        {
+            UserId = users[1].Id,
+            Kind = NotificationKind.EventCreated,
+            OperationId = Guid.NewGuid(),
+            Title = "Event",
+            Message = "Created",
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        };
+        context.UserNotifications.Add(notification);
+        await context.SaveChangesAsync(CancellationToken.None);
+        context.PushSessionBindings.Add(new PushSessionBinding { SubscriptionId = subscription.Id, SessionId = "session", UserId = users[1].Id, CreatedAtUtc = DateTimeOffset.UtcNow });
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+        context.ChangeTracker.Clear();
+        context.NotificationDeliveries.Add(new NotificationDelivery
+        {
+            NotificationId = notification.Id,
+            SubscriptionId = subscription.Id,
+            UserId = users[1].Id,
+            NextAttemptAtUtc = DateTimeOffset.UtcNow
+        });
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PendingClaimsAndCommandReceiptsEnforceTheirUniqueKeys()
+    {
+        await using var context = fixture.CreateContext();
+        var value = NewEvent(context);
+        var technician = await context.Users.SingleAsync(row => row.Email == fixture.Demo.TechnicianEmail, CancellationToken.None);
+        var request = new AssignmentRequest { EventId = value.Id, TechnicianId = technician.Id, RequestedAtUtc = DateTimeOffset.UtcNow };
+        context.AssignmentRequests.Add(request);
+        var operation = Guid.NewGuid();
+        var receipt = new CommandReceipt
+        {
+            ActorUserId = technician.Id,
+            OperationId = operation,
+            CommandKind = "request",
+            TargetId = value.Id,
+            RequestHash = new string('a', 64),
+            ResultId = request.Id,
+            ResultCode = "requested",
+            CompletedAtUtc = DateTimeOffset.UtcNow
+        };
+        context.CommandReceipts.Add(receipt);
+        await context.SaveChangesAsync(CancellationToken.None);
+        context.ChangeTracker.Clear();
+        context.AssignmentRequests.Add(new AssignmentRequest { EventId = value.Id, TechnicianId = technician.Id, RequestedAtUtc = DateTimeOffset.UtcNow });
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+        context.ChangeTracker.Clear();
+        context.AssignmentRequests.Add(new AssignmentRequest
+        {
+            EventId = value.Id,
+            TechnicianId = technician.Id,
+            Status = AssignmentRequestStatus.Rejected,
+            RequestedAtUtc = DateTimeOffset.UtcNow
+        });
+        await context.SaveChangesAsync(CancellationToken.None);
+        context.ChangeTracker.Clear();
+        context.CommandReceipts.Add(receipt);
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task StartupRejectsMissingSchemaAndSystemDatabaseWithoutCreatingTables()
+    {
+        var connection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(fixture.ConnectionString);
+        foreach (var catalog in new[] { "master", $"FieldEventsMissing_{Guid.NewGuid():N}" })
+        {
+            connection.InitialCatalog = catalog;
+            await using var provider = new ServiceCollection().AddDbContext<AppDbContext>(options =>
+                options.UseSqlServer(connection.ConnectionString).UseOpenIddict()).BuildServiceProvider();
+            var initializer = new BackendDatabaseInitializer(provider.GetRequiredService<IServiceScopeFactory>(),
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => initializer.StartAsync(CancellationToken.None));
+        }
+    }
+
+    [Fact]
+    public async Task RepeatedSeedPreservesDisabledUsersAndRejectsSecretMismatch()
+    {
+        await using (var context = fixture.CreateContext())
+        {
+            var user = await context.Users.SingleAsync(row => row.Email == fixture.Demo.SecondTechnicianEmail, CancellationToken.None);
+            user.IsEnabled = false;
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+        await fixture.StartAsync();
+        await using (var context = fixture.CreateContext())
+            Assert.False((await context.Users.SingleAsync(row => row.Email == fixture.Demo.SecondTechnicianEmail, CancellationToken.None)).IsEnabled);
+        var secret = fixture.Demo.AgentClientSecret;
+        try
+        {
+            fixture.Demo.AgentClientSecret = Guid.NewGuid().ToString("N");
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.StartAsync());
+            Assert.Contains("Demo:AgentClientSecret", error.Message);
+            Assert.DoesNotContain(fixture.Demo.AgentClientSecret, error.Message);
+        }
+        finally { fixture.Demo.AgentClientSecret = secret; }
+        await fixture.StartAsync();
+    }
+
+    private static FieldEvent NewEvent(AppDbContext context, string source = "source", string? external = null)
+    {
+        var value = FieldEvent.Create(new EventOrigin(Guid.NewGuid(), source, external ?? Guid.NewGuid().ToString("N"), new string('a', 64), "agent"), Details(), TimeProvider.System);
+        context.Events.Add(value);
+        return value;
+    }
+
+    private static EventDetails Details() => new("type", "title", null, null, null, null, EventPriority.Normal,
+        DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+}
