@@ -1,0 +1,13 @@
+<a routerLink="/dispatcher/events">Back to events</a>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@else if (detail(); as value) {
+  <article><h2>{{ value.event.title }}</h2>
+    <p>{{ value.event.status }} · {{ value.event.priority }} · {{ value.event.type }}</p>
+    <p>{{ value.description }}</p><p>{{ value.locationLabel }}</p>
+    @if (value.latitude !== null && value.latitude !== undefined) { <p>Coordinates: {{ value.latitude }}, {{ value.longitude }}</p> }
+    <p>Occurred: {{ value.event.occurredAtUtc | date:'medium' }}</p>
+    <h3>Event history</h3><ol aria-label="Event history">
+      @for (entry of history(); track entry.id) { <li>{{ entry.action }} → {{ entry.newStatus }} · {{ entry.actorType }} · {{ entry.createdAtUtc | date:'medium' }}</li> }
+    </ol>
+  </article>
+} @else { <p role="status">Loading event…</p> }

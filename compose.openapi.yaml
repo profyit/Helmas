@@ -1,0 +1,11 @@
+services:
+  openapi-generator:
+    image: openapitools/openapi-generator-cli:v7.27.0@sha256:949efd0d5cf3c093ef169887b2ebe0879ee2e8074b6476264232ce4fd8ef46d0
+    user: "${OPENAPI_GENERATOR_UID:-0}:${OPENAPI_GENERATOR_GID:-0}"
+    network_mode: none
+    working_dir: /workspace
+    command: [generate, -i, /workspace/server/contracts/backend-openapi.json, -g, typescript-angular, -c, /workspace/client/openapi-generator-config.json, -o, /workspace/client/src/app/api/generated, --global-property, 'apis,models,supportingFiles=api.ts:api.module.ts:provide-api.ts:configuration.ts:api.base.service.ts:variables.ts:encoder.ts:param.ts:query.params.ts:index.ts:models.ts,apiTests=false,modelTests=false,apiDocs=false,modelDocs=false']
+    volumes:
+      - ./server/contracts/backend-openapi.json:/workspace/server/contracts/backend-openapi.json:ro
+      - ./client/openapi-generator-config.json:/workspace/client/openapi-generator-config.json:ro
+      - ./client/src/app/api/generated:/workspace/client/src/app/api/generated

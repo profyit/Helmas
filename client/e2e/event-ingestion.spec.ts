@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+const execute = promisify(execFile);
+const workspace = resolve(__dirname, '../..');
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Event acceptance requires ${name}.`);
+  return value;
+}
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill(required('DEMO_DISPATCHER_EMAIL'));
+  await page.getByLabel('Password', { exact: true }).fill(required('DEMO_DISPATCHER_PASSWORD'));
+  await page.getByRole('button', { name: 'Continue securely' }).click();
+  await page.getByRole('link', { name: 'Open dispatcher' }).click();
+  await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
+}
+function sourcePayload(): { schemaVersion: number; externalEventId: string; type: string; title: string; priority: number; occurredAtUtc: string } {
+  const identity = randomUUID();
+  return { schemaVersion: 1, externalEventId: identity, type: 'acceptance', title: `Acceptance event ${identity}`,
+    priority: 2, occurredAtUtc: new Date().toISOString() };
+}
+
+test('external source reaches SQL, dispatcher grid, inbox and snackbar without reload', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  const data = sourcePayload();
+  const sourceUrl = `${required('FIELD_EVENTS_AGENT_URL')}/api/v1/source/events`;
+  const headers = { 'X-Api-Key': required('DEMO_SOURCE_API_KEY') };
+  const receipt = await request.post(sourceUrl, { headers, data });
+  expect(receipt.status()).toBe(202);
+  const accepted: unknown = await receipt.json();
+  await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('simple-snack-bar')).toContainText('A new field event is available.');
+  await expect(page.getByRole('list', { name: 'Notifications' })).toContainText('New event');
+  const duplicate = await request.post(sourceUrl, { headers, data });
+  expect(duplicate.status()).toBe(202);
+  expect(await duplicate.json()).toEqual(accepted);
+  const conflict = await request.post(sourceUrl, { headers, data: { ...data, title: 'Conflicting input' } });
+  expect(conflict.status()).toBe(409);
+  await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
+  await page.getByRole('gridcell', { name: data.title, exact: true }).focus();
+  await page.getByRole('gridcell', { name: data.title, exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { name: data.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Event history' })).toContainText('Created → New');
+});
+
+test('durable source backlog survives Agent and Backend restart and reconciles on reconnect', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const data = sourcePayload();
+  const sourceUrl = `${required('FIELD_EVENTS_AGENT_URL')}/api/v1/source/events`;
+  const headers = { 'X-Api-Key': required('DEMO_SOURCE_API_KEY') };
+  try {
+    await execute('docker', ['compose', 'stop', 'backend'], { cwd: workspace });
+    const accepted = await request.post(sourceUrl, { headers, data });
+    expect(accepted.status()).toBe(202);
+    const receipt: unknown = await accepted.json();
+    await execute('docker', ['compose', 'restart', 'agent'], { cwd: workspace });
+    await expect(async () => {
+      const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
+      expect(ready.status()).toBe(200);
+    }).toPass({ timeout: 20_000 });
+    const repeated = await request.post(sourceUrl, { headers, data });
+    expect(repeated.status()).toBe(202);
+    expect(await repeated.json()).toEqual(receipt);
+    await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
+    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 40_000 });
+    await page.getByRole('button', { name: 'Refresh events' }).click();
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
+    await page.getByRole('gridcell', { name: data.title, exact: true }).click();
+    await expect(page.getByRole('list', { name: 'Event history' })).toContainText('Created → New');
+  } finally {
+    await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
+  }
+});
+
+test('SQL outage preserves source acceptance and delivers after database recovery', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const data = sourcePayload();
+  const sourceUrl = `${required('FIELD_EVENTS_AGENT_URL')}/api/v1/source/events`;
+  const headers = { 'X-Api-Key': required('DEMO_SOURCE_API_KEY') };
+  try {
+    await execute('docker', ['compose', 'stop', 'sql-server'], { cwd: workspace });
+    const accepted = await request.post(sourceUrl, { headers, data });
+    expect(accepted.status()).toBe(202);
+    const receipt: unknown = await accepted.json();
+    const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
+    expect(ready.status()).toBe(200);
+    await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 100_000 });
+    const repeated = await request.post(sourceUrl, { headers, data });
+    expect(repeated.status()).toBe(202);
+    expect(await repeated.json()).toEqual(receipt);
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
+  } finally {
+    await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
+  }
+});

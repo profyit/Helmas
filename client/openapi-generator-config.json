@@ -1,0 +1,7 @@
+{
+  "ngVersion": "22.3.0",
+  "providedInRoot": true,
+  "hideGenerationTimestamp": true,
+  "useSingleRequestParameter": true,
+  "stringEnums": true
+}
