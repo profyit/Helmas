@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 1.9 (Phase 1 persistence and domain complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.0 (Phase 2 authentication complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–1 are complete; sections 6.2–6.5 distinguish historical and current evidence. Phases 2–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–2 are complete; sections 6.2–6.6 distinguish historical and current evidence. Phases 3–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -45,7 +45,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Phase 0 task 2 package compatibility checks | Real OpenIddict discovery/issuance/validation, Carter HTTP validation, Stateless graph and generated Angular SDK compilation/HTTP/reproducibility checks; details in section 6.3 |
 | ✅ | Phase 0 environment, diagnostics and configuration acceptance | Clean-source Windows/Linux checks, native and Compose TLS, expired/wrong-host/untrusted rejection, SQL/volume persistence, non-root ownership, startup failures, correlation/redaction and outage diagnostics; section 6.4 |
 | ✅ | Domain persistence, migrations and event state machine | Phase 1 SQL/SQLite migrations, safe startup/seeding, domain matrix and real provider tests; section 6.5 |
-| ❌ | Human/machine authentication and authorization | Phase 2 |
+| ✅ | Human/machine/source authentication and authorization | Phase 2 issuer, Angular UI, session, source and live transport verification; section 6.6 |
 | ❌ | Durable Agent ingestion, retries and delivery | Phase 3 |
 | ❌ | Backend ingestion and required live event flow | Phase 4 |
 | ❌ | Dispatcher/technician business workflows | Phase 5 |
@@ -239,18 +239,18 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Gate: ✅ passed Phase 1 acceptance** both DBs initialize/reinitialize correctly; legal transitions and invalid transitions are tested; application starts only after usable schema; no production auto migration by default.
 
-### ❌ Phase 2 — Authentication and authorization (P0)
+### ✅ Phase 2 — Authentication and authorization (P0)
 
-1. ❌ Configure Identity roles Dispatcher and Technician; disable public registration; seed demo accounts from secrets. Use Identity password hashing, lockout and a secure HttpOnly cookie for authorization-server login only. Angular owns sign-in and sign-out views; use CSRF-protected account APIs and OpenIddict authorization/token/end-session endpoints in the API host. No Razor pages or server-rendered UI. Passwords are submitted only to the Identity login API; no OAuth password grant.
-2. ❌ Register SPA public OAuth client with exact client-origin redirect and post-logout URIs (e.g. `https://localhost:4200/auth/callback`), API-origin issuer, authorization code + PKCE (S256), state/nonce, offline_access/refresh permission. Issue signed JWT access token for API audience and opaque or protected refresh token handled by library; retain token storage, verify rolling rotation, replay behavior and absolute session limits. No password grant or custom JWT minting/rotation logic. Set short lifetimes and explicit claims destinations. Persist signing keys and Data Protection keys securely.
-3. ❌ Register confidential Agent machine client, client credentials only with `events.ingest` scope; no human roles or refresh token. Fetch/cache token, renew before expiry; one refresh/token fetch in flight; authenticate both REST and gRPC. Source grant limits accepted SourceIds. Use proper issuer/audience/lifetime/signature validation. Standard JwtBearer or OpenIddict local validation, one consistent configuration; choose local validation if token format requires it. Signed JWT access token (not default Identity proprietary bearer token); document encryption choice.
-4. ❌ Angular auth uses established OIDC library; keep access/refresh tokens in memory; use scoped temporary storage for redirect correlation only; on reload reestablish session via authorization redirect/SSO or prompt login. If compatibility needs a storage adapter, verify it; do not silently fall back to persistent token storage. Serialize refresh, reauthenticate if expired/reused. Restrict bearer interceptor to own API and hub; no tokens in logs or URLs except SignalR browser transport's required path-scoped query parameter. Logout clears stores, closes hub, revokes session/refresh token and unregisters local push subscription (best effort, server-side session cleanup). Short-lived access token revocation semantics documented.
-5. ❌ External REST source authentication: provision high entropy per-source API key, store only digest, compare in constant time, derive SourceId from authenticated identity, check enabled state; rate/body-size limits. Future MQTT/AMQP credentials and broker ACLs map to same source identity model; stubs do not authenticate/receive live data.
-6. ❌ Configure exact SPA-origin CORS on API REST, OpenID discovery/token endpoints as needed by the OIDC client, and SignalR negotiation; allow required methods and headers (Authorization, Content-Type) and credentials only where needed (SignalR transport/sticky-session configuration). Never wildcard origins with credentials. Check WebSocket Origin separately because CORS does not protect WebSocket upgrades. Angular hosts the account UI; OIDC authorization/end-session use top-level API navigation and credentialed account calls use CSRF validation. Restrict CSP connect-src to API HTTPS/WSS and other strictly required endpoints; do not use a dev proxy to hide CORS errors. Policies: default deny, human vs machine scopes, dispatcher vs technician, resource ownership checks in handlers, same for list/detail/history/comments/notification access. Authenticated but unrelated technician receives 404 for private event. Explicit minimal available summary exception. Hub joins groups by server-validated identity, no arbitrary group join. Restrict Swagger/Scalar to demo/development.
+1. ✅ Configure Identity roles Dispatcher and Technician; disable public registration; seed demo accounts from secrets. Use Identity password hashing, lockout and a secure HttpOnly cookie for authorization-server login only. Angular owns sign-in and sign-out views; use CSRF-protected account APIs and OpenIddict authorization/token/end-session endpoints in the API host. No Razor pages or server-rendered UI. Passwords are submitted only to the Identity login API; no OAuth password grant.
+2. ✅ Register SPA public OAuth client with exact client-origin redirect and post-logout URIs (e.g. `https://localhost:4200/auth/callback`), API-origin issuer, authorization code + PKCE (S256), state/nonce, offline_access/refresh permission. Issue signed JWT access token for API audience and opaque or protected refresh token handled by library; retain token storage, verify rolling rotation, replay behavior and absolute session limits. No password grant or custom JWT minting/rotation logic. Set short lifetimes and explicit claims destinations. Persist signing keys and Data Protection keys securely.
+3. ✅ Register confidential Agent machine client, client credentials only with `events.ingest` scope; no human roles or refresh token. Fetch/cache token, renew before expiry; one refresh/token fetch in flight; authenticate both REST and gRPC. Source grant limits accepted SourceIds. Use proper issuer/audience/lifetime/signature validation. Standard JwtBearer or OpenIddict local validation, one consistent configuration; choose local validation if token format requires it. Signed JWT access token (not default Identity proprietary bearer token); document encryption choice.
+4. ✅ Angular auth uses established OIDC library; keep access/refresh tokens in memory; use scoped temporary storage for redirect correlation only; on reload reestablish session via authorization redirect/SSO or prompt login. If compatibility needs a storage adapter, verify it; do not silently fall back to persistent token storage. Serialize refresh, reauthenticate if expired/reused. Restrict bearer interceptor to own API and hub; no tokens in logs or URLs except SignalR browser transport's required path-scoped query parameter. Logout clears stores, closes hub, revokes session/refresh token and unregisters local push subscription (best effort, server-side session cleanup). Short-lived access token revocation semantics documented.
+5. ✅ External REST source authentication: provision high entropy per-source API key, store only digest, compare in constant time, derive SourceId from authenticated identity, check enabled state; rate/body-size limits. Future MQTT/AMQP credentials and broker ACLs map to same source identity model; stubs do not authenticate/receive live data.
+6. ✅ Configure exact SPA-origin CORS on API REST, OpenID discovery/token endpoints as needed by the OIDC client, and SignalR negotiation; allow required methods and headers (Authorization, Content-Type) and credentials only where needed (SignalR transport/sticky-session configuration). Never wildcard origins with credentials. Check WebSocket Origin separately because CORS does not protect WebSocket upgrades. Angular hosts the account UI; OIDC authorization/end-session use top-level API navigation and credentialed account calls use CSRF validation. Restrict CSP connect-src to API HTTPS/WSS and other strictly required endpoints; do not use a dev proxy to hide CORS errors. Policies: default deny, human vs machine scopes, dispatcher vs technician, resource ownership checks in handlers, same for list/detail/history/comments/notification access. Authenticated but unrelated technician receives 404 for private event. Explicit minimal available summary exception. Hub joins groups by server-validated identity, no arbitrary group join. Restrict Swagger/Scalar to demo/development.
 
-7. ❌ Establish the framework-backed human session/authorization identity used for PushSessionBindings. Verify claim provenance, refresh/reload behavior, absolute expiry and single-session revocation; never trust a client-provided session/device ID as authority. Build session eligibility/revocation integration here; actual subscription enrollment and push delivery remain Phase 6. Protected test endpoints verify role/resource policies before business endpoints exist.
+7. ✅ Establish the framework-backed human session/authorization identity used for PushSessionBindings. Verify claim provenance, refresh/reload behavior, absolute expiry and single-session revocation; never trust a client-provided session/device ID as authority. Build session eligibility/revocation integration here; actual subscription enrollment and push delivery remain Phase 6. Protected test endpoints verify role/resource policies before business endpoints exist.
 
-**Gate: ❌ pending full acceptance** valid human login, rotation and logout; expired/wrong audience/wrong signature tokens rejected; source cannot spoof another ID; machine cannot use protected human policy probes; ownership policy probes reject unrelated technicians; test refresh reuse and validated session eligibility/revocation according to chosen library behavior. Real business-endpoint and hub rejection tests run in Phases 4–6 when those surfaces exist.
+**Gate: ✅ passed Phase 2 acceptance** valid human login, rotation and logout; expired/wrong audience/wrong signature tokens rejected; source cannot spoof another ID; machine cannot use protected human policy probes; ownership policy probes reject unrelated technicians; test refresh reuse and validated session eligibility/revocation according to chosen library behavior. Real business-endpoint and hub rejection tests run in Phases 4–6 when those surfaces exist.
 
 **Required verification:** V03–V05 and A33–A36. Complete real identity-server/protected-probe tests now; defer only the explicitly identified business/hub/push integrations to their owning phases. Record the selected refresh-reuse behavior, absolute-session enforcement, session identity mapping and access-token revocation limit before consumers depend on them.
 
@@ -354,10 +354,10 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
 | A31 | ❌ Pending | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
 | A32 | ❌ Pending | Missing/malformed/unsafe configuration and valid boundary settings | Required settings fail startup before serving/processing work with safe diagnostics; valid override precedence/units honored; no secret in public config/logs/images; invalid limits and inconsistent timeout/lease settings rejected |
-| A33 | ❌ Pending | Real authorization-code/PKCE flow and invalid protocol/token inputs | Correct code exchange succeeds; missing/wrong PKCE, replayed code, wrong redirect, mismatched state/nonce and invalid issuer/audience/signature/expiry are rejected at the responsible server/client boundary |
-| A34 | ❌ Pending | Refresh rotation/reuse, concurrent requests and absolute session deadline | Client serializes renewal; old-token reuse follows documented bounded library policy; revoked/expired session cannot refresh; repeated rotation does not extend absolute sign-in deadline; no persistent browser tokens |
-| A35 | ❌ Pending | Session identity, reload, logout, persistent keys and expired hub connection | Session binding derives from validated framework identity; reload reauthorizes without stored tokens; one-session revocation preserves another; restart preserves key/token state; later hub tests prove expiration closes connection and fresh-token reconnect works |
-| A36 | ❌ Pending | Machine-token renewal under concurrent Agent deliveries, failed issuer and invalid grants | One token fetch in flight, cached token renewed safely, bounded failure/recovery, no refresh token or human privilege; real REST and gRPC later reject wrong scope/source grant and accept renewed token |
+| A33 | ✅ Passed Phase 2 | Real authorization-code/PKCE flow and invalid protocol/token inputs | Correct code exchange succeeds; missing/wrong PKCE, replayed code, wrong redirect, mismatched state/nonce and invalid issuer/audience/signature/expiry are rejected at the responsible server/client boundary |
+| A34 | ✅ Passed Phase 2 | Refresh rotation/reuse, concurrent requests and absolute session deadline | Client serializes renewal; old-token reuse follows documented bounded library policy; revoked/expired session cannot refresh; repeated rotation does not extend absolute sign-in deadline; no persistent browser tokens |
+| A35 | ✅ Phase 2; ❌ hub consumer | Session identity, reload, logout, persistent keys and expired hub connection | Session binding derives from validated framework identity; reload reauthorizes without stored tokens; one-session revocation preserves another; restart preserves key/token state; later hub tests prove expiration closes connection and fresh-token reconnect works |
+| A36 | ✅ lifecycle/probes; ❌ ingestion consumers | Machine-token renewal under concurrent Agent deliveries, failed issuer and invalid grants | One token fetch in flight, cached token renewed safely, bounded failure/recovery, no refresh token or human privilege; real REST and gRPC later reject wrong scope/source grant and accept renewed token |
 | A37 | ✅ Implemented | Real two-version static deployment, update readiness/failure/recovery and HTTP cache headers | Old tab remains on its version until user-confirmed reload; new document then loads; injector teardown releases listeners; manifest/worker/index are not HTTP cached and preserve CSP/nosniff; no private API worker cache |
 | A38 | ✅ Implemented | Project-integrated Roslyn and strict Angular linting | Normal dotnet build enforces configured Roslyn diagnostics/warnings-as-errors; ordinary npm lint/typecheck and formatting checks pass; CI invokes these standard commands without auxiliary probe scripts |
 
@@ -370,9 +370,9 @@ All gates below started **pending / not executed**; section 6.2 records current 
 | V00 — Dependency compatibility | ✅ Phase 0 passed | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
 | V01 — Certificates and network boundaries | ✅ Phase 0; ❌ later feature checks | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
 | V02 — Configuration and fail-fast behavior | ✅ Phase 0; ❌ later feature settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
-| V03 — Human protocol and authorization | ❌ Pending full gate | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
-| V04 — Token rotation and absolute session lifetime | ❌ Pending full gate | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
-| V05 — Session, keys and machine lifecycle | ❌ Pending full gate | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
+| V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
+| V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
+| V05 — Session, keys and machine lifecycle | ✅ Phase 2; ❌ hub/push consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
 | V06 — Regression and handoff | ❌ Pending full gate | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
@@ -645,6 +645,85 @@ retention. Phase 4/5 own ingestion/business APIs, transaction orchestration and
 UI. Phase 6 owns actual notifications. Agent readiness intentionally remains
 503 until durable admission is implemented; initialized tables are not an
 implemented delivery pipeline. Next: Phase 2.
+
+### 6.6 Phase 2 authentication evidence — 27 November 2026
+
+**Status: ✅ Phase 2 passed.** Source: `08333c6` plus this completion diff.
+Global SDK 10.0.404, .NET/EF 10.0.15, OpenIddict 7.9.0, Angular 22.3.0,
+Node 24.21.0 and the existing SQL Server 2022 CU28 Compose instance. No local
+SDK installation, database reset, certificate-trust bypass or publication.
+
+Implemented and verified:
+
+- Angular-only sign-in/sign-out, standard Identity password hashing/lockout,
+  secure SSO cookie and antiforgery account APIs. No Razor pages, public
+  registration or OAuth password grant. Root/client agent guidance, generator
+  defaults and the installed ESLint rule enforce separate TS/HTML/SCSS files,
+  including component test fixtures.
+- Real code + S256 PKCE, exact registered redirects, signed API-audience JWTs,
+  encrypted framework refresh/code tokens, explicit claim destinations, local
+  token/authorization-entry validation and human/machine/role/resource probes.
+  Invalid issuer/audience/signature/expiry, unsigned tokens, wrong/missing PKCE,
+  plain PKCE, code replay, disabled users and unregistered redirects are rejected.
+- Permanent OpenIddict authorization per fresh sign-in anchors validated session
+  identity and the absolute deadline. Refresh and SSO retain it; clock advancement
+  proves they cannot reset seven days. Logout revokes the current authorization
+  and its push bindings, while another browser session stays valid. New host
+  instances accept the original cookie/access/refresh tokens with persisted keys.
+- Zero-leeway rolling refresh rejects consumed-token reuse and revokes its chain.
+  A real SQL race exposed overlapping validation/redemption; the standard
+  single-server concurrency limiter now covers the whole protocol request with
+  a bounded queue, timeout and body size. The race test repeats ten concurrent
+  redemption pairs. No custom token issuance/rotation implementation was added.
+- The pinned Angular OIDC library stores tokens/claims in memory; its normal
+  storage extension retains only nonce/PKCE correlation across navigation.
+  Real browser checks verify Angular login, reload SSO, CSRF logout, storage/cache
+  exclusion, automatic renewal against the real issuer using Playwright's clock,
+  and rejected state/nonce responses. Fault-injection tests disable service
+  workers to intercept protocol traffic; normal authentication tests retain them.
+  Authentication traces/screenshots/video are disabled to avoid retaining secrets.
+- Agent's official OpenIddict client and cache share one fetch across 20 callers,
+  authenticate actual REST/gRPC probes, renew before expiry, reject bad secrets,
+  prevent foreign-origin credential forwarding and recover after a bounded
+  injected transport stall followed by a real issuer response. Library-wrapped
+  cancellation is propagated as cancellation. Linux SDK checks repeat these
+  tests through `https://backend:5001` while keeping the public issuer unchanged.
+- Demo source caller credentials are provisioned in ignored operator input;
+  Agent receives only SHA-256 digests. Real source checks prove payload SourceId
+  spoofing fails, disabled/wrong/multiple keys fail, rate/body budgets apply and
+  oversized chunked Kestrel requests return 413 with safe details. The source
+  authentication probe does not acknowledge an event into the durable queue.
+
+**Final commands/results:** locked `dotnet restore`, zero-warning Release build
+and `dotnet format --verify-no-changes --no-restore` passed. Full
+`dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --logger
+trx` passed **198** checks (Backend **149**, Agent **49**), zero failures/skips.
+Of these, **151** are ordinary CI checks and **47** require provider/live services.
+The official Linux SDK image additionally passed **3** real Agent lifecycle
+checks on the internal Compose route with strict TLS and only required source/
+public-CA mounts. Private keys and operator `.env` were not mounted for that run.
+
+`npm run verify --prefix client` passed lint/type checks, **12** unit tests and
+production build. Initial assets are **425.80 kB**, below the unchanged 500 kB
+warning budget, using standard lazy routes and removing duplicated Bootstrap
+utilities already supplied by its grid bundle. Production Edge checks passed
+**9/9** with Node's standard `--use-system-ca`; certificate validation stayed on.
+Standard TRX reports are under each test project's `TestResults/`; the current
+HTML report is `client/playwright-report/index.html` (generated with the standard
+`--reporter=list,html` option).
+
+Compose build/start/config validation passed. A real JWT obtained before Backend
+restart still returned **204** afterward, and public signing keys were unchanged.
+Both key directories are mode **700**, owned by the non-root app UID **1654**.
+Existing SQL/SQLite/key volumes and prior credentials were preserved. Optional
+one-off probe tooling was not used as a substitute for the passing application
+provider/transport suites. Hosted GitHub Actions execution is not claimed.
+
+**Scoped signoff:** A33/A34 and V04 pass for identity/session behavior. Phase 2
+portions of V03/V05 and A35/A36 pass; actual ingestion, business, hub expiration/
+origin/group behavior and push delivery remain their explicit Phase 3–6 gates.
+No hub or push client exists to disconnect/unsubscribe yet. Agent readiness
+correctly remains 503 until durable admission. Next: Phase 3.
 
 ## 7. Definition of done and handoff
 

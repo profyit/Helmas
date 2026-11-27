@@ -18,6 +18,10 @@
 - Review large functions/classes for branching, duplicated policy, independently
   changing responsibilities and lifetime coupling. Size is a review signal, not
   a mandatory limit; do not fragment cohesive code to satisfy line counts.
+- Reject god classes/functions: owners that combine unrelated responsibilities,
+  centralize excessive mutable state or orchestrate independent workflows beyond
+  their purpose. Require cohesive responsibilities before approval; do not hide
+  the problem by splitting methods mechanically or adding speculative layers.
 
 ## No hardcoded deployment values or magic numbers
 

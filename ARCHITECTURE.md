@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 1.8 — Phase 1 persistence and domain
+**Version:** 1.9 — Phase 2 authentication and authorization
 
 **Date:** 27 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phase 0 foundation and Phase 1 persistence/domain are implemented. Backend has the SQL Server business and Identity/OpenIddict schema; Agent has independent SQLite queue/receipt storage. Checked-in migrations, opt-in initialization, idempotent demo seeding and the synchronous audited event domain are present. Real application identity endpoints, durable ingestion, event APIs/UI and notification delivery remain Phases 2–8. Agent reports initialized storage and real backlog counts, while readiness stays 503 until durable admission exists. See implementation plan sections 6.4–6.5 for scoped evidence; diagrams below describe the intended final system.
+**Status:** Phases 0–2 are implemented: foundation, persistence/domain and real authentication/authorization. Angular owns all account UI; Identity/OpenIddict provide PKCE, rotating refresh and framework-backed sessions. Agent has separate machine/source credentials. Durable ingestion, business APIs/UI, SignalR and notifications remain Phases 3–8. Agent readiness stays 503 until durable admission exists. Scoped evidence is in plan sections 6.4–6.6; diagrams describe the intended final system.
 
 ## 2. System context and deployment
 
@@ -349,13 +349,69 @@ Use normal EF Core `dotnet ef migrations add`, commit generated migration files 
 
 **Why not a separate executable now?** Additional project, build/deployment orchestration and dependency direction for a single demo instance offer little return. Runtime migration requires DDL privileges and may cause startup contention, so keep disabled by default outside demo, use migration bundle or reviewed idempotent SQL in controlled deployment with a separate privileged identity. In production consider backups, rollback/forward-fix, expand/contract changes and multiple replicas. The migration bundle is already a standalone executable produced by EF tooling; no need to develop one. Local SQLite schema migration is a separate deployment concern, with backup/upgrade policy.
 
-Phase 1 startup uses an awaited hosted initializer before serving. Backend initialization uses a one-minute cancellation budget and three provider-managed transient retries; permanent schema errors fail startup. System databases are rejected. Both hosts default `Database:ApplyMigrationsOnStartup=false`; Compose explicitly enables it and uses `FieldEvents` rather than `master`. Initialization checks migration history and probes owned tables. Demo seeding is separately opt-in and reads credentials from external configuration. It creates missing records, preserves stored passwords/disabled users/client credentials, and rejects an existing Agent secret mismatch. It does not reset databases or rotate credentials. Only OpenIddict core stores are registered here; actual identity endpoints belong to Phase 2.
+Phase 1 startup uses an awaited hosted initializer before serving. Backend initialization uses a one-minute cancellation budget and three provider-managed transient retries; permanent schema errors fail startup. System databases are rejected. Both hosts default `Database:ApplyMigrationsOnStartup=false`; Compose explicitly enables it and uses `FieldEvents` rather than `master`. Initialization checks migration history and probes owned tables. Demo seeding is separately opt-in and reads credentials from external configuration. It creates missing records, preserves stored passwords/disabled users/client credentials, and rejects an existing Agent secret mismatch. It does not reset databases or rotate credentials. Phase 1 introduced core stores; Phase 2 now registers the real identity server and validation middleware.
 
 ## 7. Identity and security
 
 Three distinct identity classes: human dispatcher/technician, Agent service client, external source. No shared super-token.
 
-**Human JWT:** ASP.NET Core Identity for users, roles, password hashing, lockout; embedded OpenIddict server proposed to issue real JWT access tokens using standards-based OIDC. SPA authorization code + PKCE, state/nonce, registered redirect URIs and refresh scope; Angular sign-in/sign-out UI with CSRF-protected Identity account APIs, not server-rendered pages. Prefer library rolling refresh rotation, token storage and reuse handling over implementing custom issuance/rotation. Demo defaults access 10 min and refresh session absolute 7 days; enforce/verify with library settings and tests (if not supported directly, document the supported mechanism before implementation). Access tokens contain subject/role/scope and intended audience, not private event data; issuer/signature/expiry/audience validated. Use signed JWT (configure encryption appropriately for validator; do not mistake ASP.NET Identity's proprietary bearer tokens for JWT). Browser tokens in memory, temporary redirect correlation only in session storage; reload can reauthorize via secure hosted session. CSRF protection on cookie-based Angular login/logout requests, secure HttpOnly cookies, SameSite, exact SPA-origin CORS for direct cross-origin requests; no wildcard credentials; validate WebSocket Origin separately. Rate-limit login, disable public registration. Logout clears stores/hub/subscription, revokes refresh/auth session; existing access token can remain valid until short expiry unless token-entry validation/revocation is configured.
+### Implemented Phase 2 decisions
+
+- All account UI is Angular, with separate TS/HTML/SCSS files and no Razor UI.
+  The account antiforgery endpoint supplies the standard request token/HttpOnly
+  cookie; login validates it before Identity password and lockout checks.
+  Native end-session form submission returns through OpenIddict after CSRF
+  validation. Exact-origin credentialed CORS supports same-site HTTPS origins;
+  the cookie authorizes server SSO, while operational APIs require bearer tokens.
+- Access tokens are signed, unencrypted JWTs for the API audience. Codes and
+  refresh tokens stay encrypted/library-managed. Local validation checks issuer,
+  signature, audience, expiry, token entry and authorization entry. Human
+  policies also check enabled users and absolute session eligibility. Role and
+  ownership probes verify these policies before business endpoints exist.
+- Each fresh login creates a permanent OpenIddict authorization. Its creation
+  date anchors the absolute deadline; its ID is stored in the protected cookie
+  and attached using `SetAuthorizationId`. The public `sid` derives from that
+  record. Eligibility uses validated authorization identity, subject, status,
+  creation date and enabled user, never a client-provided session/device ID.
+  Refresh/SSO retain this identity and cannot extend its deadline. `prompt=login`
+  and `max_age` can require fresh credentials. Logout revokes this authorization
+  and its push bindings, preserving other device sessions. Subsequent human API
+  access is denied immediately; in-flight work may finish. Role changes require
+  renewed claims or explicit session revocation.
+- Rolling refresh has zero reuse leeway. Consumed-token replay rejects and
+  revokes the authorization chain. A real SQL test exposed overlapping validation
+  before redemption. The standard ASP.NET Core concurrency limiter now covers
+  the whole token request before authentication: one permit, bounded queue
+  (32), standard request timeout (30 seconds), body limit (16 KiB). There is no
+  custom token minting/rotation. This boundary assumes one identity-server
+  instance; multiple replicas require verified shared coordination.
+- Angular uses the pinned OIDC library's `OAuthStorage` extension point. Only
+  namespaced nonce/PKCE correlation uses session storage, including navigation
+  through Angular sign-in; callback processing clears it. Tokens/claims stay
+  in memory. Renewal has one promise in flight; failure/logout clears state.
+  Bearer attachment accepts only the configured API HTTPS origin/API path.
+  Code flow validates state/nonce through the protected token endpoint; API JWT
+  authorization remains server-side. Standard lazy routes keep authentication
+  dependencies out of the initial bundle. Bootstrap grid already supplies the
+  spacing utilities, so its duplicate full utilities import was removed without
+  weakening budgets.
+- Development uses the framework's persisted user certificate store, retained
+  in Compose's `backend-identity-keys`; Data Protection has its own volume.
+  Production requires separate explicit signing/encryption certificates. New
+  native host-instance tests verify existing cookies/access/refresh tokens with
+  the same stores. Development directories belong to the app user; production
+  at-rest key protection and rotation remain operating responsibilities.
+- Agent uses the official OpenIddict noninteractive client, one token cache,
+  a redirect-disabled REST handler and gRPC call credentials. Issuer identity
+  stays public while the token endpoint uses the configured internal Backend
+  route. Source authentication stores only SHA-256 digests, compares them in
+  constant time and derives SourceId from the key. The raw demo key belongs to
+  the operator/source caller; Agent receives only the digest. Authentication
+  probes enforce rate/body limits, including chunked bodies, without acknowledging
+  durable admission. Ingress/transport consumers remain Phases 3–4; hub/push
+  consumers and their additional security checks remain Phases 4–6.
+
+**Human JWT:** ASP.NET Core Identity for users, roles, password hashing, lockout; embedded OpenIddict server issues real JWT access tokens using standards-based OIDC. SPA authorization code + PKCE, state/nonce, registered redirect URIs and refresh scope; Angular sign-in/sign-out UI with CSRF-protected Identity account APIs, not server-rendered pages. Prefer library rolling refresh rotation, token storage and reuse handling over implementing custom issuance/rotation. Demo defaults access 10 min and refresh session absolute 7 days; enforce/verify with library settings and tests (if not supported directly, document the supported mechanism before implementation). Access tokens contain subject/role/scope and intended audience, not private event data; issuer/signature/expiry/audience validated. Use signed JWT (configure encryption appropriately for validator; do not mistake ASP.NET Identity's proprietary bearer tokens for JWT). Browser tokens in memory, temporary redirect correlation only in session storage; reload can reauthorize via secure hosted session. CSRF protection on cookie-based Angular login/logout requests, secure HttpOnly cookies, SameSite, exact SPA-origin CORS for direct cross-origin requests; no wildcard credentials; validate WebSocket Origin separately. Rate-limit login, disable public registration. Logout clears stores/hub/subscription, revokes refresh/auth session; existing access token can remain valid until short expiry unless token-entry validation/revocation is configured.
 
 **Agent JWT:** confidential OAuth client credentials, short-lived token for `events.ingest`, cached/refreshed without human credentials, no refresh token. Source grants checked server-side; gRPC authorization metadata and REST bearer header. A different identity authorizes local dead-letter replay. External source REST key is high entropy per source, hash comparison constant-time, HTTPS, rate limiting, revocation/rotation configuration. Never accept SourceId from body as authentication. MQTT/AMQP future credentials and ACLs tied to source identity. No hardcoded passwords, certs, VAPID secrets, keys in Git or logs.
 
@@ -539,4 +595,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–1 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–2 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

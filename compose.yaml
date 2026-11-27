@@ -93,6 +93,8 @@ services:
       MachineAuthentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
       MachineAuthentication__ClientId: ${DEMO_AGENT_CLIENT_ID:?Set DEMO_AGENT_CLIENT_ID in .env}
       MachineAuthentication__ClientSecret: ${DEMO_AGENT_CLIENT_SECRET:?Set DEMO_AGENT_CLIENT_SECRET in .env}
+      SourceAuthentication__Sources__0__SourceId: ${DEMO_SOURCE_ID:?Set DEMO_SOURCE_ID in .env}
+      SourceAuthentication__Sources__0__ApiKeySha256: ${DEMO_SOURCE_API_KEY_SHA256:?Set DEMO_SOURCE_API_KEY_SHA256 in .env}
       Database__ApplyMigrationsOnStartup: "true"
     ports: ["127.0.0.1:5002:5002"]
     volumes:

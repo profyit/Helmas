@@ -24,6 +24,32 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Refresh validation and redemption can overlap — 2026-11-27
+
+- Subjects: OpenIddict 7.9, SQL Server, concurrent refresh; paths: Backend
+  authentication registration, token endpoint and authentication protocol tests.
+- Cause/impact: two requests could validate the same refresh token before either
+  completed redemption, despite zero reuse leeway. A repeated real-provider test
+  observed two successful responses.
+- Prevention: the single-server demo uses the standard ASP.NET concurrency
+  limiter before authentication, with a bounded token queue, timeout and body
+  limit. Keep OpenIddict rotation/replay handling. Multiple replicas need verified
+  shared coordination; do not infer race safety from sequential replay tests.
+- Evidence: ten concurrent redemption pairs, replay-chain revocation and the
+  full Phase 2 suite pass; see plan section 6.6.
+
+### Angular login is an intermediate PKCE navigation — 2026-11-27
+
+- Subjects: OIDC, Angular, session storage; path: client authentication service.
+- Cause/impact: clearing redirect correlation on every startup removed nonce/
+  verifier when the issuer redirected to Angular sign-in, breaking the eventual
+  callback even with correct credentials.
+- Prevention: retain only the library's correlation keys through sign-in, clear
+  them after the callback/cancellation and keep tokens/claims in memory. Do not
+  solve correlation loss by persisting access/refresh tokens.
+- Evidence: real Angular login/reload/logout, renewal, storage inspection and
+  negative state/nonce browser checks pass; see plan section 6.6.
+
 ### Store entity IDs and public client IDs have different mappings — 2026-11-27
 
 - Subjects: EF Core, OpenIddict, SQL Server; path:

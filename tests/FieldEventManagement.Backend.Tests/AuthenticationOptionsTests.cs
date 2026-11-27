@@ -47,6 +47,8 @@ public sealed class AuthenticationOptionsTests
 
     private static AuthenticationOptions Valid() => new()
     {
-        Issuer = "https://identity.tests.localhost/", SpaOrigin = "https://client.tests.localhost", SpaClientId = "test-spa"
+        Issuer = "https://identity.tests.localhost/",
+        SpaOrigin = "https://client.tests.localhost",
+        SpaClientId = "test-spa"
     };
 }

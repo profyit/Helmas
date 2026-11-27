@@ -17,7 +17,8 @@ incident history do not apply here.
 - Follow [clean-code standards](.github/knowledge/standards/clean-code-standards.md)
   and the relevant stack standards below. Prefer simple cohesive code over
   speculative layers, interfaces, dependencies or configuration.
-- For Angular components, follow the external TypeScript/HTML/SCSS file rule in
+- For Angular components, use one named folder per component and follow the
+  external TypeScript/HTML/SCSS file rule in
   [Angular standards](.github/knowledge/standards/angular-standards.md); do not
   put component templates or styles inline in TypeScript.
 - Search for an existing owner before adding shared logic. Keep dependencies

@@ -16,6 +16,12 @@ versions, import names, global bans or deprecated-API assumptions.
 - Organize by feature and use descriptive names. Keep a component's TypeScript,
   template, styles and tests together; reuse existing owners before creating
   generic helpers. Follow the official Angular style guide.
+- Give each feature component its own descriptive kebab-case folder, such as
+  `authentication/sign-in/`, containing `sign-in.ts`, `sign-in.html`,
+  `sign-in.scss` and its colocated tests when present. Do not flatten multiple
+  component file groups into a feature directory. Keep the standard bootstrap
+  component at `src/app/`; organize feature services and routes by responsibility.
+  Set the Angular CLI component schematic's standard `flat` option to `false`.
 - Use separate sibling files for every component: `<name>.ts` for logic,
   `<name>.html` for its template and `<name>.scss` for component styles. Reference
   them with Angular's standard `templateUrl` and `styleUrl` metadata. Do not use

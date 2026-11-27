@@ -7,8 +7,8 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phase 0 foundation and Phase 1 persistence/domain are implemented; scoped
-verification is recorded in implementation plan sections 6.4–6.5. Hosted GitHub
+Phases 0–2 are implemented; scoped verification is recorded in implementation
+plan sections 6.4–6.6. Hosted GitHub
 Actions execution is not claimed.
 
 Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
@@ -19,8 +19,10 @@ demo migration/seeding explicitly. Backend readiness verifies its application
 schema. Agent reports real stored backlog counts but readiness stays 503 until
 Phase 3 implements durable admission.
 
-Authentication endpoints, event ingestion/delivery, business APIs/UI and
-notification delivery remain later phases. The Angular connection screen is not
+Authentication uses Angular account screens, Identity/OpenIddict, PKCE, rotating
+refresh tokens, session revocation and separate Agent/source credentials.
+Event ingestion/delivery, business APIs/UI and notification delivery remain
+later phases. The Angular connection screen is not
 the assignment E2E flow. Database tables alone do not implement these features.
 
 ## Prerequisites
@@ -47,7 +49,11 @@ docker compose up --build -d
 For a **fresh checkout**, copy `.env.example` to `.env` and set
 `SQL_SA_PASSWORD`, the three demo account passwords and `DEMO_AGENT_CLIENT_SECRET`
 to strong, unique values from your password manager. Review the non-secret demo
-identity/source fields in that template. Docker
+identity/source fields in that template. Provision a separate random source key
+in `DEMO_SOURCE_API_KEY` for the source caller, and its UTF-8 SHA-256 hex digest
+in `DEMO_SOURCE_API_KEY_SHA256`. Agent receives only the digest. The ignored
+`.env` is the local demo operator's credential input; production source keys
+belong in the source caller's secret store. Docker
 Compose reads `.env` directly; no setup script is used. Keep an existing `.env`
 and certificates when upgrading. Changing `.env` does not change the password
 inside an initialized SQL data volume.
@@ -153,8 +159,8 @@ three accounts, Dispatcher/Technician roles, an authorization-code/PKCE SPA
 client, a confidential client-credentials Agent, `events.ingest` scope, source
 metadata and its grant. It creates missing records while preserving existing
 passwords, disabled users and client secrets. A mismatched Agent secret fails
-startup; editing `.env` does not rotate stored credentials. Seeded client records
-do not expose authentication endpoints until Phase 2. Native seeding uses the
+startup; editing `.env` does not rotate stored credentials. Phase 2 enables the
+real identity endpoints. Native seeding uses the
 same `Demo:*` keys in user secrets or standard environment variables.
 
 To reuse the already-trusted CA certificates, set these standard Kestrel
@@ -204,6 +210,38 @@ Both .NET hosts load `appsettings.json` plus `appsettings.Development.json` or
 `appsettings.Production.json`, then higher-priority user secrets/environment
 overrides. Production requires explicit service URLs/origins/credentials. Native
 and Compose trust are separate acceptance checks.
+
+## Authentication
+
+Open Angular and select **Sign in**, using a configured demo email/password from
+the ignored operator `.env`. Sign-in and sign-out confirmation are Angular
+components in named folders with separate TypeScript, HTML and SCSS files; there are no Razor
+pages. CSRF-protected Identity account APIs establish a Secure, HttpOnly cookie
+for server SSO. Operational APIs require JWT bearer credentials. Code + S256
+PKCE handles token issuance; there is no OAuth password grant or registration API.
+
+For native development, configure `Authentication:Issuer`, `SpaClientId` and
+`SpaOrigin` alongside the Backend settings. Match CORS, SPA origin and registered
+redirect/logout URLs. Account calls use credentials and antiforgery validation;
+the supported demo/native profile uses same-site HTTPS origins (`localhost`,
+separate ports). Production also requires separate signing/encryption certificate
+paths/passwords in secure configuration. Compose retains the standard development
+certificate store in `backend-identity-keys` and Data Protection in `backend-keys`.
+
+Tokens/claims stay in browser memory. Only nonce/PKCE redirect correlation uses
+session storage, including the intermediate Angular login navigation. Reload
+requires SSO or sign-in. Refresh rotates through OpenIddict, renewal is serialized,
+and the seven-day absolute session cannot be extended by refresh/SSO. Session
+logout revokes subsequent API access; requests already running may finish.
+See [identity design](ARCHITECTURE.md#7-identity-and-security) for policy and limits.
+
+Agent `MachineAuthentication` settings hold the fixed public issuer and its
+confidential credentials. Requests use its configured Backend network URL; one
+cache supplies REST and gRPC credentials. Source options are
+`SourceAuthentication:Sources:<index>:SourceId`, `ApiKeySha256` and `IsEnabled`.
+`POST /api/v1/source/auth` verifies the source key and reports authenticated
+identity; it does not accept an event into the queue. Source admission remains
+Phase 3, with rate/body limits already enforced on the authentication probe.
 
 ## Verification
 
@@ -286,15 +324,31 @@ Use your configured client port in `.runsettings`; only test endpoints belong
 there. The public CA is copied to the test output through a standard MSBuild
 `None` item; tests never search parent directories for repository files. These
 integration tests check real schema/startup, uniqueness, concurrency, rollback,
-ownership constraints, health, CORS, client deep links/manifest and TLS rejection.
+ownership constraints, real identity/protected probes, health, CORS, client deep links/manifest and TLS rejection.
 They do not establish business-flow acceptance.
 
 Run `npm run test:browser --prefix client` against the running production stack
 after the production build (`npm run build --prefix client`) and certificate
 setup. Set `FIELD_EVENTS_CLIENT_URL` for a different client port. Browser checks
 cover connection, SPA deep links, keyboard entry, service-worker registration,
-HTTP cache/security headers and a real two-version deployment. They do not
-establish event or authentication flows.
+HTTP cache/security headers, a real two-version deployment, Angular login/SSO/
+logout, automatic renewal and negative state/nonce checks. They do not establish
+the event business flow.
+
+Full `.NET` verification uses `dotnet test FieldEventManagement.slnx -c Release
+--settings .runsettings --logger trx`. Supply the test process with the encrypted
+`Backend__SqlConnectionString`, `MachineAuthentication__Issuer`, `ClientId`,
+`ClientSecret`, and caller-only `DEMO_SOURCE_API_KEY`/`DEMO_SOURCE_ID` environment
+values. Machine credential variable names use the full double-underscore prefix,
+for example `MachineAuthentication__ClientSecret`. Keep secrets out of runsettings.
+Agent transport tests call the real Backend; source tests call the real Agent.
+
+Authentication browser checks require `DEMO_DISPATCHER_EMAIL` and
+`DEMO_DISPATCHER_PASSWORD` in the test process environment. On Node 24, set
+`$env:NODE_OPTIONS='--use-system-ca'` to let Playwright's Node-side fault-injection
+requests use the already-approved Windows root CA. Certificate validation stays
+enabled. Run `npm run test:browser --prefix client -- --workers=1`. Authentication
+tests disable traces/screenshots/video to avoid retaining credential exchanges.
 
 ## Application updates and caching
 

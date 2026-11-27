@@ -286,5 +286,23 @@
     "name": "OpenAPI Generator Docker CLI",
     "version": "7.27.0",
     "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "OpenIddict.Client.SystemNetHttp",
+    "version": "7.9.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Grpc.AspNetCore.HealthChecks",
+    "version": "2.85.0",
+    "license": "Apache-2.0"
+  },
+  {
+    "ecosystem": "NuGet",
+    "name": "Grpc.HealthCheck",
+    "version": "2.85.0",
+    "license": "Apache-2.0"
   }
 ]
