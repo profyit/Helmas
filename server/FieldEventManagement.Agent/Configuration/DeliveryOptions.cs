@@ -7,6 +7,10 @@ public sealed class DeliveryOptions
     public const string SectionName = "Delivery";
     public string BackendUrl { get; set; } = "";
     public DeliveryTransport Transport { get; set; }
+    public int MaxAttempts { get; set; }
+    public TimeSpan RetryBaseDelay { get; set; }
+    public TimeSpan RetryMaxDelay { get; set; }
+    public TimeSpan ScanInterval { get; set; }
     public int MaxConcurrency { get; set; }
     public TimeSpan Timeout { get; set; }
     public TimeSpan LeaseDuration { get; set; }

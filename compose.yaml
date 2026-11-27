@@ -90,6 +90,9 @@ services:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5002
       Delivery__BackendUrl: https://backend:5001
+      Delivery__Transport: ${AGENT_DELIVERY_TRANSPORT:-Grpc}
+      OperatorAuthentication__Id: ${AGENT_OPERATOR_ID:-}
+      OperatorAuthentication__ApiKeySha256: ${AGENT_OPERATOR_API_KEY_SHA256:-}
       MachineAuthentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
       MachineAuthentication__ClientId: ${DEMO_AGENT_CLIENT_ID:?Set DEMO_AGENT_CLIENT_ID in .env}
       MachineAuthentication__ClientSecret: ${DEMO_AGENT_CLIENT_SECRET:?Set DEMO_AGENT_CLIENT_SECRET in .env}
@@ -112,7 +115,30 @@ services:
       - ./certs/server.crt:/https/server.crt:ro
       - ./certs/server.key:/https/server.key:ro
 
+  mosquitto:
+    profiles: [future-brokers]
+    image: eclipse-mosquitto:2.0.22
+    volumes:
+      - mosquitto-data:/mosquitto/data
+      - ./brokers/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./brokers/mosquitto.acl:/mosquitto/config/mosquitto.acl:ro
+      - ./certs/ca.crt:/mosquitto/certs/ca.crt:ro
+      - ./certs/server.crt:/mosquitto/certs/server.crt:ro
+      - ./certs/server.key:/mosquitto/certs/server.key:ro
+
+  rabbitmq:
+    profiles: [future-brokers]
+    image: rabbitmq:4.2.0-management
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./brokers/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./certs/ca.crt:/etc/rabbitmq/certs/ca.crt:ro
+      - ./certs/server.crt:/etc/rabbitmq/certs/server.crt:ro
+      - ./certs/server.key:/etc/rabbitmq/certs/server.key:ro
+
 volumes:
+  mosquitto-data:
+  rabbitmq-data:
   sql-data:
   sql-tls:
   agent-data:

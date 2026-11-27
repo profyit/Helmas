@@ -1,0 +1,3 @@
+# Certificate CN is the broker principal. Unlisted principals/topics are denied.
+user demo-source
+topic write sources/demo-source/events

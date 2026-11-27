@@ -1,0 +1,211 @@
+[
+  {
+    "name": "nulls",
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    },
+    "canonical": "{\"schemaVersion\":1,\"sourceId\":\"sensor-a\",\"externalEventId\":\"incident-1\",\"type\":\"alarm\",\"title\":\"Pump stopped\",\"description\":null,\"locationLabel\":null,\"latitude\":null,\"longitude\":null,\"priority\":2,\"occurredAtUtc\":\"2026-11-27T10:15:00.000Z\"}",
+    "hash": "b906ad18770c46d775e399d147adf688f10b6c9550d23c31caea5243be33cfa9"
+  },
+  {
+    "name": "empty",
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": "",
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    },
+    "canonical": "{\"schemaVersion\":1,\"sourceId\":\"sensor-a\",\"externalEventId\":\"incident-1\",\"type\":\"alarm\",\"title\":\"Pump stopped\",\"description\":\"\",\"locationLabel\":null,\"latitude\":null,\"longitude\":null,\"priority\":2,\"occurredAtUtc\":\"2026-11-27T10:15:00.000Z\"}",
+    "hash": "c6f552c50846f4ca311cae9e6b89792deb40eba7b257744d56921090916e0bf7"
+  },
+  {
+    "name": "case",
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "Incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    },
+    "canonical": "{\"schemaVersion\":1,\"sourceId\":\"sensor-a\",\"externalEventId\":\"Incident-1\",\"type\":\"alarm\",\"title\":\"Pump stopped\",\"description\":null,\"locationLabel\":null,\"latitude\":null,\"longitude\":null,\"priority\":2,\"occurredAtUtc\":\"2026-11-27T10:15:00.000Z\"}",
+    "hash": "32a1dab33e7f00e38d9417f8912a9a970a67a0bd7f89f22dfa8bb93837c285c8"
+  },
+  {
+    "name": "coordinates",
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": 32.123456,
+      "longitude": 34.5,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    },
+    "canonical": "{\"schemaVersion\":1,\"sourceId\":\"sensor-a\",\"externalEventId\":\"incident-1\",\"type\":\"alarm\",\"title\":\"Pump stopped\",\"description\":null,\"locationLabel\":null,\"latitude\":32.123456,\"longitude\":34.5,\"priority\":2,\"occurredAtUtc\":\"2026-11-27T10:15:00.000Z\"}",
+    "hash": "a67e0949fceb1ea1cc4f12667316ee6d47158388f31b09a0eac77a683d2c5c7f"
+  },
+  {
+    "name": "unicode",
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "caf\u00e9 \u05e9",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    },
+    "canonical": "{\"schemaVersion\":1,\"sourceId\":\"sensor-a\",\"externalEventId\":\"incident-1\",\"type\":\"alarm\",\"title\":\"caf\\u00E9 \\u05E9\",\"description\":null,\"locationLabel\":null,\"latitude\":null,\"longitude\":null,\"priority\":2,\"occurredAtUtc\":\"2026-11-27T10:15:00.000Z\"}",
+    "hash": "3bec3b5bf07ae14d1a387cd707889fec9e2ea112bcaf6f99224c1e87002ed955"
+  },
+  {
+    "name": "schema",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 2,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  },
+  {
+    "name": "identifier-whitespace",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": " sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  },
+  {
+    "name": "timestamp-precision",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.0001Z"
+    }
+  },
+  {
+    "name": "coordinate-precision",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": 32.1234567,
+      "longitude": 34.5,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  },
+  {
+    "name": "coordinate-range",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": 91,
+      "longitude": 0,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  },
+  {
+    "name": "coordinate-pair",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": 32,
+      "longitude": null,
+      "priority": 2,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  },
+  {
+    "name": "priority",
+    "valid": false,
+    "payload": {
+      "schemaVersion": 1,
+      "sourceId": "sensor-a",
+      "externalEventId": "incident-1",
+      "type": "alarm",
+      "title": "Pump stopped",
+      "description": null,
+      "locationLabel": null,
+      "latitude": null,
+      "longitude": null,
+      "priority": 0,
+      "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+    }
+  }
+]

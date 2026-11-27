@@ -37,5 +37,12 @@ public sealed class MachineTokenCache(OpenIddictClientService client, IOptions<M
         finally { gate.Release(); }
     }
 
+    public async Task InvalidateAsync(CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try { token = null; renewAtUtc = default; }
+        finally { gate.Release(); }
+    }
+
     public void Dispose() => gate.Dispose();
 }

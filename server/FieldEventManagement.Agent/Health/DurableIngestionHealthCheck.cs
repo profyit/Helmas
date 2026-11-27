@@ -1,4 +1,5 @@
 using FieldEventManagement.Agent.Configuration;
+using FieldEventManagement.Agent.Ingestion;
 using FieldEventManagement.Agent.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -20,14 +21,18 @@ public sealed class DurableIngestionHealthCheck(IOptions<DeliveryOptions> option
                 ["initialized"] = false,
                 ["storeInitialized"] = false
             });
-        var outstanding = database.QueuedEvents.Where(item => item.Status != QueueStatus.Delivered);
-        return HealthCheckResult.Unhealthy("Queue storage initialized; durable ingestion is pending Phase 3.",
+        var measurement = await scope.ServiceProvider.GetRequiredService<QueueCapacity>().MeasureAsync(1, cancellationToken);
+        return new HealthCheckResult(measurement.RejectionReason is null ? HealthStatus.Healthy : HealthStatus.Unhealthy,
+            "Durable queue admission readiness.",
             data: new Dictionary<string, object>
             {
-                ["initialized"] = false,
+                ["initialized"] = true,
                 ["storeInitialized"] = true,
-                ["outstandingItems"] = await outstanding.CountAsync(cancellationToken),
-                ["outstandingPayloadBytes"] = await outstanding.SumAsync(item => item.PayloadBytes, cancellationToken),
+                ["storageBytes"] = measurement.StorageBytes,
+                ["freeDiskBytes"] = measurement.FreeDiskBytes,
+                ["rejectionReason"] = measurement.RejectionReason ?? "none",
+                ["outstandingItems"] = measurement.OutstandingItems,
+                ["outstandingPayloadBytes"] = measurement.OutstandingPayloadBytes,
                 ["maxOutstandingItems"] = settings.MaxOutstandingItems,
                 ["maxOutstandingPayloadBytes"] = settings.MaxOutstandingPayloadBytes,
                 ["maxStorageBytes"] = settings.MaxStorageBytes,

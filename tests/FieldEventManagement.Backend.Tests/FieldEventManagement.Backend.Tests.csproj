@@ -11,4 +11,7 @@
     <None Include="../../ARCHITECTURE.md" Link="ARCHITECTURE.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../certs/ca.crt" Link="Certificates/ca.crt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../certs/ca.crt')" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../server/contracts/canonical-v1-vectors.json" Link="canonical-v1-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

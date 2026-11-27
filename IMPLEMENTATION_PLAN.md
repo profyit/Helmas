@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.0 (Phase 2 authentication complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.1 (Phase 3 durable Agent complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–2 are complete; sections 6.2–6.6 distinguish historical and current evidence. Phases 3–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–3 are complete; sections 6.2–6.7 distinguish historical and current evidence. Phases 4–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -46,7 +46,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Phase 0 environment, diagnostics and configuration acceptance | Clean-source Windows/Linux checks, native and Compose TLS, expired/wrong-host/untrusted rejection, SQL/volume persistence, non-root ownership, startup failures, correlation/redaction and outage diagnostics; section 6.4 |
 | ✅ | Domain persistence, migrations and event state machine | Phase 1 SQL/SQLite migrations, safe startup/seeding, domain matrix and real provider tests; section 6.5 |
 | ✅ | Human/machine/source authentication and authorization | Phase 2 issuer, Angular UI, session, source and live transport verification; section 6.6 |
-| ❌ | Durable Agent ingestion, retries and delivery | Phase 3 |
+| ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
 | ❌ | Backend ingestion and required live event flow | Phase 4 |
 | ❌ | Dispatcher/technician business workflows | Phase 5 |
 | ❌ | Inbox/outbox delivery, presence and Web Push | Phase 6 |
@@ -254,17 +254,17 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Required verification:** V03–V05 and A33–A36. Complete real identity-server/protected-probe tests now; defer only the explicitly identified business/hub/push integrations to their owning phases. Record the selected refresh-reuse behavior, absolute-session enforcement, session identity mapping and access-token revocation limit before consumers depend on them.
 
-### ❌ Phase 3 — Agent ingestion and durable forwarding (P0)
+### ✅ Phase 3 — Agent ingestion and durable forwarding (P0)
 
-1. ❌ `POST /api/v1/source/events` with `X-Api-Key` and normalized request fields. Validate lengths/type/priority/location/UTC time, require stable external event ID. Implement the architecture's canonical payload v1 once in `server/contracts/`, including fixed JSON order/nulls, exact string/identifier semantics, accepted timestamp/coordinate precision and schema version. Select protobuf fields preserving the accepted decimal domain; verify shared positive/negative REST/protobuf hash vectors. Derive SourceId; persist generated UUIDv7 MessageId and payload in SQLite **before** returning HTTP 202. Same key+same fingerprint returns same receipt; same key+different payload -> 409. Resolve existing identities before capacity rejection, including retained tombstones. If DB/full/backlog limit -> 503, never false acknowledgement.
-2. ❌ Queue row includes `Pending/Processing/Delivered/DeadLetter`, attempt count, `NextAttemptAtUtc`, lease owner/expiry, last error code, created/delivered timestamps, message ID and fingerprint. Use WAL, short transactions, busy timeout; claim a bounded batch atomically with conditional updates/transaction. Recover expired leases on restart. Do not hold SQLite transaction while calling backend.
-3. ❌ Channel capacity 1 (coalescing wakeup); nonblocking TryWrite after commit; worker startup scan and periodic bounded fallback (e.g. 1s) and retry scheduling. Limit delivery parallelism (default 4); each delivery context isolated. Worker claims only capacity it can process; deadlines shorter than lease, or renew lease. Conditional updates fence expired lease owners. Graceful cancellation leaves item recoverable. SQLite synchronous I/O caveat documented.
-4. ❌ Implement `IEventTransport.DeliverAsync(envelope, ct)` in `GrpcEventTransport` and `RestEventTransport`. Select keyed DI/config `Grpc|Rest` at startup; invalid config fails fast. gRPC unary, deadline e.g. 5s; REST HttpClientFactory, equivalent timeout, both use same machine token provider. No dual sending and no automatic cross-transport fallback. Stable identity survives transport change on restart. Single durable retry layer; disable stacked automatic message retry.
-5. ❌ Classify timeout/unavailable/429/5xx and temporary SQL failures as retryable; respect Retry-After where supplied; invalid input/conflicting payload permanent; auth/config errors pause or dead-letter with clear diagnostics, refresh once for expired machine token. Exponential backoff with jitter (e.g. base 1s cap 60s, max 20 attempts configurable). Dead-letter persists original data; authenticated operator replay resets scheduling and attempt budget, retains ID/fingerprint/history. No discard on exhaustion. Define finite capacity/backpressure and manual retention; preserve pending/dead-letter items.
-6. ❌ Implement operations endpoints/CLI restricted to separate operator identity: queue summary, dead-letter listing (redacted), replay. Audit manual replay. Do not expose public unauthenticated admin endpoint. Implement atomic outstanding-count/payload-byte admission with insertion in one short SQLite write transaction, plus physical-storage/free-space watermarks. Include Pending/Processing/DeadLetter in outstanding capacity; expose measured counts/bytes and rejection reason. Cleanup only eligible delivered payload and retain identity/hash/original receipt tombstones for the demo lifetime; never delete outstanding work or assume deletion shrinks files. Replay/recovery moves existing work without adding another payload. Test configured boundaries with controlled capacities and injected storage failures.
-7. ❌ Implement MQTT/AMQP skeletons: config types, mapping sample, documented ACK/QoS/ACL strategy, explicit not-implemented registration disabled; no pretend listener. Future brokers in optional profile; adapter tests verify mapping and no accidental startup.
+1. ✅ `POST /api/v1/source/events` with `X-Api-Key` and normalized request fields. Validate lengths/type/priority/location/UTC time, require stable external event ID. Implement the architecture's canonical payload v1 once in `server/contracts/`, including fixed JSON order/nulls, exact string/identifier semantics, accepted timestamp/coordinate precision and schema version. Select protobuf fields preserving the accepted decimal domain; verify shared positive/negative REST/protobuf hash vectors. Derive SourceId; persist generated UUIDv7 MessageId and payload in SQLite **before** returning HTTP 202. Same key+same fingerprint returns same receipt; same key+different payload -> 409. Resolve existing identities before capacity rejection, including retained tombstones. If DB/full/backlog limit -> 503, never false acknowledgement.
+2. ✅ Queue row includes `Pending/Processing/Delivered/DeadLetter`, attempt count, `NextAttemptAtUtc`, lease owner/expiry, last error code, created/delivered timestamps, message ID and fingerprint. Use WAL, short transactions, busy timeout; claim a bounded batch atomically with conditional updates/transaction. Recover expired leases on restart. Do not hold SQLite transaction while calling backend.
+3. ✅ Channel capacity 1 (coalescing wakeup); nonblocking TryWrite after commit; worker startup scan and periodic bounded fallback (e.g. 1s) and retry scheduling. Limit delivery parallelism (default 4); each delivery context isolated. Worker claims only capacity it can process; deadlines shorter than lease, or renew lease. Conditional updates fence expired lease owners. Graceful cancellation leaves item recoverable. SQLite synchronous I/O caveat documented.
+4. ✅ Implement `IEventTransport.DeliverAsync(envelope, ct)` in `GrpcEventTransport` and `RestEventTransport`. Select keyed DI/config `Grpc|Rest` at startup; invalid config fails fast. gRPC unary, deadline e.g. 5s; REST HttpClientFactory, equivalent timeout, both use same machine token provider. No dual sending and no automatic cross-transport fallback. Stable identity survives transport change on restart. Single durable retry layer; disable stacked automatic message retry.
+5. ✅ Classify timeout/unavailable/429/5xx and temporary SQL failures as retryable; respect Retry-After where supplied; invalid input/conflicting payload permanent; auth/config errors pause or dead-letter with clear diagnostics, refresh once for expired machine token. Exponential backoff with jitter (e.g. base 1s cap 60s, max 20 attempts configurable). Dead-letter persists original data; authenticated operator replay resets scheduling and attempt budget, retains ID/fingerprint/history. No discard on exhaustion. Define finite capacity/backpressure and manual retention; preserve pending/dead-letter items.
+6. ✅ Implement operations endpoints/CLI restricted to separate operator identity: queue summary, dead-letter listing (redacted), replay. Audit manual replay. Do not expose public unauthenticated admin endpoint. Implement atomic outstanding-count/payload-byte admission with insertion in one short SQLite write transaction, plus physical-storage/free-space watermarks. Include Pending/Processing/DeadLetter in outstanding capacity; expose measured counts/bytes and rejection reason. Cleanup only eligible delivered payload and retain identity/hash/original receipt tombstones for the demo lifetime; never delete outstanding work or assume deletion shrinks files. Replay/recovery moves existing work without adding another payload. Test configured boundaries with controlled capacities and injected storage failures.
+7. ✅ Implement MQTT/AMQP skeletons: config types, mapping sample, documented ACK/QoS/ACL strategy, explicit not-implemented registration disabled; no pretend listener. Future brokers in optional profile; adapter tests verify mapping and no accidental startup.
 
-**Gate: ❌ pending full acceptance** against a controlled transport fixture, source receives durable 202; reopen/restart Agent with queued work; recover leases; verify both transport adapters' serialization/outcome mapping; duplicate sends retain one queue identity; permanent invalid item dead-letters; replay retains ID; temporary failure retries; max concurrency and atomic capacity boundaries enforced; canonical vectors pass; cleanup preserves duplicate receipts. These are Agent/contract checks, not proof of real backend persistence. Real backend restart/deduplication and both complete transport paths are Phase 4 acceptance once ingestion exists.
+**Gate: ✅ passed Phase 3 scoped acceptance (section 6.7)** against a controlled transport fixture, source receives durable 202; reopen/restart Agent with queued work; recover leases; verify both transport adapters' serialization/outcome mapping; duplicate sends retain one queue identity; permanent invalid item dead-letters; replay retains ID; temporary failure retries; max concurrency and atomic capacity boundaries enforced; canonical vectors pass; cleanup preserves duplicate receipts. These are Agent/contract checks, not proof of real backend persistence. Real backend restart/deduplication and both complete transport paths are Phase 4 acceptance once ingestion exists.
 
 ### ❌ Phase 4 — Backend ingestion and mandatory live flow (P0)
 
@@ -324,11 +324,11 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 |---|---|---|---|
 | A01 | ❌ Pending | Valid external REST event, gRPC mode | 202 only after local commit, one SQL event, initial history/inbox, live dispatcher row without reload |
 | A02 | ❌ Pending | Same flow, REST mode | Same receipt semantics and DB/notification behavior |
-| A03 | ❌ Pending | Repeat same ID/payload including concurrent retry and transport switch | One event, one initial history, one notification per recipient |
-| A04 | ❌ Pending | Same ID/different payload | 409 / AlreadyExists conflict; no overwrite |
-| A05 | ❌ Pending | Agent/backend restart or lost backend ACK | Durable queue survives and retries; backend dedupes |
-| A06 | ❌ Pending | Backend/SQL unavailable; Agent storage full | 202 only if locally durable; backlog retained; storage full rejects safely |
-| A07 | ❌ Pending | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
+| A03 | ✅ Agent identity; ❌ Phase 4 persistence | Repeat same ID/payload including concurrent retry and transport switch | One event, one initial history, one notification per recipient |
+| A04 | ✅ Agent conflict; ❌ Phase 4 Backend | Same ID/different payload | 409 / AlreadyExists conflict; no overwrite |
+| A05 | ✅ Agent restart; ❌ Phase 4 Backend | Agent/backend restart or lost backend ACK | Durable queue survives and retries; backend dedupes |
+| A06 | ✅ Agent durability/backpressure; ❌ Phase 4 SQL path | Backend/SQL unavailable; Agent storage full | 202 only if locally durable; backlog retained; storage full rejects safely |
+| A07 | ✅ Passed Phase 3 | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
 | A08 | ❌ Pending | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
 | A09 | ❌ Pending | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
 | A10 | ❌ Pending | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
@@ -346,11 +346,11 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A22 | ❌ Pending | Invalid transition matrix | Every state × trigger checked; terminal states immutable |
 | A23 | ❌ Pending | Business command commits but response/commit acknowledgement is lost; identical concurrent retry; changed payload; caller subsequently loses access | One command/history/notification outcome and original authorized result on identical replay; changed-input key reuse conflicts; receipt never bypasses current access; stable IDs and committed-receipt verification |
 | A24 | ❌ Pending | ACK arrives before SignalR send returns/bookkeeping; worker crashes before send or after send | Eligibility already durable; early ACK preserved; fenced bookkeeping cannot regress completion; restart recovers and does not schedule push after committed ACK |
-| A25 | ❌ Pending | Canonical vectors through REST and protobuf, including omission/null, Unicode, case and time/coordinate precision | Equal accepted business payloads hash equally; defined differences conflict; unsupported schema/precision rejected; edited event state does not change original fingerprint |
+| A25 | ✅ Passed Phase 3 contracts | Canonical vectors through REST and protobuf, including omission/null, Unicode, case and time/coordinate precision | Equal accepted business payloads hash equally; defined differences conflict; unsupported schema/precision rejected; edited event state does not change original fingerprint |
 | A26 | ❌ Pending | Multiple technician available lists open; assignment, approved claim, cancellation and shareable summary update | Every affected available list refreshes without reload or private event-data exposure; no personal push solely for list invalidation |
 | A27 | ❌ Pending | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
 | A28 | ❌ Pending | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
-| A29 | ❌ Pending | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
+| A29 | ✅ Passed Phase 3 | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
 | A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
 | A31 | ❌ Pending | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
 | A32 | ❌ Pending | Missing/malformed/unsafe configuration and valid boundary settings | Required settings fail startup before serving/processing work with safe diagnostics; valid override precedence/units honored; no secret in public config/logs/images; invalid limits and inconsistent timeout/lease settings rejected |
@@ -369,7 +369,7 @@ All gates below started **pending / not executed**; section 6.2 records current 
 |---|---|---|---|
 | V00 — Dependency compatibility | ✅ Phase 0 passed | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
 | V01 — Certificates and network boundaries | ✅ Phase 0; ❌ later feature checks | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
-| V02 — Configuration and fail-fast behavior | ✅ Phase 0; ❌ later feature settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
+| V02 — Configuration and fail-fast behavior | ✅ Phases 0/3; ❌ Phase 6 settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
 | V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
 | V05 — Session, keys and machine lifecycle | ✅ Phase 2; ❌ hub/push consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
@@ -722,8 +722,70 @@ provider/transport suites. Hosted GitHub Actions execution is not claimed.
 **Scoped signoff:** A33/A34 and V04 pass for identity/session behavior. Phase 2
 portions of V03/V05 and A35/A36 pass; actual ingestion, business, hub expiration/
 origin/group behavior and push delivery remain their explicit Phase 3–6 gates.
-No hub or push client exists to disconnect/unsubscribe yet. Agent readiness
-correctly remains 503 until durable admission. Next: Phase 3.
+No hub or push client exists to disconnect/unsubscribe yet. At that checkpoint Agent readiness
+remained 503 until durable admission; Phase 3 completion is recorded below.
+
+## 6.7 Phase 3 implementation and verification — 27 November 2026
+
+**✅ Implemented:** authenticated `POST /api/v1/source/events`, shared canonical
+payload v1 and REST/protobuf mappings; durable UUIDv7 receipts; atomic logical
+capacity/storage-watermark admission; bounded channel wakeup and hosted delivery
+lanes; fenced leases, recovery, retries/Retry-After and persisted dead letters;
+configuration-selected REST/gRPC adapters with shared machine tokens and one
+unauthorized-token renewal; separate operator summary/list/replay with append-only
+audit; bounded Delivered-only cleanup preserving receipts/history. Broker mapping
+and named options are skeletons: enabling either listener fails startup. The
+`future-brokers` Compose profile has standard TLS/ACL configuration and no host
+ports; no broker listener or live broker integration is claimed.
+
+The shared JSON contract contains `DeliveryEnvelope(messageId, payload,
+payloadHash)` for REST; protobuf carries the equivalent flattened business fields
+and scaled integer coordinates. Backend must independently validate/hash either
+contract in Phase 4. Canonical JSON uses fixed order, explicit nulls, default
+Utf8JsonWriter escaping, invariant decimal numbers without insignificant zeroes,
+and UTC millisecond timestamps. It excludes message/receipt metadata. Shared
+positive/negative vectors run independently in both host test projects.
+
+**✅ Automated evidence:** the full .NET suite passes against the running trusted
+HTTPS stack and SQL Server: **246 passed** (Agent 96, Backend 150), zero failures/skips.
+Agent tests cover concurrent duplicate and distinct-key admission, count/byte
+boundaries, disk/storage rejection, injected write/commit failure with no receipt,
+cleanup/reopen/tombstones, expired leases/stale owners, permanent poison/retry
+exhaustion/Retry-After, audited replay, startup scanning/fallback retry, bounded
+parallelism and cancellation recovery. Standard process-start tests also reject
+invalid retry/scan/operator settings and enabling Mqtt/Amqp. REST adapters use a
+controlled HttpMessageHandler through the real HttpClientFactory/bearer pipeline;
+gRPC outcome/deadline/cancellation tests use a controlled CallInvoker, with actual
+protobuf serialization checked by the shared vectors. These are scoped adapter
+checks, not Backend ingestion acceptance.
+
+**✅ Local deployment evidence:** Compose builds, normal/optional-profile config
+validation and non-root Agent startup pass. Existing volume/schema upgraded via
+`DurableQueueAudit`; no data or volume reset. Readiness is now **200** when local
+admission is usable. With Backend stopped, source intake returned **202**;
+after Agent restart the same request returned **202** with the identical MessageId
+and original accepted timestamp. The outstanding payload remained measurable.
+Backend was restored afterward. Switching the selected transport to REST,
+replaying the same dead letter and returning to gRPC preserved its identity.
+Current Backend intentionally returns `grpc-Unimplemented` / `http-404` because
+its ingestion belongs to Phase 4; the queue retains these permanent failures
+and audit. Successful real business persistence is **❌ pending Phase 4**.
+
+**✅ Tooling:** locked restore, strict Release build/Roslyn, standard `dotnet format`
+verification and EF's Release `has-pending-model-changes` check pass. No new
+runtime/test package, SDK installation, lint suppression, custom runner or TLS
+bypass was introduced. Operator secret was generated only in ignored `.env`;
+Compose passes only its SHA-256 digest and ID to Agent. Default operations access
+is disabled when its digest is absent.
+
+**Scoped signoff:** Phase 3 and A07/A25/A29 pass. A03–A06 have passing Agent
+portions; full SQL/business/dual-transport/live-client acceptance remains Phase 4.
+Outstanding work and dedup receipts are preserved indefinitely for the demo;
+audit and tombstone growth can halt admission at storage watermarks. SQLite I/O
+is synchronous even via async APIs, so transactions stay short with a bounded
+busy timeout. Cleanup deletes at most 1,000 eligible payloads per interval and
+does not promise immediate file shrinkage. Optional brokers were not started.
+Next: **❌ Phase 4 — Backend ingestion and mandatory live flow**.
 
 ## 7. Definition of done and handoff
 

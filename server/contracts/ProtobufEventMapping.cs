@@ -1,0 +1,52 @@
+using System.Globalization;
+using FieldEventManagement.Contracts.Grpc;
+using FluentValidation;
+
+namespace FieldEventManagement.Contracts;
+
+public static class ProtobufEventMapping
+{
+    public static EventEnvelope ToProtobuf(DeliveryEnvelope envelope)
+    {
+        var value = envelope.Payload;
+        new EventPayloadValidator().ValidateAndThrow(value);
+        var result = new EventEnvelope
+        {
+            MessageId = envelope.MessageId.ToString(),
+            SourceId = value.SourceId,
+            ExternalEventId = value.ExternalEventId,
+            Type = value.Type,
+            Title = value.Title,
+            Priority = (Priority)(int)value.Priority,
+            SchemaVersion = value.SchemaVersion,
+            OccurredAtUtc = value.OccurredAtUtc
+        };
+        if (value.Description is not null) result.Description = value.Description;
+        if (value.LocationLabel is not null) result.LocationLabel = value.LocationLabel;
+        if (value.Latitude is { } latitude) result.LatitudeMicrodegrees = checked((long)(latitude * CanonicalPayload.Microdegrees));
+        if (value.Longitude is { } longitude) result.LongitudeMicrodegrees = checked((long)(longitude * CanonicalPayload.Microdegrees));
+        return result;
+    }
+
+    public static EventPayload ToPayload(EventEnvelope value) => new()
+    {
+        SchemaVersion = value.SchemaVersion,
+        SourceId = value.SourceId,
+        ExternalEventId = value.ExternalEventId,
+        Type = value.Type,
+        Title = value.Title,
+        Description = value.HasDescription ? value.Description : null,
+        LocationLabel = value.HasLocationLabel ? value.LocationLabel : null,
+        Latitude = value.HasLatitudeMicrodegrees ? value.LatitudeMicrodegrees / CanonicalPayload.Microdegrees : null,
+        Longitude = value.HasLongitudeMicrodegrees ? value.LongitudeMicrodegrees / CanonicalPayload.Microdegrees : null,
+        Priority = (EventPriority)(int)value.Priority,
+        OccurredAtUtc = value.OccurredAtUtc
+    };
+
+    public static bool IsValidReceipt(EventReceipt receipt, Guid messageId) =>
+        Guid.TryParse(receipt.AcceptedMessageId, out var accepted) && accepted == messageId
+        && Guid.TryParse(receipt.EventId, out var eventId) && eventId != Guid.Empty
+        && DateTimeOffset.TryParseExact(receipt.PersistedAtUtc, CanonicalPayload.TimestampFormat,
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _)
+        && receipt.Disposition is ReceiptDisposition.Created or ReceiptDisposition.AlreadyAccepted;
+}

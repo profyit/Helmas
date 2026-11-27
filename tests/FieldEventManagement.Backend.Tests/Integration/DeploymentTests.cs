@@ -17,7 +17,7 @@ public sealed class DeploymentTests(DeploymentFixture fixture) : IClassFixture<D
 
     [Theory]
     [InlineData("/health/live", HttpStatusCode.OK)]
-    [InlineData("/health/ready", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("/health/ready", HttpStatusCode.OK)]
     public async Task AgentReportsLivenessSeparatelyFromDurableIngestionReadiness(string path, HttpStatusCode expected)
     {
         using var response = await fixture.Client.GetAsync(new Uri(fixture.AgentUrl, path), CancellationToken.None);
@@ -44,14 +44,14 @@ public sealed class DeploymentTests(DeploymentFixture fixture) : IClassFixture<D
     }
 
     [Fact]
-    public async Task AgentSeparatesBackendReachabilityFromUninitializedIngestion()
+    public async Task AgentSeparatesBackendReachabilityFromDurableIngestion()
     {
         using var response = await fixture.Client.GetAsync(new Uri(fixture.AgentUrl, "/health/diagnostics"), CancellationToken.None);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(CancellationToken.None));
         var checks = body.RootElement.GetProperty("checks");
         Assert.Equal("Healthy", checks.GetProperty("backend").GetProperty("status").GetString());
-        Assert.False(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("initialized").GetBoolean());
+        Assert.True(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("initialized").GetBoolean());
         Assert.True(checks.GetProperty("durable-ingestion").GetProperty("data").GetProperty("storeInitialized").GetBoolean());
     }
 

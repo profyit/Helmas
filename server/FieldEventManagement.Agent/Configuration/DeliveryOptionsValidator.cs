@@ -16,6 +16,12 @@ public sealed class DeliveryOptionsValidator : IValidateOptions<DeliveryOptions>
             || uri.AbsolutePath != "/" || uri.Host.Contains('*'))
             failures.Add("Delivery:BackendUrl must be an HTTPS origin without credentials, query or fragment.");
         if (!Enum.IsDefined(options.Transport)) failures.Add("Delivery:Transport must be Grpc or Rest.");
+        if (options.MaxAttempts <= 0) failures.Add("Delivery:MaxAttempts must be positive.");
+        if (options.RetryBaseDelay <= TimeSpan.Zero || options.RetryMaxDelay < options.RetryBaseDelay
+            || options.RetryMaxDelay > MaximumTimerInterval)
+            failures.Add("Delivery:RetryBaseDelay and Delivery:RetryMaxDelay must be positive, ordered and fit the timer range.");
+        if (options.ScanInterval <= TimeSpan.Zero || options.ScanInterval > MaximumTimerInterval)
+            failures.Add("Delivery:ScanInterval must fit the positive timer range.");
         if (options.MaxConcurrency <= 0) failures.Add("Delivery:MaxConcurrency must be positive.");
         if (options.Timeout <= TimeSpan.Zero || options.Timeout > MaximumRequestTimeout)
             failures.Add("Delivery:Timeout must fit the positive HttpClient timeout range.");

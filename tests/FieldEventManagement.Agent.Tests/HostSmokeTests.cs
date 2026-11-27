@@ -20,15 +20,15 @@ public sealed class HostSmokeTests
         using var live = await client.GetAsync("/health/live", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
         using var ready = await client.GetAsync("/health/ready", CancellationToken.None);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.Equal(0, factory.BackendProbeCount);
         using var diagnostic = await client.GetAsync("/health/diagnostics", CancellationToken.None);
         using var body = JsonDocument.Parse(await diagnostic.Content.ReadAsStringAsync(CancellationToken.None));
         var checks = body.RootElement.GetProperty("checks");
         Assert.Equal(expected, checks.GetProperty("backend").GetProperty("status").GetString());
         var queue = checks.GetProperty("durable-ingestion");
-        Assert.Equal("Unhealthy", queue.GetProperty("status").GetString());
-        Assert.False(queue.GetProperty("data").GetProperty("initialized").GetBoolean());
+        Assert.Equal("Healthy", queue.GetProperty("status").GetString());
+        Assert.True(queue.GetProperty("data").GetProperty("initialized").GetBoolean());
         Assert.True(queue.GetProperty("data").GetProperty("storeInitialized").GetBoolean());
         Assert.Equal(0, queue.GetProperty("data").GetProperty("outstandingItems").GetInt32());
         Assert.Equal(32768, queue.GetProperty("data").GetProperty("maxBodyBytes").GetInt32());

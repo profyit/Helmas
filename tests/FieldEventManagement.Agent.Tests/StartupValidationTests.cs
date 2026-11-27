@@ -20,6 +20,13 @@ public sealed class StartupValidationTests
     [InlineData("Delivery:LeaseDuration", "00:00:05")]
     [InlineData("Delivery:CleanupInterval", "100.00:00:00")]
     [InlineData("Delivery:DeliveredPayloadRetention", "00:00:00")]
+    [InlineData("Delivery:MaxAttempts", "0")]
+    [InlineData("Delivery:RetryBaseDelay", "00:00:00")]
+    [InlineData("Delivery:RetryMaxDelay", "00:00:00")]
+    [InlineData("Delivery:ScanInterval", "00:00:00")]
+    [InlineData("Mqtt:Enabled", "true")]
+    [InlineData("Amqp:Enabled", "true")]
+    [InlineData("OperatorAuthentication:ApiKeySha256", "not-a-digest")]
     public async Task InvalidConfigurationStopsTheActualProcessBeforeServing(string key, string value)
     {
         var start = new ProcessStartInfo("dotnet")
@@ -34,6 +41,9 @@ public sealed class StartupValidationTests
         start.ArgumentList.Add("--urls=https://127.0.0.1:0");
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         start.Environment["Delivery__BackendUrl"] = "https://localhost:5001";
+        start.Environment["MachineAuthentication__Issuer"] = "https://localhost:5001/";
+        start.Environment["MachineAuthentication__ClientId"] = "fixture-client";
+        start.Environment["MachineAuthentication__ClientSecret"] = "test-only-secret";
         start.Environment[key.Replace(":", "__", StringComparison.Ordinal)] = value;
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Agent.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));

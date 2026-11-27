@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 1.9 — Phase 2 authentication and authorization
+**Version:** 2.0 — Phase 3 durable Agent intake and forwarding
 
 **Date:** 27 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–2 are implemented: foundation, persistence/domain and real authentication/authorization. Angular owns all account UI; Identity/OpenIddict provide PKCE, rotating refresh and framework-backed sessions. Agent has separate machine/source credentials. Durable ingestion, business APIs/UI, SignalR and notifications remain Phases 3–8. Agent readiness stays 503 until durable admission exists. Scoped evidence is in plan sections 6.4–6.6; diagrams describe the intended final system.
+**Status:** Phases 0–3 are implemented: foundation, persistence/domain, authentication/authorization and durable Agent intake/forwarding. Angular owns account UI; Identity/OpenIddict provide PKCE, rotation and framework-backed sessions. Agent has separate machine/source/operator credentials, durable receipts, bounded retries/recovery and replay. Local readiness is healthy when admission capacity/storage are usable, independently of Backend availability. Backend ingestion, business APIs/UI, SignalR and notifications remain Phases 4–8. Scoped evidence is in plan sections 6.4–6.7; diagrams describe the intended final system.
 
 ## 2. System context and deployment
 
@@ -189,7 +189,7 @@ No need to force a REST endpoint and hosted broker listener into a common lifecy
 
 ### 4.2 Wire contract and delivery semantics
 
-`EventEnvelope` contains `MessageId` (UUIDv7 assigned by Agent), `SourceId`, stable `ExternalEventId`, event type, title, short description, optional location (label or coordinates), priority (Low/Normal/High/Critical), `OccurredAtUtc`, normalized schema version. Proposed limits: external ID 128, source ID 128, type 64, title 200, description 2000, location label 256 chars, bounded body e.g. 32 KiB. Validate coordinates and timestamp; receive timestamps recorded separately on Agent/backend. Use canonical fingerprint of business fields only; exclude transport metadata, message ID and reception time, use invariant serialization/normalization. Backend recalculates, not blindly trusting fingerprint. REST JSON contract and protobuf share equivalent schema; enum zero UNSPECIFIED rejected or explicitly mapped, timestamp semantics/optional values tested. Never reuse proto field numbers; additive evolution preferred.
+`EventEnvelope` contains `MessageId` (UUIDv7 assigned by Agent), `SourceId`, stable `ExternalEventId`, event type, title, short description, optional location (label or coordinates), priority (Low/Normal/High/Critical), `OccurredAtUtc`, normalized schema version. Implemented shared limits: external ID 128, source ID 64, type 64, title 200, description 2000, location label 200 chars, bounded body 32 KiB by configuration. Validate coordinates and timestamp; receive timestamps recorded separately on Agent/backend. Use canonical fingerprint of business fields only; exclude transport metadata, message ID and reception time, use invariant serialization/normalization. Backend recalculates, not blindly trusting fingerprint. REST JSON contract and protobuf share equivalent schema; enum zero UNSPECIFIED rejected or explicitly mapped, timestamp semantics/optional values tested. Never reuse proto field numbers; additive evolution preferred.
 
 Deduplication is by `(SourceId, ExternalEventId)` with payload fingerprint; MessageId also unique. Duplicate same key/payload returns original receipt, including persisted event ID; different payload or MessageId reused for other event is conflict. External producer must reuse its stable ID on retry. If upstream creates a new ID for the same real incident, dedupe cannot infer equivalence. Acknowledge only after local persistence for external source; backend ACK only after SQL business transaction commit. Both gRPC and REST have same semantic receipt: eventId, acceptedMessageId/original correlation, disposition Created/AlreadyAccepted, persisted timestamp. A duplicate arriving from another authorized Agent can carry a different MessageId but resolves to original persisted event; receipt verification uses identity/fingerprint and request correlation, not equality to original message ID alone.
 
@@ -242,6 +242,45 @@ sequenceDiagram
 Worker checks SQLite at startup and periodically; bounded channel carries a wakeup (not event payload). Atomic claim sets lease owner/expiry and increments attempt count; network call outside transaction. Default parallelism 4, deadline 5 seconds, lease comfortably longer (e.g. 30 seconds) with recovery and conditional update fencing. Schedule exponential backoff+jitter, max attempts 20 configurable; no deletion on exhaustion. Transient errors retry; permanent validation/conflict failures dead-letter; auth outage pauses or dead-letters with diagnostics. Manual replay restricted to operator, preserves message ID and audit, resets attempt budget. If payload is wrong, fix at source and create a distinct external ID rather than silently mutate historical dead letter. Retain pending/dead-letter records; cap ingress at configured capacity and return 503 rather than drop. Delivered payload cleanup follows the capacity and retention contract below and preserves deduplication receipts. Queue delivery is at-least-once, not exactly-once. No strict per-source ordering in parallel model (independent incidents); introduce partitioning if future events require ordering.
 
 REST success 201/200 maps to gRPC OK with disposition; REST 400/409/401/403/429/503 map respectively to InvalidArgument/AlreadyExists/Unauthenticated/PermissionDenied/ResourceExhausted/Unavailable, with timeouts classified separately. Temporary backend SQL failure returns unavailable, not false success. Source-facing 202 is acceptance by Agent, not central processing confirmation. Source may inspect its receipt status via a future scoped status endpoint; no promise of immediate backend persistence.
+
+#### Implemented Phase 3 decisions
+
+- Canonical ownership is `server/contracts/CanonicalPayload.cs`, with
+  FluentValidation, transport DTOs, protobuf mapping and shared fixed positive/
+  negative vectors linked through normal MSBuild items into both hosts/tests.
+  Utf8JsonWriter's default escaping is part of v1. REST uses a nested business
+  payload plus MessageId/hash; protobuf preserves the equivalent decimal domain
+  using optional signed integer microdegrees. Backend recalculation is Phase 4.
+- Agent admission resolves immutable receipts, checks outstanding counts/bytes and
+  physical watermarks, and inserts the receipt/payload in one standard EF SQLite
+  non-deferred serializable transaction. Connection-string busy timeout bounds
+  lock contention; WAL is enabled by the awaited initializer. SQLite async APIs
+  still execute synchronous I/O. No network work runs inside the transaction.
+- A capacity-one `Channel` coalesces wakeups. Four default worker lanes each
+  claim at most one item, independently scan at startup/fallback and isolate their
+  contexts. Attempts increment on claim. Completion requires the same unexpired
+  lease owner; crashed claims recover after expiry. One durable retry budget
+  uses configurable exponential backoff with 50–100% jitter and honors a longer
+  Retry-After. Auth/config failures dead-letter with safe error codes.
+- Standard DI selects REST or gRPC at startup, with no cross-transport fallback.
+  Both share machine-token caching/invalidation. One unauthorized-token refresh
+  is allowed inside the delivery deadline; automatic message retry is disabled.
+  Delivered requires a valid matching Backend persistence receipt.
+- `/api/v1/operations/queue` uses its own HTTPS `X-Operator-Key` authentication
+  scheme and configured operator ID/SHA-256 digest. Absent digest disables access.
+  Source/machine credentials do not authorize queue operations. Summary includes
+  per-state counts/bytes and measured capacity; dead-letter pages omit private
+  payload. Replay retains identity, canonical payload/hash and original receipt,
+  resets scheduling/attempt budget, and appends the operator to `QueueAudits`.
+- `QueueAudits` is append-only and references immutable receipts; claim/outcome/
+  replay history survives payload cleanup. Cleanup deletes at most 1,000 eligible
+  Delivered payloads per interval. Audit and receipts retain demo-lifetime identity
+  and can fill storage; physical watermarks are admission controls, not hard quotas.
+- MQTT/AMQP options and mapping are explicitly disabled skeletons. Their optional
+  `future-brokers` Compose profile mounts standard broker TLS/ACL configuration
+  and publishes no host ports. Client certificates, broker DNS SANs, dedicated
+  principals and a verified manual-ACK client are prerequisites to future use;
+  broker integration and listener acceptance are not claimed.
 
 #### Capacity and retention contract
 
@@ -341,7 +380,7 @@ Identity/OpenIddict tables omitted from simplified ERD. Assignee nullable; audit
 
 SQL uses `datetimeoffset(7)` UTC, FK restrictions to retain audit history, max lengths and no broad domain cascade deletion. Framework-owned Identity/OpenIddict relationships retain their normal conventions. Use deterministic order for pagination and audit (timestamp + ID). Event rowversion is opaque bytes, not a numeric sequence; don't parse as a JS number or compare Base64 lexically. UI re-fetches authoritative state and fences stale responses.
 
-The independent SQLite schema has `QueuedEvents` (payload, UTF-8 byte count, status, attempts, due time, lease, error and timestamps) and immutable `IngestionReceipts` (MessageId, source/external identity, fingerprint, accepted time). A composite FK binds each payload to its receipt identity; deleting delivered payloads preserves deduplication receipts. SQL identifiers use `Latin1_General_100_BIN2`; SQLite uses `BINARY`. Domain/ingress validation rejects edge whitespace without Unicode normalization. SQLite timestamps use a normal EF value converter to UTC ticks, allowing due-time ordering in SQL; queue updates advance an application-managed GUID concurrency token. SQLite has no native rowversion or sortable DateTimeOffset support. WAL and a persistent volume support later durable admission; capacity enforcement and delivery are Phase 3. There is no cross-database distributed transaction.
+The independent SQLite schema has `QueuedEvents` (payload, UTF-8 byte count, status, attempts, due time, lease, error and timestamps) and immutable `IngestionReceipts` (MessageId, source/external identity, fingerprint, accepted time). A composite FK binds each payload to its receipt identity; deleting delivered payloads preserves deduplication receipts. SQL identifiers use `Latin1_General_100_BIN2`; SQLite uses `BINARY`. Domain/ingress validation rejects edge whitespace without Unicode normalization. SQLite timestamps use a normal EF value converter to UTC ticks, allowing due-time ordering in SQL; queue updates advance an application-managed GUID concurrency token. SQLite has no native rowversion or sortable DateTimeOffset support. WAL and a persistent volume support later durable admission; Phase 3 now implements atomic admission, fenced delivery/recovery and cleanup. There is no cross-database distributed transaction.
 
 ### Demo migrations (decision superseding separate executable)
 
@@ -408,7 +447,8 @@ Three distinct identity classes: human dispatcher/technician, Agent service clie
   constant time and derives SourceId from the key. The raw demo key belongs to
   the operator/source caller; Agent receives only the digest. Authentication
   probes enforce rate/body limits, including chunked bodies, without acknowledging
-  durable admission. Ingress/transport consumers remain Phases 3–4; hub/push
+  durable admission. Phase 3 now implements Agent ingress and transport consumers;
+  Backend ingestion remains Phase 4. Hub/push
   consumers and their additional security checks remain Phases 4–6.
 
 **Human JWT:** ASP.NET Core Identity for users, roles, password hashing, lockout; embedded OpenIddict server issues real JWT access tokens using standards-based OIDC. SPA authorization code + PKCE, state/nonce, registered redirect URIs and refresh scope; Angular sign-in/sign-out UI with CSRF-protected Identity account APIs, not server-rendered pages. Prefer library rolling refresh rotation, token storage and reuse handling over implementing custom issuance/rotation. Demo defaults access 10 min and refresh session absolute 7 days; enforce/verify with library settings and tests (if not supported directly, document the supported mechanism before implementation). Access tokens contain subject/role/scope and intended audience, not private event data; issuer/signature/expiry/audience validated. Use signed JWT (configure encryption appropriately for validator; do not mistake ASP.NET Identity's proprietary bearer tokens for JWT). Browser tokens in memory, temporary redirect correlation only in session storage; reload can reauthorize via secure hosted session. CSRF protection on cookie-based Angular login/logout requests, secure HttpOnly cookies, SameSite, exact SPA-origin CORS for direct cross-origin requests; no wildcard credentials; validate WebSocket Origin separately. Rate-limit login, disable public registration. Logout clears stores/hub/subscription, revokes refresh/auth session; existing access token can remain valid until short expiry unless token-entry validation/revocation is configured.
@@ -595,4 +635,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–2 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–3 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

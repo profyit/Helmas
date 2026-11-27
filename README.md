@@ -7,8 +7,8 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phases 0–2 are implemented; scoped verification is recorded in implementation
-plan sections 6.4–6.6. Hosted GitHub
+Phases 0–3 are implemented; scoped verification is recorded in implementation
+plan sections 6.4–6.7. Hosted GitHub
 Actions execution is not claimed.
 
 Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
@@ -16,13 +16,13 @@ separate SQLite queue and retained deduplication receipts. Both have checked-in
 EF migrations and startup schema verification. The synchronous event domain
 enforces lifecycle, role/ownership, audit and reassignment rules. Compose enables
 demo migration/seeding explicitly. Backend readiness verifies its application
-schema. Agent reports real stored backlog counts but readiness stays 503 until
-Phase 3 implements durable admission.
+schema. Agent readiness checks its durable admission capacity and storage;
+Backend reachability is reported independently.
 
 Authentication uses Angular account screens, Identity/OpenIddict, PKCE, rotating
 refresh tokens, session revocation and separate Agent/source credentials.
-Event ingestion/delivery, business APIs/UI and notification delivery remain
-later phases. The Angular connection screen is not
+Agent intake, retries and both forwarding adapters are implemented. Backend
+ingestion, business APIs/UI and notification delivery remain later phases. The Angular connection screen is not
 the assignment E2E flow. Database tables alone do not implement these features.
 
 ## Prerequisites
@@ -240,8 +240,124 @@ confidential credentials. Requests use its configured Backend network URL; one
 cache supplies REST and gRPC credentials. Source options are
 `SourceAuthentication:Sources:<index>:SourceId`, `ApiKeySha256` and `IsEnabled`.
 `POST /api/v1/source/auth` verifies the source key and reports authenticated
-identity; it does not accept an event into the queue. Source admission remains
-Phase 3, with rate/body limits already enforced on the authentication probe.
+identity; it does not accept an event into the queue. Use
+`POST /api/v1/source/events` for durable event intake with the same source key.
+
+## Durable Agent intake and operations
+
+Send HTTPS requests to `https://localhost:5002/api/v1/source/events` with
+`X-Api-Key` supplied from the source caller's secret configuration. Example body:
+
+```json
+{
+  "schemaVersion": 1,
+  "externalEventId": "pump-17-incident-0001",
+  "type": "pump-alarm",
+  "title": "Pump stopped",
+  "description": "Inspection requested",
+  "locationLabel": "Station 17",
+  "latitude": 32.123456,
+  "longitude": 34.5,
+  "priority": 2,
+  "occurredAtUtc": "2026-11-27T10:15:00.000Z"
+}
+```
+
+The authenticated key determines SourceId; a body cannot override it. Priority
+is 1=Low, 2=Normal, 3=High, 4=Critical. Coordinates are optional together, within
+latitude/longitude ranges and at most six decimal places. Timestamp requires an
+explicit offset/UTC and at most three fractional digits. Type/title are required;
+identifiers reject edge whitespace and compare case-sensitively. Text preserves
+Unicode and whitespace. See shared [limits](server/contracts/IngestionLimits.cs)
+and [canonical vectors](server/contracts/canonical-v1-vectors.json).
+
+HTTP **202** contains `messageId` (UUIDv7) and `acceptedAtUtc` only after the
+SQLite receipt and payload commit together. Identical external identity/payload
+returns the original receipt, even while admission is full. Changed input under
+the same identity returns **409**; validation errors return **400**; capacity,
+watermark, write or commit failure returns **503**, never an acknowledgment.
+Body/rate limits also apply. A 202 proves local durability, not Backend delivery.
+
+Set `AGENT_DELIVERY_TRANSPORT=Grpc` or `Rest` in ignored `.env`, then run
+`docker compose up -d agent` to recreate the host with that setting. Native
+configuration uses `Delivery__Transport`. There is one selected transport, no
+automatic fallback, and one durable retry layer. Both use the same machine-token
+cache, with one token renewal attempt on unauthorized responses. Permanent
+validation/conflict/authentication/configuration failures dead-letter; unavailable,
+timeout, 429 and server failures retry. Auth failures retain data and require an
+operator to fix credentials and replay. A valid matching Backend persistence
+receipt is required for Delivered; arbitrary successful HTTP status is insufficient.
+Backend ingestion is Phase 4: the current Backend will return an unimplemented/
+missing-route failure, so a real business delivery is not claimed yet.
+
+The worker scans at startup, coalesces post-commit channel wakeups and polls at
+the configured fallback interval for missed wakeups and due retries. Each lane
+claims only one item and owns an isolated context. SQLite WAL and non-deferred
+serializable transactions enforce admission/claim atomicity. Microsoft.Data.Sqlite
+uses synchronous I/O even through its async APIs; short transactions and the
+connection's bounded busy timeout limit contention. No network call occurs in a
+transaction. Deadlines fit inside leases, expired leases are reclaimable, and
+completion requires the current unexpired owner. Shutdown leaves in-flight items
+recoverable. Parallelism does not guarantee source ordering or exactly-once delivery.
+
+Operations use a separate operator key over HTTPS (`X-Operator-Key`). Source and
+machine credentials do not grant operations access. Configure `AGENT_OPERATOR_ID`
+and `AGENT_OPERATOR_API_KEY_SHA256`; an empty digest disables operations access.
+Keep the raw `AGENT_OPERATOR_API_KEY` only with the operator/caller, never in the
+Agent container. Generate a distinct key and compute its digest using standard
+PowerShell/.NET APIs, then save the values only in ignored operator configuration:
+
+```powershell
+$operatorKey = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$operatorDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($operatorKey)))
+```
+
+| Method and Agent path | Behavior |
+|---|---|
+| `GET /api/v1/operations/queue/summary` | Counts/bytes by state, measured outstanding/storage/free-space totals and current admission rejection reason |
+| `GET /api/v1/operations/queue/dead-letters?skip=0` | Stable bounded pages of 100 metadata rows; payload/private text omitted |
+| `POST /api/v1/operations/queue/{messageId}/replay` | DeadLetter only; resets attempts/scheduling, preserves original identity/hash/payload/receipt/history; appends operator audit |
+
+Cleanup removes at most 1,000 eligible Delivered payloads per configured interval;
+Pending/Processing/DeadLetter payloads are never removed. Receipts and append-only
+claim/outcome/replay audit rows survive for the demo lifetime. Logical count/byte
+checks and insert share one SQLite write transaction. Main DB/WAL/SHM sizes and
+free space on the queue's filesystem are additional admission watermarks, not a
+byte-exact storage quota. Deletion does not imply filesystem shrinkage. Retained
+receipts/audit can eventually fill storage: provision headroom and review manual
+backup/archival policy; do not delete outstanding work or reset the database.
+
+## Future broker skeletons
+
+`Mqtt` and `Amqp` are named standard options with `Enabled=false`. Enabling either
+fails startup explicitly: there is no listener, broker-client dependency or pretend
+ACK. [BrokerMessageMapping](server/FieldEventManagement.Agent/Sources/Brokers/BrokerMessageMapping.cs)
+validates the same JSON event shape and replaces any supplied SourceId with the
+broker-authenticated ACL identity. A producer must preserve a stable external ID
+across retransmission; MQTT/AMQP delivery tags are not business identities.
+
+The opt-in `future-brokers` Compose profile contains Mosquitto 2.0.22 and RabbitMQ
+4.2.0-management; the default stack starts neither. It publishes no host ports.
+Standard [Mosquitto configuration](brokers/mosquitto.conf),
+[ACL](brokers/mosquitto.acl) and [RabbitMQ configuration](brokers/rabbitmq.conf)
+require mutual TLS. Issue broker server certificates with the matching broker
+DNS SANs and source client certificates before connecting; the default application
+certificate is not claimed to cover broker hostnames. Mount only public CA/server certificate/server key, never
+CA private keys. Provision source client certificates and dedicated broker
+principals/vhosts/queue/topic ACLs before future integration. The example MQTT
+ACL permits only certificate CN `demo-source` to publish its own source topic;
+RabbitMQ's guest account remains loopback-restricted, and consumers need a
+separate restricted account. Optional images/configuration are not acceptance of
+live broker integration; the profile is reserved for future adapter development.
+
+Future MQTT: QoS 1 or 2, persistent sessions and bounded in-flight delivery; use a
+client with manual inbound acknowledgment and ACK only after SQLite commit.
+Broker retransmission is deduplicated by SourceId/external ID. QoS alone does not
+prove application durability. Future AMQP: durable queue/exchange, persistent
+publisher messages/confirms, bounded prefetch and manual consumer ACK after the
+same commit. On temporary admission failure pause/requeue without acknowledging;
+invalid/conflicting payload goes to a configured durable quarantine/DLX rather
+than an infinite hot retry. Credentials and source mapping are server-owned.
 
 ## Verification
 
@@ -379,9 +495,9 @@ are no separate PowerShell/MJS lint runners.
 | Backend `/health/live` | Process liveness, independent of SQL |
 | Backend `/health/ready` | Encrypted SQL connectivity and applied application migrations |
 | Agent `/health/live` | Process liveness, independent of Backend |
-| Agent `/health/ready` | 503 until durable ingestion exists; Backend reachability is excluded |
+| Agent `/health/ready` | Durable SQLite schema, logical capacity and physical storage headroom; Backend reachability is excluded |
 | Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity |
-| Agent `/health/diagnostics` | Development-only storage initialization, real outstanding row/byte counts and selected limits; admission remains uninitialized |
+| Agent `/health/diagnostics` | Development-only admission state, real outstanding rows/bytes, storage/free-space measurements and selected limits |
 
 Both hosts use standard JSON console logging, W3C `Activity` trace propagation
 and correlated ProblemDetails. HTTP logging records method, status and duration
@@ -394,15 +510,16 @@ lease 30s, 10,000 outstanding rows, 64 MiB outstanding payload, 512 MiB storage,
 128 MiB minimum free disk, 32 KiB body, seven-day delivered-payload retention
 and five-minute cleanup. Named-field `IValidateOptions` validators run at
 startup; timer/HTTP ranges, units, transport and capacity relationships are
-checked. Phase 1 supplies queue storage, retained receipts and real backlog
-counts; admission, delivery and cleanup remain Phase 3. Pending, Processing and
-DeadLetter rows count toward outstanding storage.
+checked. Admission, forwarding and delivered-payload cleanup use the durable
+queue. Pending, Processing and DeadLetter rows consume logical capacity.
+Retry settings are explicit in `appsettings.json`: 20 attempts, 1s base delay,
+60s cap with 50–100% jitter, and a 1s fallback scan. Retry-After is a lower bound.
 
 Public Angular API/authority/hub values are in its standard environment files.
 The canonical public authority is `https://localhost:5001/`; Compose Agent uses
 `https://backend:5001` as the same Backend's internal network address. The fixed
 issuer/internal-endpoint distinction is recorded in architecture decision 17;
-real application authentication and SignalR endpoints remain Phases 2/4.
+real application authentication is implemented; SignalR belongs to Phase 4.
 
 CI builds .NET and Angular independently. Package locks are committed inputs;
 newly generated locks are reviewed alongside package changes. No changes are

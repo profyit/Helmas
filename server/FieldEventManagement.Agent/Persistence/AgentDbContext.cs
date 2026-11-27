@@ -5,6 +5,7 @@ namespace FieldEventManagement.Agent.Persistence;
 
 public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : DbContext(options)
 {
+    public DbSet<QueueAudit> QueueAudits => Set<QueueAudit>();
     public DbSet<QueuedEvent> QueuedEvents => Set<QueuedEvent>();
     public DbSet<IngestionReceipt> IngestionReceipts => Set<IngestionReceipt>();
 
@@ -18,6 +19,8 @@ public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : D
     {
         foreach (var entry in ChangeTracker.Entries<QueuedEvent>().Where(entry => entry.State == EntityState.Modified))
             entry.Entity.Version = Guid.NewGuid();
+        if (ChangeTracker.Entries<QueueAudit>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Queue audit history is append-only.");
         if (ChangeTracker.Entries<IngestionReceipt>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Ingestion receipts must survive queue cleanup and cannot be changed.");
     }

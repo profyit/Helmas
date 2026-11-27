@@ -8,4 +8,7 @@
     <ProjectReference Include="../../server/FieldEventManagement.Agent/FieldEventManagement.Agent.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../server/contracts/canonical-v1-vectors.json" Link="canonical-v1-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

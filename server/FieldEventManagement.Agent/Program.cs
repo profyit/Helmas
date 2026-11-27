@@ -29,6 +29,7 @@ builder.Services.AddDbContext<AgentDbContext>(options => options.UseSqlite(
         ?? throw new InvalidOperationException("ConnectionStrings:AgentDatabase is required.")));
 builder.Services.AddHostedService<AgentDatabaseInitializer>();
 builder.AddAgentAuthentication();
+builder.AddDurableQueue();
 builder.Services.AddHttpClient<BackendConnectivityHealthCheck>((services, client) =>
 {
     var settings = services.GetRequiredService<IOptions<DeliveryOptions>>().Value;

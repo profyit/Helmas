@@ -46,6 +46,22 @@ use only APIs supported by the pinned SDK and installed dependencies.
 - Version and review migrations. Preserve existing data and document upgrades;
   do not mix `EnsureCreated` with migrations for the same database or reset
   storage to hide a migration failure.
+- Scaffold migrations with the pinned `dotnet ef` tool. Keep framework-generated
+  `.Designer.cs` metadata and model snapshots under source control; do not
+  hand-maintain them or customize the generator to remove its standard directives.
+  EF Core 10.0.15 itself emits paired `#pragma warning disable/restore 612, 618`
+  around generated model code. These suppress obsolete-member warnings only in
+  that generated scope; preserve them, without copying suppressions into owned
+  application code or weakening project diagnostics. See Microsoft's
+  [generator source](https://github.com/dotnet/efcore/blob/v10.0.15/src/EFCore.Design/Migrations/Design/CSharpMigrationsGenerator.cs#L192).
+  Review/test generated `Up`/`Down` operations before applying. Preserve applied
+  migration history and express subsequent schema corrections in a new migration.
+  Use `dotnet ef migrations has-pending-model-changes` for each context to detect
+  omitted model changes; checking applied migration history alone cannot do this.
+  Follow Microsoft's [migration management](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing)
+  and [deployment guidance](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying):
+  explicit local/demo startup migration is a documented tradeoff; production
+  deployment uses reviewed SQL or a migration bundle with a separate schema identity.
 - Verify actual emitted serialization/HTTP contracts. Use source generation,
   specialized collections and other optimizations when a concrete need warrants it.
 
