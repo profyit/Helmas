@@ -18,4 +18,6 @@ export interface EventSummary {
   receivedAtUtc: string;
   updatedAtUtc: string;
   version: string;
+  assignedTechnicianId?: string | null;
+  allowedActions?: Array<string> | null;
 }

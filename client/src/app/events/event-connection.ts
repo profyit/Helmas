@@ -1,13 +1,18 @@
 import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { AuthService } from '@app/authentication/auth.service';
 import { environment } from '@environments/environment';
-import { EventStore } from './event-store';
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { Subject } from 'rxjs';
 
 @Injectable()
 export class EventConnection {
   private readonly auth = inject(AuthService);
-  private readonly store = inject(EventStore);
+  private readonly changed = new Subject<void>();
+  private readonly notices = new Subject<string>();
+  private readonly reset = new Subject<void>();
+  readonly changes = this.changed.asObservable();
+  readonly notifications = this.notices.asObservable();
+  readonly ended = this.reset.asObservable();
   private readonly destroyRef = inject(DestroyRef);
   private readonly state = signal('Connecting live updates…');
   private readonly retryDelayMs = 2000;
@@ -15,7 +20,9 @@ export class EventConnection {
   private stopped = false;
   private readonly connection = new HubConnectionBuilder()
     .withUrl(environment.hubUrl, { accessTokenFactory: () => this.auth.token() })
-    .withAutomaticReconnect().configureLogging(LogLevel.None).build();
+    .withAutomaticReconnect()
+    .configureLogging(LogLevel.None)
+    .build();
   readonly status = this.state.asReadonly();
 
   constructor() {
@@ -23,19 +30,34 @@ export class EventConnection {
       if (this.auth.status() !== 'authenticated') {
         this.stopped = true;
         clearTimeout(this.retryTimer);
-        this.store.clear();
+        this.reset.next();
         this.state.set('Sign in to receive live updates.');
         void this.connection.stop();
       }
     });
-    this.connection.on('EventInvalidated', () => { this.store.refresh(); });
-    this.connection.on('NotificationReceived', (message: unknown) => {
-      if (message && typeof message === 'object' && 'id' in message && typeof message.id === 'string')
-        this.store.notification(message.id);
+    this.connection.on('EventInvalidated', () => {
+      this.changed.next();
     });
-    this.connection.onreconnecting(() => { this.state.set('Reconnecting live updates…'); });
-    this.connection.onreconnected(() => { this.connected(); });
-    this.connection.onclose(() => { this.scheduleRetry(); });
+    this.connection.on('NotificationReceived', (message: unknown) => {
+      if (
+        message &&
+        typeof message === 'object' &&
+        'id' in message &&
+        typeof message.id === 'string'
+      ) {
+        this.notices.next(message.id);
+        this.changed.next();
+      }
+    });
+    this.connection.onreconnecting(() => {
+      this.state.set('Reconnecting live updates…');
+    });
+    this.connection.onreconnected(() => {
+      this.connected();
+    });
+    this.connection.onclose(() => {
+      this.scheduleRetry();
+    });
     this.destroyRef.onDestroy(() => {
       this.stopped = true;
       clearTimeout(this.retryTimer);
@@ -43,20 +65,34 @@ export class EventConnection {
     });
   }
 
-  start(): void { void this.connect(); }
+  invalidate(): void {
+    this.changed.next();
+  }
+  start(): void {
+    void this.connect();
+  }
   private async connect(): Promise<void> {
     try {
       await this.connection.start();
-      if (this.stopped) { await this.connection.stop(); return; }
+      if (this.stopped) {
+        await this.connection.stop();
+        return;
+      }
       this.connected();
+    } catch {
+      this.scheduleRetry();
     }
-    catch { this.scheduleRetry(); }
   }
-  private connected(): void { this.state.set('Live updates connected'); this.store.refresh(); }
+  private connected(): void {
+    this.state.set('Live updates connected');
+    this.changed.next();
+  }
   private scheduleRetry(): void {
     if (this.stopped) return;
     this.state.set('Live updates unavailable. Reconnecting…');
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => { void this.connect(); }, this.retryDelayMs);
+    this.retryTimer = setTimeout(() => {
+      void this.connect();
+    }, this.retryDelayMs);
   }
 }

@@ -9,9 +9,9 @@ public sealed class EventComment
     public string Text { get; private set; } = "";
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    internal static EventComment Create(Guid eventId, string authorId, string text, DateTimeOffset now) => new()
+    internal static EventComment Create(Guid eventId, string authorId, string text, DateTimeOffset now, Guid? id = null) => new()
     {
-        Id = Guid.CreateVersion7(now),
+        Id = id ?? Guid.CreateVersion7(now),
         EventId = eventId,
         AuthorUserId = authorId,
         Text = text,

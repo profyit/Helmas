@@ -11,6 +11,8 @@ public sealed class CommandReceiptConfiguration : IEntityTypeConfiguration<Comma
     public void Configure(EntityTypeBuilder<CommandReceipt> builder)
     {
         builder.ToTable("CommandReceipts");
+        builder.HasAlternateKey(x => x.Id);
+        builder.Property(x => x.Id).HasDefaultValueSql("NEWID()");
         builder.HasKey(x => new { x.ActorUserId, x.OperationId });
         builder.Property(x => x.ActorUserId).HasMaxLength(EventLimits.UserId);
         builder.Property(x => x.CommandKind).HasMaxLength(StorageLimits.CommandKind).IsRequired();

@@ -109,6 +109,14 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
         {
             WorkKind = OutboxWorkKind.LiveInvalidation,
             OperationId = value.MessageId,
+            Audience = "technicians-available",
+            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, null, "AvailableEventsChanged")),
+            NextAttemptAtUtc = now
+        });
+        database.OutboxMessages.Add(new()
+        {
+            WorkKind = OutboxWorkKind.LiveInvalidation,
+            OperationId = value.MessageId,
             Audience = "dispatchers",
             PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, value.Id, "EventCreated")),
             NextAttemptAtUtc = now

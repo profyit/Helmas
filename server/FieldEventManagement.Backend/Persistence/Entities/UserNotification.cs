@@ -7,6 +7,7 @@ public sealed class UserNotification
     public required string UserId { get; set; }
     public Guid? EventId { get; set; }
     public NotificationKind Kind { get; set; }
+    public Guid? CommandReceiptId { get; set; }
     public Guid OperationId { get; set; }
     public required string Title { get; set; }
     public required string Message { get; set; }

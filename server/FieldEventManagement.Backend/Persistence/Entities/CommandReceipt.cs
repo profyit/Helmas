@@ -2,6 +2,7 @@ namespace FieldEventManagement.Backend.Persistence.Entities;
 
 public sealed class CommandReceipt
 {
+    public Guid Id { get; set; } = Guid.CreateVersion7();
     public required string ActorUserId { get; set; }
     public Guid OperationId { get; set; }
     public required string CommandKind { get; set; }

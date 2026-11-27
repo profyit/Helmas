@@ -81,19 +81,19 @@ public sealed class FieldEvent
     }
 
     public IReadOnlyCollection<EventTrigger> AllowedTriggers(EventActor actor) =>
-        EventStateMachine.Create(Status).PermittedTriggers.Where(trigger => Authorized(actor, trigger)).ToArray();
+        EventStateMachine.Create(Status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, AssignedTechnicianId)).ToArray();
 
-    public void Assign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock)
+    public void Assign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, Guid? historyId = null)
     {
         Require(actor, EventTrigger.Assign);
         Technician(technicianId, technicianEnabled);
         var old = Status;
         AssignedTechnicianId = technicianId;
         EventStateMachine.Create(() => Status, status => Status = status).Fire(EventTrigger.Assign);
-        Record(EventAction.Assign, old, null, Priority, actor, clock, null);
+        Record(EventAction.Assign, old, null, Priority, actor, clock, null, historyId);
     }
 
-    public void Reassign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, string? reason = null)
+    public void Reassign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, string? reason = null, Guid? historyId = null)
     {
         RequireDispatcher(actor);
         if (Status is not (EventStatus.Assigned or EventStatus.InProgress or EventStatus.Waiting))
@@ -103,10 +103,10 @@ public sealed class FieldEvent
         OptionalText(reason, EventLimits.Reason);
         var old = AssignedTechnicianId;
         AssignedTechnicianId = technicianId;
-        Record(EventAction.Reassign, Status, old, Priority, actor, clock, reason);
+        Record(EventAction.Reassign, Status, old, Priority, actor, clock, reason, historyId);
     }
 
-    public void Transition(EventActor actor, EventTrigger trigger, TimeProvider clock, string? reason = null)
+    public void Transition(EventActor actor, EventTrigger trigger, TimeProvider clock, string? reason = null, Guid? historyId = null)
     {
         if (trigger == EventTrigger.Assign) throw new InvalidOperationException("Use Assign to set the technician atomically.");
         Require(actor, trigger);
@@ -122,10 +122,10 @@ public sealed class FieldEvent
             EventTrigger.Cancel => EventAction.Cancel,
             _ => throw new ArgumentOutOfRangeException(nameof(trigger))
         };
-        Record(action, old, AssignedTechnicianId, Priority, actor, clock, reason);
+        Record(action, old, AssignedTechnicianId, Priority, actor, clock, reason, historyId);
     }
 
-    public void ChangePriority(EventActor actor, EventPriority priority, TimeProvider clock)
+    public void ChangePriority(EventActor actor, EventPriority priority, TimeProvider clock, Guid? historyId = null)
     {
         RequireDispatcher(actor);
         Active();
@@ -133,29 +133,57 @@ public sealed class FieldEvent
         if (priority == Priority) return;
         var old = Priority;
         Priority = priority;
-        Record(EventAction.ChangePriority, Status, AssignedTechnicianId, old, actor, clock, null);
+        Record(EventAction.ChangePriority, Status, AssignedTechnicianId, old, actor, clock, null, historyId);
     }
 
-    public EventComment AddComment(EventActor actor, string text, TimeProvider clock)
+    public EventComment AddComment(EventActor actor, string text, TimeProvider clock, Guid? historyId = null, Guid? commentId = null)
     {
         Active();
         if (!Human(actor) || (actor.Role != ActorRole.Dispatcher && actor.UserId != AssignedTechnicianId))
             throw new UnauthorizedAccessException("The actor cannot comment on this event.");
         Text(text, EventLimits.Comment);
-        var comment = EventComment.Create(Id, actor.UserId, text, clock.GetUtcNow().ToUniversalTime());
+        var comment = EventComment.Create(Id, actor.UserId, text, clock.GetUtcNow().ToUniversalTime(), commentId);
         comments.Add(comment);
-        Record(EventAction.AddComment, Status, AssignedTechnicianId, Priority, actor, clock, null);
+        Record(EventAction.AddComment, Status, AssignedTechnicianId, Priority, actor, clock, null, historyId);
         return comment;
+    }
+
+    public static string[] AllowedActions(EventStatus status, string? assignee, EventActor actor)
+    {
+        if (!Human(actor)) return [];
+        var actions = EventStateMachine.Create(status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, assignee))
+            .Select(trigger => trigger.ToString()).ToList();
+        if (status is not (EventStatus.Closed or EventStatus.Cancelled))
+        {
+            if (actor.Role == ActorRole.Dispatcher)
+            {
+                actions.Add("ChangePriority");
+                if (status != EventStatus.New) actions.Add("Reassign");
+            }
+            if (actor.Role == ActorRole.Dispatcher || assignee == actor.UserId) actions.Add("AddComment");
+        }
+        return actions.ToArray();
+    }
+
+    public void RecordRequest(EventActor actor, EventAction action, TimeProvider clock, Guid historyId)
+    {
+        var technicianAction = action is EventAction.RequestCreated or EventAction.RequestWithdrawn;
+        var dispatcherAction = action is EventAction.RequestApproved or EventAction.RequestRejected;
+        if (!Human(actor) || !(technicianAction && actor.Role == ActorRole.Technician || dispatcherAction && actor.Role == ActorRole.Dispatcher))
+            throw new UnauthorizedAccessException("The request action is not permitted.");
+        if (action == EventAction.RequestApproved ? Status != EventStatus.Assigned : Status != EventStatus.New || AssignedTechnicianId is not null)
+            throw new InvalidOperationException("The request action is not valid for this event state.");
+        Record(action, Status, AssignedTechnicianId, Priority, actor, clock, null, historyId);
     }
 
     private void Require(EventActor actor, EventTrigger trigger)
     {
-        if (!Authorized(actor, trigger)) throw new UnauthorizedAccessException("The actor cannot perform this event action.");
+        if (!Authorized(actor, trigger, AssignedTechnicianId)) throw new UnauthorizedAccessException("The actor cannot perform this event action.");
         if (!EventStateMachine.Create(Status).CanFire(trigger)) throw new InvalidOperationException("The transition is not allowed in the current state.");
     }
 
-    private bool Authorized(EventActor actor, EventTrigger trigger) => Human(actor) &&
-        (actor.Role == ActorRole.Dispatcher || (actor.UserId == AssignedTechnicianId
+    private static bool Authorized(EventActor actor, EventTrigger trigger, string? assignee) => Human(actor) &&
+        (actor.Role == ActorRole.Dispatcher || (actor.UserId == assignee
             && trigger is EventTrigger.Start or EventTrigger.Wait or EventTrigger.Resume));
 
     private static bool Human(EventActor actor) => actor.IsEnabled && Enum.IsDefined(actor.Role)
@@ -178,12 +206,12 @@ public sealed class FieldEvent
     }
 
     private void Record(EventAction action, EventStatus oldStatus, string? oldAssignee, EventPriority oldPriority,
-        EventActor actor, TimeProvider clock, string? reason)
+        EventActor actor, TimeProvider clock, string? reason, Guid? historyId = null)
     {
         UpdatedAtUtc = clock.GetUtcNow().ToUniversalTime();
         Revision = checked(Revision + 1);
         history.Add(EventHistory.Create(this, action, oldStatus, oldAssignee, oldPriority,
-            AuditActorType.Human, actor.UserId, UpdatedAtUtc, reason));
+            AuditActorType.Human, actor.UserId, UpdatedAtUtc, reason, historyId));
     }
 
     private static void Identifier(string value, int maximum)

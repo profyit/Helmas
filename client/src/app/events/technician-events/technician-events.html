@@ -1,0 +1,38 @@
+<h2>My events</h2>
+<app-event-filters (applied)="store.filter($event)" />
+<button mat-button (click)="store.refresh()" [disabled]="store.loading()">Refresh events</button>
+@if (store.loading()) {
+  <p role="status">Loading events…</p>
+}
+@if (store.error()) {
+  <p role="alert">{{ store.error() }}</p>
+}
+@for (event of store.rows(); track event.id) {
+  <article>
+    <h3>
+      <a [routerLink]="['/technician/events', event.id]">{{ event.title }}</a>
+    </h3>
+    <p>{{ event.status }} · {{ event.priority }} · {{ event.type }}</p>
+    <p>Updated {{ event.updatedAtUtc | date: 'medium' }}</p>
+  </article>
+} @empty {
+  @if (!store.loading() && !store.error()) {
+    <p>No matching assigned events.</p>
+  }
+}
+<nav aria-label="My event pages">
+  <button
+    mat-button
+    (click)="store.page(store.skip() - store.pageSize)"
+    [disabled]="store.skip() === 0 || store.loading()"
+  >
+    Previous events</button
+  ><span>{{ store.total() }} matching events</span
+  ><button
+    mat-button
+    (click)="store.page(store.skip() + store.pageSize)"
+    [disabled]="store.skip() + store.pageSize >= store.total() || store.loading()"
+  >
+    Next events
+  </button>
+</nav>

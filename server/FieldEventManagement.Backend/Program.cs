@@ -72,9 +72,9 @@ app.Use(async (context, next) =>
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account")
-        || context.Request.Path.StartsWithSegments("/api/v1/ingestion"))
+        || context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events"))
     {
-        var maximum = context.Request.Path.StartsWithSegments("/api/v1/ingestion")
+        var maximum = (context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events"))
             ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes
             : context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
         if (context.Request.ContentLength > maximum)
@@ -93,7 +93,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapGrpcHealthChecksService().RequireAuthorization(AuthPolicies.Machine);
 app.MapGrpcService<IngestionGrpcService>();
-app.MapHub<EventHub>("/hubs/events", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Dispatcher);
+app.MapHub<EventHub>("/hubs/events", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Human);
 app.MapCarter();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 if (app.Environment.IsDevelopment())

@@ -29,7 +29,8 @@ public sealed class EventIngestionTests(SqlDatabaseFixture fixture) : IClassFixt
         var inbox = Assert.Single(await database.UserNotifications.Where(value => value.EventId == id).ToListAsync(CancellationToken.None));
         Assert.Equal(NotificationKind.EventCreated, inbox.Kind);
         var work = await database.OutboxMessages.Where(value => value.OperationId == envelope.MessageId).ToListAsync(CancellationToken.None);
-        Assert.Equal(2, work.Count);
+        Assert.Equal(3, work.Count);
+        Assert.Contains(work, value => value.Audience == "technicians-available" && value.WorkKind == OutboxWorkKind.LiveInvalidation);
         Assert.Contains(work, value => value.WorkKind == OutboxWorkKind.LiveInvalidation && value.NotificationId == null);
         Assert.Contains(work, value => value.WorkKind == OutboxWorkKind.NotificationDelivery && value.NotificationId == inbox.Id);
         var retry = await Service().HandleAsync(envelope, fixture.Demo.AgentClientId, CancellationToken.None);
@@ -84,7 +85,7 @@ public sealed class EventIngestionTests(SqlDatabaseFixture fixture) : IClassFixt
         await using var database = fixture.CreateContext();
         Assert.Single(await database.Events.Where(value => value.MessageId == envelope.MessageId).ToListAsync(CancellationToken.None));
         Assert.Single(await database.EventHistory.Where(value => value.EventId == retry.Receipt!.EventId).ToListAsync(CancellationToken.None));
-        Assert.Equal(2, await database.OutboxMessages.CountAsync(value => value.OperationId == envelope.MessageId, CancellationToken.None));
+        Assert.Equal(3, await database.OutboxMessages.CountAsync(value => value.OperationId == envelope.MessageId, CancellationToken.None));
     }
 
     [Fact]

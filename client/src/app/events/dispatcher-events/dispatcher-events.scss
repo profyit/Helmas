@@ -1,5 +1,25 @@
-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-ag-grid-angular { display: block; height: 28rem; width: 100%; }
-nav { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-block: 1rem; }
-time { color: #475569; font-size: 0.875rem; }
-li { margin-block: 0.75rem; }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+ag-grid-angular {
+  display: block;
+  height: 28rem;
+  width: 100%;
+}
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+time {
+  color: #475569;
+  font-size: 0.875rem;
+}
+li {
+  margin-block: 0.75rem;
+}

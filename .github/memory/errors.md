@@ -24,6 +24,31 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Match notification deduplication to command actor scope — 2026-11-27
+
+- Subjects: SQL Server, command receipts, notification uniqueness; paths: Backend
+  workflow coordinator, notification mapping and Phase 5 migration.
+- Cause/impact: receipts allowed the same operation UUID for different actors,
+  but the notification unique index omitted actor scope. Two technicians commenting
+  on different events with the same UUID caused the second command to conflict.
+- Prevention: link command notifications to their unique receipt identity and
+  enforce receipt/recipient/kind uniqueness. Keep ingestion/legacy deduplication
+  in a separate filtered operation/recipient/kind index. Preserve the client UUID
+  for correlation; do not assume UUID randomness replaces scoped uniqueness.
+- Evidence: a real SQL regression failed before the migration and now passes
+  with both actors' receipts/comments/notifications; same-actor replay tests remain.
+
+### Reactive form submission requires its Angular directive — 2026-11-27
+
+- Subjects: Angular Reactive Forms, comment submission; path: event-actions.
+- Cause/impact: a bare form with standalone controls and `(ngSubmit)` lacked a
+  FormGroupDirective. Native submit bypassed the command handler, so no comment
+  HTTP request was made despite service-level tests passing.
+- Prevention: bind a typed FormGroup with `[formGroup]` and test actual template
+  submit events, including success reset and preservation after a conflict.
+- Evidence: component DOM-submit regression and real two-user comment browser
+  acceptance pass; no custom form event infrastructure is used.
+
 ### Refresh validation and redemption can overlap — 2026-11-27
 
 - Subjects: OpenIddict 7.9, SQL Server, concurrent refresh; paths: Backend

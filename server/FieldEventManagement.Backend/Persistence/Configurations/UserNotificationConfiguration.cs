@@ -17,7 +17,9 @@ public sealed class UserNotificationConfiguration : IEntityTypeConfiguration<Use
         builder.Property(x => x.Kind).HasConversion<int>();
         builder.Property(x => x.Title).HasMaxLength(IngestionLimits.Title).IsRequired();
         builder.Property(x => x.Message).HasMaxLength(StorageLimits.NotificationMessage).IsRequired();
-        builder.HasIndex(x => new { x.OperationId, x.UserId, x.Kind }).IsUnique();
+        builder.HasIndex(x => new { x.OperationId, x.UserId, x.Kind }).IsUnique().HasFilter("[CommandReceiptId] IS NULL");
+        builder.HasIndex(x => new { x.CommandReceiptId, x.UserId, x.Kind }).IsUnique().HasFilter("[CommandReceiptId] IS NOT NULL");
+        builder.HasOne<CommandReceipt>().WithMany().HasForeignKey(x => x.CommandReceiptId).HasPrincipalKey(x => x.Id).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.UserId, x.CreatedAtUtc, x.Id });
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FieldEvent>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Restrict);

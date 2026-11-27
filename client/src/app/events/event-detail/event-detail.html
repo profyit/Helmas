@@ -1,13 +1,92 @@
-<a routerLink="/dispatcher/events">Back to events</a>
-@if (error()) { <p role="alert">{{ error() }}</p> }
-@else if (detail(); as value) {
-  <article><h2>{{ value.event.title }}</h2>
+<a [routerLink]="auth.roles().includes('Dispatcher') ? '/dispatcher/events' : '/technician/events'"
+  >Back to events</a
+>
+<button mat-button (click)="refresh()" [disabled]="loading()">Refresh event</button>
+@if (loading()) {
+  <p role="status">Loading event…</p>
+}
+@if (error()) {
+  <p role="alert">{{ error() }}</p>
+}
+@if (detail(); as value) {
+  <article>
+    <h2>{{ value.event.title }}</h2>
     <p>{{ value.event.status }} · {{ value.event.priority }} · {{ value.event.type }}</p>
-    <p>{{ value.description }}</p><p>{{ value.locationLabel }}</p>
-    @if (value.latitude !== null && value.latitude !== undefined) { <p>Coordinates: {{ value.latitude }}, {{ value.longitude }}</p> }
-    <p>Occurred: {{ value.event.occurredAtUtc | date:'medium' }}</p>
-    <h3>Event history</h3><ol aria-label="Event history">
-      @for (entry of history(); track entry.id) { <li>{{ entry.action }} → {{ entry.newStatus }} · {{ entry.actorType }} · {{ entry.createdAtUtc | date:'medium' }}</li> }
-    </ol>
+    <p>{{ value.description }}</p>
+    <p>{{ value.locationLabel }}</p>
+    @if (value.latitude !== null && value.latitude !== undefined) {
+      <p>Coordinates: {{ value.latitude }}, {{ value.longitude }}</p>
+    }
+    <p>Occurred: {{ value.event.occurredAtUtc | date: 'medium' }}</p>
+    <app-event-actions [detail]="value" [loading]="loading()" />
+    <section aria-label="Comments">
+      <h3>Comments</h3>
+      <ol>
+        @for (comment of comments(); track comment.id) {
+          <li>
+            {{ comment.text }} · {{ comment.authorName }} ·
+            {{ comment.createdAtUtc | date: 'medium' }}
+          </li>
+        } @empty {
+          <li>No comments.</li>
+        }
+      </ol>
+      <nav aria-label="Comment pages">
+        <button
+          mat-button
+          (click)="commentPage(commentSkip() - pageSize)"
+          [disabled]="commentSkip() === 0 || loading()"
+        >
+          Previous comments</button
+        ><span>{{ commentTotal() }} comments</span
+        ><button
+          mat-button
+          (click)="commentPage(commentSkip() + pageSize)"
+          [disabled]="commentSkip() + pageSize >= commentTotal() || loading()"
+        >
+          Next comments
+        </button>
+      </nav>
+    </section>
+    <section>
+      <h3>Event history</h3>
+      <ol aria-label="Event history">
+        @for (entry of history(); track entry.id) {
+          <li>
+            {{ entry.action }} → {{ entry.newStatus }} · {{ entry.actorType }} ·
+            {{ entry.actorName ?? entry.actorId }} ·
+            {{ entry.createdAtUtc | date: 'medium' }}
+            @if (entry.oldPriority || entry.newPriority) {
+              <span>Priority {{ entry.oldPriority }} → {{ entry.newPriority }}</span>
+            }
+            @if (entry.oldTechnicianId || entry.newTechnicianId) {
+              <span>Technician {{ entry.oldTechnicianId }} → {{ entry.newTechnicianId }}</span>
+            }
+            @if (entry.reason) {
+              <span>{{ entry.reason }}</span>
+            }
+          </li>
+        }
+      </ol>
+      <nav aria-label="History pages">
+        <button
+          mat-button
+          (click)="historyPage(historySkip() - pageSize)"
+          [disabled]="historySkip() === 0 || loading()"
+        >
+          Previous history</button
+        ><span>{{ historyTotal() }} history entries</span
+        ><button
+          mat-button
+          (click)="historyPage(historySkip() + pageSize)"
+          [disabled]="historySkip() + pageSize >= historyTotal() || loading()"
+        >
+          Next history
+        </button>
+      </nav>
+    </section>
+    @if (auth.roles().includes('Dispatcher')) {
+      <app-assignment-requests [eventId]="value.event.id" />
+    }
   </article>
-} @else { <p role="status">Loading event…</p> }
+}

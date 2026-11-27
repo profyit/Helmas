@@ -16,4 +16,10 @@ export interface HistoryEntry {
   actorType: string;
   actorId: string;
   createdAtUtc: string;
+  oldTechnicianId?: string | null;
+  newTechnicianId?: string | null;
+  oldPriority?: string | null;
+  newPriority?: string | null;
+  reason?: string | null;
+  actorName?: string | null;
 }

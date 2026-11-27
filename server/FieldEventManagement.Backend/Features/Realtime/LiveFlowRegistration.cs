@@ -7,6 +7,10 @@ public static class LiveFlowRegistration
     public static void AddLiveEventFlow(this IServiceCollection services)
     {
         services.AddScoped<EventIngestionService>();
+        services.AddScoped<Workflow.EventCommandService>();
+        services.AddScoped<Workflow.EventWorkflow>();
+        services.AddScoped<Workflow.AssignmentWorkflow>();
+        services.AddScoped<Workflow.WorkflowNotifications>();
         services.AddOptions<IngestionOptions>().BindConfiguration("Ingestion")
             .Validate(value => value.MaxBodyBytes > 0, "Ingestion:MaxBodyBytes must be positive.").ValidateOnStart();
         services.AddOptions<Grpc.AspNetCore.Server.GrpcServiceOptions>().Configure<Microsoft.Extensions.Options.IOptions<IngestionOptions>>(

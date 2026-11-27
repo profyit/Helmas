@@ -1,0 +1,100 @@
+using System.Net;
+using System.Net.Http.Json;
+using FieldEventManagement.Backend.Domain.Events;
+using FieldEventManagement.Backend.Features.Events;
+using FieldEventManagement.Backend.Features.Workflow;
+using Microsoft.EntityFrameworkCore;
+
+namespace FieldEventManagement.Backend.Tests.Integration;
+
+[Trait("Category", "Integration")]
+public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
+{
+    [Fact]
+    public async Task AggregatesCoverAllMatchingPagesAndRejectUnapprovedFilters()
+    {
+        var type = Guid.NewGuid().ToString("N");
+        await using (var database = fixture.Database.CreateContext())
+        {
+            for (var index = 0; index < 31; index++) database.Events.Add(NewEvent(type, index < 11 ? EventPriority.Critical : EventPriority.Normal));
+            await database.SaveChangesAsync(CancellationToken.None);
+        }
+        using var dispatcher = await HumanAsync();
+        var page = await dispatcher.GetFromJsonAsync<EventPage>($"/api/v1/events?type={type}&take=10&skip=10", CancellationToken.None);
+        var summary = await dispatcher.GetFromJsonAsync<SummaryCounts>($"/api/v1/events/summary?type={type}&take=1&skip=30&sort=title", CancellationToken.None);
+        Assert.Equal(10, page!.Items.Length); Assert.Equal(31, page.Total);
+        Assert.Equal(31, summary!.Total); Assert.Equal(11, summary.Critical); Assert.Equal(20, summary.Normal);
+        Assert.NotEqual(default, summary.AsOfUtc);
+        var critical = await dispatcher.GetFromJsonAsync<SummaryCounts>($"/api/v1/events/summary?type={type}&priority=Critical&status=Active", CancellationToken.None);
+        Assert.Equal(11, critical!.Total);
+        foreach (var query in new[] { "status=Unknown", "status=0", "priority=99", "sort=description", "take=101", "skip=-1" })
+        {
+            using var response = await dispatcher.GetAsync("/api/v1/events?" + query, CancellationToken.None);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AvailableSummaryRequestsAndReassignmentEnforceCurrentResourceAccess()
+    {
+        Guid id; string technicianId; string secondId;
+        await using (var database = fixture.Database.CreateContext())
+        {
+            var value = NewEvent(Guid.NewGuid().ToString("N"), EventPriority.Critical); id = value.Id;
+            database.Events.Add(value); await database.SaveChangesAsync(CancellationToken.None);
+            technicianId = (await database.Users.SingleAsync(user => user.Email == fixture.Database.Demo.TechnicianEmail, CancellationToken.None)).Id;
+            secondId = (await database.Users.SingleAsync(user => user.Email == fixture.Database.Demo.SecondTechnicianEmail, CancellationToken.None)).Id;
+        }
+        using var dispatcher = await HumanAsync(); using var technician = await HumanAsync(true);
+        using var privateRead = await technician.GetAsync($"/api/v1/events/{id}", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NotFound, privateRead.StatusCode);
+        var available = await technician.GetFromJsonAsync<AvailablePage>("/api/v1/available-events?take=100", CancellationToken.None);
+        Assert.Contains(available!.Items, item => item.Id == id && item.AllowedActions.Contains("CreateRequest", StringComparer.Ordinal));
+        var raw = await technician.GetStringAsync("/api/v1/available-events?take=100", CancellationToken.None);
+        Assert.DoesNotContain("Private description", raw); Assert.DoesNotContain("Private location", raw);
+        var request = await SubmitAsync(technician, id, EventCommandKind.CreateRequest);
+        var mine = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
+        Assert.Single(mine!.Items); Assert.Equal(technicianId, mine.Items[0].TechnicianId);
+        Assert.Equal(request.ResultId, mine.Items[0].Id);
+        await SubmitAsync(dispatcher, id, EventCommandKind.Assign, technicianId);
+        var own = await technician.GetFromJsonAsync<EventDetail>($"/api/v1/events/{id}", CancellationToken.None);
+        Assert.Equal("Private description", own!.Description);
+        await SubmitAsync(technician, id, EventCommandKind.AddComment, text: "Immutable comment");
+        var comments = await technician.GetFromJsonAsync<CommentPage>($"/api/v1/events/{id}/comments", CancellationToken.None);
+        Assert.Equal(fixture.Database.Demo.TechnicianEmail, Assert.Single(comments!.Items).AuthorName);
+        var history = await technician.GetFromJsonAsync<HistoryPage>($"/api/v1/events/{id}/history", CancellationToken.None);
+        Assert.Contains(history!.Items, entry => entry.ActorName == fixture.Database.Demo.DispatcherEmail);
+        await SubmitAsync(dispatcher, id, EventCommandKind.Reassign, secondId);
+        foreach (var suffix in new[] { "", "/history", "/comments" })
+        {
+            using var denied = await technician.GetAsync($"/api/v1/events/{id}{suffix}", CancellationToken.None);
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+        var ownList = await technician.GetFromJsonAsync<EventPage>("/api/v1/events", CancellationToken.None);
+        Assert.DoesNotContain(ownList!.Items, item => item.Id == id);
+        var inbox = await technician.GetFromJsonAsync<InboxPage>("/api/v1/notifications?take=100", CancellationToken.None);
+        Assert.All(inbox!.Items, item => Assert.Null(item.EventId));
+        var requests = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
+        Assert.Equal("Rejected", Assert.Single(requests!.Items).Status);
+        var workloads = await dispatcher.GetFromJsonAsync<TechnicianPage>("/api/v1/technicians", CancellationToken.None);
+        Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && item.Presence == "Unavailable");
+    }
+    private FieldEvent NewEvent(string type, EventPriority priority) => FieldEvent.Create(
+        new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString(), new string('a', 64), fixture.Database.Demo.AgentClientId),
+        new(type, "Read gate event", "Private description", "Private location", null, null, priority,
+            DateTimeOffset.Parse("2026-11-27T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), TimeProvider.System);
+    private async Task<HttpClient> HumanAsync(bool technician = false)
+    {
+        var browser = fixture.Browser(); var token = await fixture.HumanTokensAsync(browser, technician);
+        browser.DefaultRequestHeaders.Authorization = new("Bearer", token.GetProperty("access_token").GetString()); return browser;
+    }
+    private async Task<CommandResponse> SubmitAsync(HttpClient client, Guid id, EventCommandKind kind, string? technician = null, string? text = null)
+    {
+        await using var database = fixture.Database.CreateContext();
+        var version = (await database.Events.AsNoTracking().SingleAsync(value => value.Id == id, CancellationToken.None)).RowVersion;
+        using var response = await client.PostAsJsonAsync($"/api/v1/events/{id}/commands",
+            new EventCommand(Guid.NewGuid(), Convert.ToBase64String(version), kind, TechnicianId: technician, Text: text), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<CommandResponse>(CancellationToken.None))!;
+    }
+}

@@ -1,0 +1,49 @@
+<form [formGroup]="form" (ngSubmit)="apply()" aria-label="Event filters">
+  <label
+    >State<select aria-label="State" formControlName="status">
+      <option value="Active">Active</option>
+      <option value="">All states</option>
+      <option>New</option>
+      <option>Assigned</option>
+      <option>InProgress</option>
+      <option>Waiting</option>
+      <option>Closed</option>
+      <option>Cancelled</option>
+    </select></label
+  >
+  <label
+    >Priority<select aria-label="Priority" formControlName="priority">
+      <option value="">All priorities</option>
+      <option>Low</option>
+      <option>Normal</option>
+      <option>High</option>
+      <option>Critical</option>
+    </select></label
+  >
+  <label>Search title<input formControlName="search" maxlength="200" /></label>
+  <label>Category<input formControlName="type" maxlength="64" /></label>
+  @if (dispatcher()) {
+    <fieldset>
+      <legend>Assigned technician</legend>
+      <p>{{ selectedTechnician() }}</p>
+      <button mat-button type="button" (click)="chooseTechnician()">Choose technician</button
+      ><button mat-button type="button" (click)="clearTechnician()">All technicians</button>
+    </fieldset>
+  }
+  <label
+    >Sort<select aria-label="Sort" formControlName="sort">
+      <option value="receivedAtUtc">Received</option>
+      <option value="updatedAtUtc">Updated</option>
+      <option value="priority">Priority</option>
+      <option value="status">State</option>
+      <option value="title">Title</option>
+    </select></label
+  >
+  <label
+    >Direction<select aria-label="Direction" formControlName="direction">
+      <option value="desc">Descending</option>
+      <option value="asc">Ascending</option>
+    </select></label
+  >
+  <button mat-stroked-button type="submit">Apply filters</button>
+</form>

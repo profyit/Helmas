@@ -12,16 +12,26 @@ public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recip
     {
         if (row.WorkKind == OutboxWorkKind.LiveInvalidation)
         {
-            if (row.Audience != "dispatchers") throw new InvalidOperationException("Unsupported live audience.");
+            if (row.Audience is not ("dispatchers" or "technicians-available") && row.Audience?.StartsWith("user:", StringComparison.Ordinal) != true)
+                throw new InvalidOperationException("Unsupported live audience.");
             var message = JsonSerializer.Deserialize<EventInvalidation>(row.PayloadJson!) ?? throw new JsonException("Missing invalidation.");
-            var connections = await recipients.EligibleAsync(null, cancellationToken);
+            var target = row.Audience?.StartsWith("user:", StringComparison.Ordinal) == true ? row.Audience["user:".Length..] : null;
+            if (target is not null && message.EventId is { } eventId && !await database.Events.AnyAsync(value => value.Id == eventId
+                && value.AssignedTechnicianId == target, cancellationToken)) return;
+            var connections = await recipients.EligibleAsync(target, cancellationToken, row.Audience == "technicians-available");
             await hub.Clients.Clients(connections).EventInvalidated(message).WaitAsync(cancellationToken);
         }
         else
         {
             var notification = await database.UserNotifications.AsNoTracking().SingleAsync(value => value.Id == row.NotificationId, cancellationToken);
+            var dispatcher = await (from membership in database.UserRoles
+                                    join role in database.Roles on membership.RoleId equals role.Id
+                                    where membership.UserId == notification.UserId && role.NormalizedName == "DISPATCHER"
+                                    select membership.UserId).AnyAsync(cancellationToken);
+            var eventId = dispatcher || await database.Events.AnyAsync(value => value.Id == notification.EventId
+                && value.AssignedTechnicianId == notification.UserId, cancellationToken) ? notification.EventId : null;
             var connections = await recipients.EligibleAsync(notification.UserId, cancellationToken);
-            await hub.Clients.Clients(connections).NotificationReceived(new(notification.Id, notification.EventId,
+            await hub.Clients.Clients(connections).NotificationReceived(new(notification.Id, eventId,
                 notification.Kind.ToString(), notification.Title, notification.Message, notification.CreatedAtUtc)).WaitAsync(cancellationToken);
         }
     }

@@ -6,7 +6,7 @@ using OpenIddict.Abstractions;
 
 namespace FieldEventManagement.Backend.Features.Realtime;
 
-public sealed record EventInvalidation(Guid OperationId, Guid EventId, string Kind);
+public sealed record EventInvalidation(Guid OperationId, Guid? EventId, string Kind);
 public sealed record NotificationMessage(Guid Id, Guid? EventId, string Kind, string Title, string Message, DateTimeOffset CreatedAtUtc);
 public interface IEventClient
 {
@@ -38,12 +38,14 @@ public sealed class EventHub(EventConnections connections) : Hub<IEventClient>
 
 public sealed class LiveRecipients(EventConnections connections, HumanSessions sessions)
 {
-    public async Task<string[]> EligibleAsync(string? userId, CancellationToken cancellationToken)
+    public async Task<string[]> EligibleAsync(string? userId, CancellationToken cancellationToken, bool available = false)
     {
         var eligible = new List<string>();
         foreach (var (id, principal) in connections.Snapshot())
         {
-            if (!principal.IsInRole("Dispatcher") || userId is not null && principal.GetClaim(OpenIddictConstants.Claims.Subject) != userId) continue;
+            if (userId is not null && principal.GetClaim(OpenIddictConstants.Claims.Subject) != userId) continue;
+            if (userId is null && !principal.IsInRole(available ? "Technician" : "Dispatcher")) continue;
+            if (!principal.IsInRole("Dispatcher") && !principal.IsInRole("Technician")) continue;
             // SignalR caches its principal. Revalidate before sends so a revoked/disabled
             // human session cannot keep receiving after an otherwise valid connection.
             if (await sessions.FindEligibleAsync(principal, cancellationToken) is not null) eligible.Add(id);

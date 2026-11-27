@@ -1,0 +1,45 @@
+<h2>Technicians</h2>
+<p>
+  Presence is unavailable until the presence phase is implemented. Assignment is supported while a
+  technician is offline.
+</p>
+<button mat-button (click)="refresh()" [disabled]="loading()">Refresh technicians</button>
+@if (loading()) {
+  <p role="status">Loading technicians…</p>
+}
+@if (error()) {
+  <p role="alert">{{ error() }}</p>
+}
+<table>
+  <caption>
+    Enabled technicians and active workload
+  </caption>
+  <thead>
+    <tr>
+      <th scope="col">Technician</th>
+      <th scope="col">Active events</th>
+      <th scope="col">Presence</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (technician of rows(); track technician.id) {
+      <tr>
+        <td>{{ technician.name }}</td>
+        <td>{{ technician.activeWorkload }}</td>
+        <td>{{ technician.presence }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+<nav aria-label="Technician pages">
+  <button mat-button (click)="page(skip() - pageSize)" [disabled]="skip() === 0 || loading()">
+    Previous technicians</button
+  ><span>{{ total() }} technicians</span
+  ><button
+    mat-button
+    (click)="page(skip() + pageSize)"
+    [disabled]="skip() + pageSize >= total() || loading()"
+  >
+    Next technicians
+  </button>
+</nav>

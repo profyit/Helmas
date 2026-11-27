@@ -15,11 +15,15 @@ import { Observable } from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { CommentPage } from '../model/commentPage';
+// @ts-ignore
 import { EventDetail } from '../model/eventDetail';
 // @ts-ignore
 import { EventPage } from '../model/eventPage';
 // @ts-ignore
 import { HistoryPage } from '../model/historyPage';
+// @ts-ignore
+import { SummaryCounts } from '../model/summaryCounts';
 
 // @ts-ignore
 import { BaseService } from '../api.base.service';
@@ -30,15 +34,40 @@ export interface GetEventRequestParams {
   id: string;
 }
 
+export interface GetEventCommentsRequestParams {
+  id: string;
+  skip?: number;
+  take?: number;
+}
+
 export interface GetEventHistoryRequestParams {
   id: string;
   skip?: number;
   take?: number;
 }
 
+export interface GetEventSummaryRequestParams {
+  skip?: number;
+  take?: number;
+  status?: string;
+  priority?: string;
+  type?: string;
+  technicianId?: string;
+  search?: string;
+  sort?: string;
+  descending?: boolean;
+}
+
 export interface ListEventsRequestParams {
   skip?: number;
   take?: number;
+  status?: string;
+  priority?: string;
+  type?: string;
+  technicianId?: string;
+  search?: string;
+  sort?: string;
+  descending?: boolean;
 }
 
 @Injectable({
@@ -132,6 +161,115 @@ export class EventsService extends BaseService {
     const { basePath, withCredentials } = this.configuration;
     return this.httpClient.request<EventDetail>('get', `${basePath}${localVarPath}`, {
       context: localVarHttpContext,
+      responseType: <any>responseType_,
+      ...(withCredentials ? { withCredentials } : {}),
+      headers: localVarHeaders,
+      observe: observe,
+      ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+      reportProgress: reportProgress,
+    });
+  }
+
+  /**
+   * @endpoint get /api/v1/events/{id}/comments
+   * @param requestParameters
+   * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+   * @param reportProgress flag to report request and response progress.
+   * @param options additional options
+   */
+  public getEventComments(
+    requestParameters: GetEventCommentsRequestParams,
+    observe?: 'body',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<CommentPage>;
+  public getEventComments(
+    requestParameters: GetEventCommentsRequestParams,
+    observe?: 'response',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<HttpResponse<CommentPage>>;
+  public getEventComments(
+    requestParameters: GetEventCommentsRequestParams,
+    observe?: 'events',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<HttpEvent<CommentPage>>;
+  public getEventComments(
+    requestParameters: GetEventCommentsRequestParams,
+    observe: any = 'body',
+    reportProgress: boolean = false,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<any> {
+    const id = requestParameters?.id;
+    if (id === null || id === undefined) {
+      throw new Error('Required parameter id was null or undefined when calling getEventComments.');
+    }
+    const skip = requestParameters?.skip;
+    const take = requestParameters?.take;
+
+    let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'skip',
+      <any>skip,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'take',
+      <any>take,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    let localVarHeaders = this.defaultHeaders;
+
+    const localVarHttpHeaderAcceptSelected: string | undefined =
+      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+    if (localVarHttpHeaderAcceptSelected !== undefined) {
+      localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+    }
+
+    const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+    const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+    let responseType_: 'text' | 'json' | 'blob' = 'json';
+    if (localVarHttpHeaderAcceptSelected) {
+      if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+        responseType_ = 'text';
+      } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+        responseType_ = 'json';
+      } else {
+        responseType_ = 'blob';
+      }
+    }
+
+    let localVarPath = `/api/v1/events/${this.configuration.encodeParam({ name: 'id', value: id, in: 'path', style: 'simple', explode: false, dataType: 'string', dataFormat: 'uuid' })}/comments`;
+    const { basePath, withCredentials } = this.configuration;
+    return this.httpClient.request<CommentPage>('get', `${basePath}${localVarPath}`, {
+      context: localVarHttpContext,
+      params: localVarQueryParameters.toHttpParams(),
       responseType: <any>responseType_,
       ...(withCredentials ? { withCredentials } : {}),
       headers: localVarHeaders,
@@ -251,6 +389,174 @@ export class EventsService extends BaseService {
   }
 
   /**
+   * @endpoint get /api/v1/events/summary
+   * @param requestParameters
+   * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+   * @param reportProgress flag to report request and response progress.
+   * @param options additional options
+   */
+  public getEventSummary(
+    requestParameters?: GetEventSummaryRequestParams,
+    observe?: 'body',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<SummaryCounts>;
+  public getEventSummary(
+    requestParameters?: GetEventSummaryRequestParams,
+    observe?: 'response',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<HttpResponse<SummaryCounts>>;
+  public getEventSummary(
+    requestParameters?: GetEventSummaryRequestParams,
+    observe?: 'events',
+    reportProgress?: boolean,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<HttpEvent<SummaryCounts>>;
+  public getEventSummary(
+    requestParameters?: GetEventSummaryRequestParams,
+    observe: any = 'body',
+    reportProgress: boolean = false,
+    options?: {
+      httpHeaderAccept?: 'application/json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
+  ): Observable<any> {
+    const skip = requestParameters?.skip;
+    const take = requestParameters?.take;
+    const status = requestParameters?.status;
+    const priority = requestParameters?.priority;
+    const type = requestParameters?.type;
+    const technicianId = requestParameters?.technicianId;
+    const search = requestParameters?.search;
+    const sort = requestParameters?.sort;
+    const descending = requestParameters?.descending;
+
+    let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Skip',
+      <any>skip,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Take',
+      <any>take,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Status',
+      <any>status,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Priority',
+      <any>priority,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Type',
+      <any>type,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'TechnicianId',
+      <any>technicianId,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Search',
+      <any>search,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Sort',
+      <any>sort,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Descending',
+      <any>descending,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    let localVarHeaders = this.defaultHeaders;
+
+    const localVarHttpHeaderAcceptSelected: string | undefined =
+      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+    if (localVarHttpHeaderAcceptSelected !== undefined) {
+      localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+    }
+
+    const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+    const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+    let responseType_: 'text' | 'json' | 'blob' = 'json';
+    if (localVarHttpHeaderAcceptSelected) {
+      if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+        responseType_ = 'text';
+      } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+        responseType_ = 'json';
+      } else {
+        responseType_ = 'blob';
+      }
+    }
+
+    let localVarPath = `/api/v1/events/summary`;
+    const { basePath, withCredentials } = this.configuration;
+    return this.httpClient.request<SummaryCounts>('get', `${basePath}${localVarPath}`, {
+      context: localVarHttpContext,
+      params: localVarQueryParameters.toHttpParams(),
+      responseType: <any>responseType_,
+      ...(withCredentials ? { withCredentials } : {}),
+      headers: localVarHeaders,
+      observe: observe,
+      ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+      reportProgress: reportProgress,
+    });
+  }
+
+  /**
    * @endpoint get /api/v1/events
    * @param requestParameters
    * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -299,12 +605,19 @@ export class EventsService extends BaseService {
   ): Observable<any> {
     const skip = requestParameters?.skip;
     const take = requestParameters?.take;
+    const status = requestParameters?.status;
+    const priority = requestParameters?.priority;
+    const type = requestParameters?.type;
+    const technicianId = requestParameters?.technicianId;
+    const search = requestParameters?.search;
+    const sort = requestParameters?.sort;
+    const descending = requestParameters?.descending;
 
     let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
     localVarQueryParameters = this.addToHttpParams(
       localVarQueryParameters,
-      'skip',
+      'Skip',
       <any>skip,
       QueryParamStyle.Form,
       true,
@@ -312,8 +625,64 @@ export class EventsService extends BaseService {
 
     localVarQueryParameters = this.addToHttpParams(
       localVarQueryParameters,
-      'take',
+      'Take',
       <any>take,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Status',
+      <any>status,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Priority',
+      <any>priority,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Type',
+      <any>type,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'TechnicianId',
+      <any>technicianId,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Search',
+      <any>search,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Sort',
+      <any>sort,
+      QueryParamStyle.Form,
+      true,
+    );
+
+    localVarQueryParameters = this.addToHttpParams(
+      localVarQueryParameters,
+      'Descending',
+      <any>descending,
       QueryParamStyle.Form,
       true,
     );

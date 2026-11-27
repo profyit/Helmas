@@ -5,7 +5,7 @@ public enum EventTrigger { Assign = 1, Start, Wait, Resume, Close, Cancel }
 public enum EventPriority { Low = 1, Normal, High, Critical }
 public enum ActorRole { Dispatcher = 1, Technician }
 public enum AuditActorType { Machine = 1, Human }
-public enum EventAction { Created = 1, Assign, Reassign, Start, Wait, Resume, Close, Cancel, ChangePriority, AddComment }
+public enum EventAction { Created = 1, Assign, Reassign, Start, Wait, Resume, Close, Cancel, ChangePriority, AddComment, RequestCreated, RequestApproved, RequestRejected, RequestWithdrawn }
 
 public sealed record EventActor(string UserId, ActorRole Role, bool IsEnabled);
 public sealed record EventOrigin(Guid MessageId, string SourceId, string ExternalEventId, string PayloadHash, string MachineActorId);

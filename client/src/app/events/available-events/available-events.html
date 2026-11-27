@@ -1,0 +1,49 @@
+<h2>Available events</h2>
+<form [formGroup]="searchForm" (ngSubmit)="filter()">
+  <label>Search available titles<input formControlName="title" maxlength="200" /></label
+  ><button mat-button type="submit">Search available events</button>
+</form>
+<p>
+  Request an unassigned event. A dispatcher reviews requests before assignment. Private event
+  details are available after assignment.
+</p>
+<button mat-button (click)="refresh()" [disabled]="loading()">Refresh available events</button>
+@if (loading()) {
+  <p role="status">Loading available events…</p>
+}
+@if (error()) {
+  <p role="alert">{{ error() }}</p>
+}
+@for (event of rows(); track event.id) {
+  <article>
+    <h3>{{ event.title }}</h3>
+    <p>{{ event.priority }} · {{ event.type }}</p>
+    @if (event.allowedActions.includes('CreateRequest')) {
+      <button
+        mat-stroked-button
+        (click)="request(event)"
+        [disabled]="commands.busy() || commands.hasPending()"
+      >
+        Request assignment
+      </button>
+    } @else {
+      <p>Request pending</p>
+    }
+  </article>
+} @empty {
+  @if (!loading() && !error()) {
+    <p>No available events.</p>
+  }
+}
+<nav aria-label="Available event pages">
+  <button mat-button (click)="page(skip() - pageSize)" [disabled]="skip() === 0 || loading()">
+    Previous available events</button
+  ><span>{{ total() }} available</span
+  ><button
+    mat-button
+    (click)="page(skip() + pageSize)"
+    [disabled]="skip() + pageSize >= total() || loading()"
+  >
+    Next available events
+  </button>
+</nav>

@@ -1,73 +1,79 @@
-import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { describe, beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { provideApi } from '@app/api/generated/provide-api';
+import { AuthService } from '@app/authentication/auth.service';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EventStore } from './event-store';
-import type { EventSummary } from '@app/api/generated/model/eventSummary';
 
-const event: EventSummary = { id: 'event-one', title: 'Pump', type: 'alarm', status: 'New', priority: 'Normal',
-  occurredAtUtc: '2026-11-27T10:00:00Z', receivedAtUtc: '2026-11-27T10:00:01Z', updatedAtUtc: '2026-11-27T10:00:01Z', version: 'AAAA' };
-
-describe('dispatcher event state', () => {
-  const notice = vi.fn();
+describe('role-aware event state', () => {
   let http: HttpTestingController;
   let store: EventStore;
   beforeEach(() => {
-    notice.mockClear();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideApi('https://api.tests.localhost'),
-      EventStore, { provide: MatSnackBar, useValue: { open: notice } }] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideApi('https://api.tests.localhost'),
+        EventStore,
+        { provide: AuthService, useValue: { roles: signal(['Dispatcher']) } },
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(EventStore);
   });
-  afterEach(() => { http.verify(); });
-
-  it('cancels older snapshots when a live invalidation or page change arrives', () => {
+  afterEach(() => {
+    http.verify();
+  });
+  function flush(total = 30): void {
+    http
+      .expectOne((request) => request.url.endsWith('/events'))
+      .flush({ items: [], total, skip: 25, take: 25 });
+    http
+      .expectOne((request) => request.url.endsWith('/summary'))
+      .flush({ total, asOfUtc: '2026-11-27T10:00:00Z' });
+  }
+  it('cancels older pages and refreshes server aggregates using identical filters', () => {
     store.refresh();
     const stale = http.match(() => true);
+    store.filter({ priority: 'Critical', search: 'Pump' });
     expect(stale).toHaveLength(2);
+    expect(stale.every((request) => request.cancelled)).toBe(true);
+    const filtered = http.match(
+      (request) =>
+        request.params.get('Priority') === 'Critical' && request.params.get('Search') === 'Pump',
+    );
+    expect(filtered).toHaveLength(2);
+    for (const request of filtered)
+      request.flush(
+        request.request.url.endsWith('/summary') ? { total: 40 } : { items: [], total: 40 },
+      );
     store.page(25);
-    expect(stale.every(request => request.cancelled)).toBe(true);
-    http.expectOne(request => request.url.endsWith('/events')).flush({ items: [event], total: 30, skip: 25, take: 25 });
-    http.expectOne(request => request.url.endsWith('/notifications')).flush({ items: [], total: 0, skip: 0, take: 25 });
-    expect(store.rows()).toEqual([event]);
+    flush(40);
     expect(store.skip()).toBe(25);
-    expect(store.total()).toBe(30);
-    expect(store.loading()).toBe(false);
+    expect(store.total()).toBe(40);
+    expect(store.summary()?.total).toBe(40);
   });
-
-  it('reconciles notifications through the authorized inbox and suppresses duplicate notices', () => {
-    const inbox = { id: 'notification-one', eventId: event.id, title: 'New event', message: 'A new field event is available.', kind: 'EventCreated', createdAtUtc: event.receivedAtUtc };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      store.notification(inbox.id);
-      http.expectOne(request => request.url.endsWith('/events')).flush({ items: [event], total: 1, skip: 0, take: 25 });
-      http.expectOne(request => request.url.endsWith('/notifications')).flush({ items: [inbox], total: 1, skip: 0, take: 25 });
-      expect(notice).toHaveBeenCalledTimes(1);
-    }
-    expect(store.inbox()).toEqual([inbox]);
-  });
-
-  it('clears private data and cancels pending reads when the session ends', () => {
+  it('clears private data and cancels reads when the session ends', () => {
     store.refresh();
     const pending = http.match(() => true);
     store.clear();
-    expect(pending.every(request => request.cancelled)).toBe(true);
+    expect(pending.every((request) => request.cancelled)).toBe(true);
     expect(store.rows()).toEqual([]);
-    expect(store.inbox()).toEqual([]);
+    expect(store.summary()).toBeNull();
     expect(store.loading()).toBe(false);
   });
-
-  it('reports read failures and permits an explicit retry without stale overwrites', () => {
+  it('reports failures and retries without allowing stale responses', () => {
     store.refresh();
-    const inbox = http.expectOne(request => request.url.endsWith('/notifications'));
-    http.expectOne(request => request.url.endsWith('/events')).flush({}, { status: 503, statusText: 'Unavailable' });
-    expect(inbox.cancelled).toBe(true);
+    const summary = http.expectOne((request) => request.url.endsWith('/summary'));
+    http
+      .expectOne((request) => request.url.endsWith('/events'))
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(summary.cancelled).toBe(true);
     expect(store.error()).toContain('Retry');
-    expect(store.loading()).toBe(false);
     store.refresh();
-    http.expectOne(request => request.url.endsWith('/events')).flush({ items: [], total: 0, skip: 0, take: 25 });
-    http.expectOne(request => request.url.endsWith('/notifications')).flush({ items: [], total: 0, skip: 0, take: 25 });
+    flush();
     expect(store.error()).toBe('');
   });
 });

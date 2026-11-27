@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 2.1 — Phase 4 Backend ingestion and live dispatcher flow
+**Version:** 2.2 — Phase 5 role workflows and durable business commands
 
 **Date:** 27 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -148,16 +148,10 @@ Use CancellationToken, TimeProvider, async SQL/HTTP/gRPC I/O, BackgroundService,
 | `GET /api/v1/events` | Human | Role-filtered event listing (dispatcher all, technician own) |
 | `GET /api/v1/events/summary` | Dispatcher | Server-computed totals for the authorized filtered event set, independent of paging |
 | `GET /api/v1/events/{id}` and `/history`, `/comments` | Human + resource access | Details, audit history, comments |
-| `POST /api/v1/events/{id}/assign`, `/reassign` | Dispatcher | Set/change assignee, history + notifications |
-| `POST /api/v1/events/{id}/status` | Human + allowed trigger | Start/wait/resume/close/cancel |
-| `POST /api/v1/events/{id}/priority` | Dispatcher | Update priority |
-| `POST /api/v1/events/{id}/comments` | Human + active resource access | Append comment |
-| `GET /api/v1/events/available` | Technician | Minimal summaries for claiming only |
-| `POST /api/v1/events/{id}/requests` | Technician | Request assignment |
-| `GET /api/v1/assignment-requests` | Human | Dispatcher all or own requests |
-| `POST /api/v1/assignment-requests/{id}/approve`, `/reject` | Dispatcher | Decide request |
-| `POST /api/v1/assignment-requests/{id}/withdraw` | Request owner | Withdraw pending request |
-| `GET /api/v1/technicians` and `/{id}/events` | Dispatcher | Presence and workload |
+| `POST /api/v1/events/{id}/commands` | Human + command/resource authorization | Assign/reassign, transition, priority, comment, request/create/approve/reject/withdraw; operation ID and expected versions required |
+| `GET /api/v1/available-events` | Technician | Minimal unassigned summaries and request availability only |
+| `GET /api/v1/assignment-requests` | Human | Dispatcher all or own requests; bounded status/event filters |
+| `GET /api/v1/technicians` | Dispatcher | Enabled technicians, active workload and explicit unavailable presence |
 | `GET /api/v1/notifications` | Human | Own inbox |
 | `POST /api/v1/notifications/{id}/ack`, `/read` | Owner | Device receipt (user-level) and user read state separately |
 | `POST /api/v1/push/subscriptions`, `DELETE .../{id}` | Human + ownership | Device subscription management |
@@ -165,6 +159,57 @@ Use CancellationToken, TimeProvider, async SQL/HTTP/gRPC I/O, BackgroundService,
 | OIDC discovery/authorize/token/logout | Registered clients | Standard identity flows; use library endpoints |
 
 List responses have page items + total count and bounded page size (default 25/max 100). Mutating current event status/assignee/priority requests carry expected event version (base64 rowversion); mismatch returns 409 and current authorized version or asks client to refetch. Comment append requires current access and active event and checks event version in transaction (touch/update event revision or equivalent concurrency guard); authorization cannot race with reassignment. Request decisions validate claim and event versions together. Assignment endpoints set status with domain rules, not arbitrary direct status assignment. Validation 400; missing/invalid token 401; forbidden role 403; inaccessible resource 404; domain/identity/concurrency conflict 409; transient availability 503; source throttling 429. Avoid revealing resource existence to unauthorized technician. Create APIs return 201 or 202 as appropriate; idempotent backend ingestion returns 200 on duplicate, 201 on new. Error contract uses machine-readable codes and correlation ID, no stack traces.
+
+### Implemented Phase 5 workflow contract
+
+The generated OpenAPI contract is the executable route owner. A single typed
+`SubmitEventCommand` HTTP operation replaces the earlier representative separate
+mutation routes. Its enum selects focused event/request workflows; the common
+coordinator owns authorization, version checks, transaction and durable replay.
+This keeps the operation receipt policy in one place without a custom command bus
+or dispatcher framework. `Text` holds an immutable comment or optional transition/
+reassignment reason. Unused command fields are rejected. Result DTOs contain only
+the event/result identifiers and completion code; clients refetch current data.
+
+`CommandReceipts` are keyed by actor/operation ID. The hash covers event ID, kind,
+all inputs and expected versions. Completed identical replays return the stored
+safe result before checking stale versions, after checking current resource
+access; different input returns 409. Each retry uses a fresh scoped context and
+transaction. History, request/comment, inbox, live work and receipt commit together.
+Identifiers are allocated before EF execution-strategy retries. SQL rowversions
+fence event ownership and pending request decisions; approval records assignment
+and decision, resolves other pending requests, and direct assignment/cancellation
+also resolve them. The Phase 5 `ScopeWorkflowNotificationsToCommandReceipts`
+migration adds an alternate receipt ID and nullable notification FK. Commands use
+that receipt/recipient/kind uniqueness; ingestion and legacy rows retain a filtered
+operation/recipient/kind unique index. This matches the actor scope of client
+operation IDs and avoids cross-actor false conflicts. Original operation IDs
+remain in receipts, notifications and outbox work for correlation. IDs are
+allocated before retry; SQL `NEWID()` backfills existing receipt IDs during upgrade.
+The composite actor/operation receipt primary key remains unchanged. No old rows
+are deleted or reassigned. Down migration cannot restore the former global unique
+constraint after conflicting cross-actor operation IDs have been recorded; inspect
+compatibility and use a forward correction rather than deleting business data.
+The mappings use EF's documented [foreign/principal key support](https://learn.microsoft.com/en-us/ef/core/modeling/relationships/foreign-and-principal-keys)
+and standard [migration workflow](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing).
+
+Read APIs use bounded no-tracking projections, including readable human authors in comments/history. Technician detail/history/comments
+join current ownership; available responses expose only ID/title/type/priority/
+version/allowed actions, with a bounded title search. Request lists reveal only the caller's own requests to
+technicians. Old notification links are redacted after access loss, including at
+live dispatch. Generic available invalidations contain no event ID. Dispatcher
+summary and grid use the same allowlisted filters; `Active` excludes terminal
+states. Summary ignores paging/sort and reports query-start `asOfUtc`. Separate
+requests can observe concurrent changes and are not a shared database snapshot.
+
+Angular lazy role workspaces use generated API contracts, backend allowed actions,
+versioned commands, confirmation dialogs, paged named-technician selection for assignment/filtering, bounded lists/history/comments, immutable
+comments, explicit read failures and retries, and conflict refresh. An unconfirmed
+command blocks new commands and retries the original operation ID/input. No private
+business data or pending command is persisted locally. Reassignment clears the old
+technician's detail after the authoritative access check. Presence remains explicitly
+unavailable; assignment to a disconnected technician is supported. Phase 6 owns
+ACK, presence and push. Verification is recorded in plan section 6.9.
 
 ### Implemented Phase 4 ingestion and dispatcher flow
 
@@ -192,14 +237,14 @@ List responses have page items + total count and bounded page size (default 25/m
 - Dispatcher list/detail/history APIs use server authorization, stable order,
   no-tracking reads, bounded offset paging and opaque Base64 rowversion. Inbox
   reads select the authenticated human only. Rows and counts may observe concurrent
-  commits; this page is not a global aggregate/snapshot contract. Phase 5 owns
-  server filters/sorting/summary semantics and technician resource reads.
+  commits; this page is not a global aggregate/snapshot contract. Phase 5 adds
+  server filters/sorting/summary semantics and technician resource reads above.
 - The Angular dispatcher feature is lazy, with named component folders and
   external templates/styles, AG Grid Community stable IDs, keyboard detail access,
   a signal store, Material snackbar and real SignalR. Listener setup precedes
   snapshot; invalidations cancel older reads and reconnect fetches list/inbox.
   Notice history is bounded and session end clears private state/cancels work.
-  Detail/history are authoritative read-only views until Phase 5 mutations.
+  Phase 4 established authoritative detail/history reads; Phase 5 adds the guarded mutations described above.
 - Native OpenAPI 3.0 with strict numeric JSON produces the committed contract for
   pinned Generator 7.27.0/Angular 22. Standard configuration/supporting-file filters
   and organize-imports formatting produce the SDK; no custom generator/templates.
@@ -398,6 +443,7 @@ erDiagram
   USER_NOTIFICATIONS ||--o{ NOTIFICATION_DELIVERIES : attempts
   PUSH_SUBSCRIPTIONS ||--o{ NOTIFICATION_DELIVERIES : targets
   USERS ||--o{ COMMAND_RECEIPTS : performs
+  COMMAND_RECEIPTS o|--o{ USER_NOTIFICATIONS : deduplicates
   USERS ||--o{ PUSH_SESSION_BINDINGS : authenticates
   PUSH_SUBSCRIPTIONS ||--o{ PUSH_SESSION_BINDINGS : eligible_via
 ```
@@ -412,11 +458,11 @@ Identity/OpenIddict tables omitted from simplified ERD. Assignee nullable; audit
 | EventHistory | Id, EventId FK, action, old/new state, old/new assignment/priority where relevant, actor type/id, timestamp, reason optional; index (EventId, timestamp, Id); append-only |
 | EventComments | Id, EventId, AuthorUserId, Text (bounded), CreatedAt; append-only, index (EventId, CreatedAt) |
 | AssignmentRequests | Id, EventId, TechnicianId, Status, RequestedAt, DecidedAt/By, RowVersion; filtered unique pending (EventId, TechnicianId), index (Status, RequestedAt) |
-| UserNotifications | Id, recipient UserId, EventId nullable, Kind, safe title/message, business operation ID, CreatedAt, AcknowledgedAt, ReadAt; unique (OperationId, UserId, Kind), inbox index (UserId, CreatedAt) |
+| UserNotifications | Id, recipient UserId, EventId nullable, Kind, safe title/message, business operation ID, nullable CommandReceiptId, CreatedAt, AcknowledgedAt, ReadAt; unique (CommandReceiptId, UserId, Kind) for commands and (OperationId, UserId, Kind) for ingestion/legacy rows using complementary filtered indexes; inbox index (UserId, CreatedAt) |
 | OutboxMessages | Id, WorkKind (NotificationDelivery or LiveInvalidation), nullable NotificationId FK (unique when non-null), OperationId, safe invalidation payload/audience for live work, stage, Attempts, NextAttemptAt, lease owner/expiry, last error, processed timestamp, concurrency token; due work index |
 | PushSubscriptions | Id, UserId, device ID, endpoint URI, endpoint hash unique, p256dh/auth, enabled, created/updated timestamp; protect capability URL and keys, index UserId |
 | NotificationDeliveries | Id, NotificationId, SubscriptionId, stage, attempt count, next attempt, last error, provider acceptance timestamp, lease; unique (NotificationId, SubscriptionId) |
-| CommandReceipts | ActorUserId + OperationId unique, command kind/target, canonical request hash, safe result/created IDs, CompletedAt; committed with the command and retained for demo lifetime |
+| CommandReceipts | ActorUserId + OperationId primary key, Id alternate key for notification FKs, command kind/target, canonical request hash, safe result/created IDs, CompletedAt; committed with the command and retained for demo lifetime |
 | PushSessionBindings | SubscriptionId + server-validated SessionId unique, UserId, active/revoked timestamps; FK to subscription and indexed by session; session identity derived from authentication, never an arbitrary device ID |
 
 SQL uses `datetimeoffset(7)` UTC, FK restrictions to retain audit history, max lengths and no broad domain cascade deletion. Framework-owned Identity/OpenIddict relationships retain their normal conventions. Use deterministic order for pagination and audit (timestamp + ID). Event rowversion is opaque bytes, not a numeric sequence; don't parse as a JS number or compare Base64 lexically. UI re-fetches authoritative state and fences stale responses.
@@ -676,4 +722,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–4 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, business-flow acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–5 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, Phase 6 push acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

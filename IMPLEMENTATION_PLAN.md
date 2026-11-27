@@ -48,7 +48,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Human/machine/source authentication and authorization | Phase 2 issuer, Angular UI, session, source and live transport verification; section 6.6 |
 | ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
 | ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
-| ❌ | Dispatcher/technician business workflows | Phase 5 |
+| ✅ | Dispatcher/technician business workflows | Phase 5; verification in section 6.9 |
 | ❌ | Complete ACK/push delivery and presence | Phase 6; initial inbox/outbox and dispatcher live delivery implemented in Phase 4 |
 | ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
 
@@ -276,16 +276,16 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Gate: ✅ passed scoped Phase 4 acceptance (section 6.8)** Playwright authenticates dispatcher and sends event through external Agent endpoint, sees row and notification without manual refresh, asserts SQL via API/integration; repeat using both internal transports, verify duplicate and outage recovery. P0 checkpoint recorded in section 6.8; Git commit/tag remains user-controlled. No later phase may regress it.
 
-### ❌ Phase 5 — Complete dispatcher and technician workflows (P1)
+### ✅ Phase 5 — Complete dispatcher and technician workflows (P1)
 
-1. ❌ Extend Phase 4 list/detail/history with role-specific filters, sort allowlist, paging and projection (`AsNoTracking`). Dispatcher can view all active/closed events and technician list with current assigned workload; technician lists/details only own events. Separate minimal available summary listing for claim requests. Implement dispatcher `GET /api/v1/events/summary` with server-computed aggregates and `asOfUtc` under the architecture's filter/snapshot contract; never derive global counts from one page. Return base64 rowversion/version; status/assign/priority operations use concurrency token. Server validates authorization and domain invariants, conflict -> 409 and UI refresh. Full live presence is Phase 6; use explicit unavailable state until then, not fabricated online/offline values.
-2. ❌ Implement assign/reassign, status start/wait/resume/close/cancel, priority change and comment slices. Dispatcher assigns any enabled technician regardless of connection, reassigns active event preserving state, closes from InProgress, cancels any active state. Technician starts/waits/resumes own assigned event and comments; dispatcher can also operate active workflow. Use domain methods; persist event, history, notifications and outbox together. Reassignment sends generic removal notice to old tech and assignment notice to new tech; old tech loses access immediately. Comments are immutable, append-only. Every mutation checks current ownership, including concurrency races.
-3. ❌ Implement claim request lifecycle Pending/Approved/Rejected/Withdrawn; unassigned New only, unique pending per technician+event; dispatcher approves atomically with assignment and rejects other pending requests; direct assignment also rejects pending requests; cancellation resolves requests. Recheck New state/rowversion in transaction. No double winner in race. Technician can withdraw own pending request. Avoid exposing description/location/other tech identities to available summary users.
-4. ❌ Implement notification audience matrix in architecture, including generic available-list invalidation on assignment/approved claim, New-event cancellation and shareable summary changes for all authorized technicians. Persist history with actor, time, action, previous/next state, old/new assignee/priority where appropriate. Use consistent authorization on each path, including notification deep links. Carry client OperationId through each business command and implement CommandReceipts atomically with its history/inbox/outbox. Reuse the operation identity on retry, return the original safe authorized result, reject changed-input reuse and verify uncertain commits using a fresh context. Generate IDs outside retry delegates; do not emit duplicate notifications or reapply stale-version checks to completed replays. Retain receipts for the demo lifetime and test concurrent identical operations and loss of the successful response.
-5. ❌ Implement dispatcher pages: metrics from the server summary contract (refresh with the grid, with explicit cross-request snapshot semantics), active events grid with sort/filter/page, event detail/history/comments, assignment dialog (online status informational once Phase 6 supplies presence), priority actions, requests panel, technicians list and workload. Technician: mobile-first assigned cards, details/history, permitted status actions, comments, available summary and requests, notification inbox. No mock business screens in final.
-6. ❌ Implement route-level lazy loading, auth/role guards, route resolver or store loading/error states, confirmed dangerous actions and accessible controls. Use backend allowed actions for UX only; server remains authoritative. Version conflicts show error and refresh, no silent overwrite.
+1. ✅ Extend Phase 4 list/detail/history with role-specific filters, sort allowlist, paging and projection (`AsNoTracking`). Dispatcher can view all active/closed events and technician list with current assigned workload; technician lists/details only own events. Separate minimal available summary listing for claim requests. Implement dispatcher `GET /api/v1/events/summary` with server-computed aggregates and `asOfUtc` under the architecture's filter/snapshot contract; never derive global counts from one page. Return base64 rowversion/version; status/assign/priority operations use concurrency token. Server validates authorization and domain invariants, conflict -> 409 and UI refresh. Full live presence is Phase 6; use explicit unavailable state until then, not fabricated online/offline values.
+2. ✅ Implement assign/reassign, status start/wait/resume/close/cancel, priority change and comment slices. Dispatcher assigns any enabled technician regardless of connection, reassigns active event preserving state, closes from InProgress, cancels any active state. Technician starts/waits/resumes own assigned event and comments; dispatcher can also operate active workflow. Use domain methods; persist event, history, notifications and outbox together. Reassignment sends generic removal notice to old tech and assignment notice to new tech; old tech loses access immediately. Comments are immutable, append-only. Every mutation checks current ownership, including concurrency races.
+3. ✅ Implement claim request lifecycle Pending/Approved/Rejected/Withdrawn; unassigned New only, unique pending per technician+event; dispatcher approves atomically with assignment and rejects other pending requests; direct assignment also rejects pending requests; cancellation resolves requests. Recheck New state/rowversion in transaction. No double winner in race. Technician can withdraw own pending request. Avoid exposing description/location/other tech identities to available summary users.
+4. ✅ Implement notification audience matrix in architecture, including generic available-list invalidation on assignment/approved claim, New-event cancellation and shareable summary changes for all authorized technicians. Persist history with actor, time, action, previous/next state, old/new assignee/priority where appropriate. Use consistent authorization on each path, including notification deep links. Carry client OperationId through each business command and implement CommandReceipts atomically with its history/inbox/outbox. Reuse the operation identity on retry, return the original safe authorized result, reject changed-input reuse and verify uncertain commits using a fresh context. Generate IDs outside retry delegates; do not emit duplicate notifications or reapply stale-version checks to completed replays. Retain receipts for the demo lifetime and test concurrent identical operations and loss of the successful response.
+5. ✅ Implement dispatcher pages: metrics from the server summary contract (refresh with the grid, with explicit cross-request snapshot semantics), active events grid with sort/filter/page, event detail/history/comments, assignment dialog (online status informational once Phase 6 supplies presence), priority actions, requests panel, technicians list and workload. Technician: mobile-first assigned cards, details/history, permitted status actions, comments, available summary and requests, notification inbox. No mock business screens in final.
+6. ✅ Implement route-level lazy loading, auth/role guards, route resolver or store loading/error states, confirmed dangerous actions and accessible controls. Use backend allowed actions for UX only; server remains authoritative. Version conflicts show error and refresh, no silent overwrite.
 
-**Gate: ❌ pending full acceptance** two roles and at least two technicians participate in real assignment -> work -> wait/resume -> comment -> reassign -> close; old tech cannot access after reassignment; assignment to a disconnected technician succeeds; request approval race yields one winner; history and UI update without manual reload, including changes with no personal notification recipients and removal from other technicians' available lists. Include cancel, priority and request reject/withdraw tests, mutation lost-response/uncertain-commit recovery, operation-key conflict and aggregates across multiple pages/filters. Actual presence reporting and disconnected-user push acceptance are Phase 6.
+**Gate: ✅ passed — 27 November 2026; evidence in section 6.9.** two roles and at least two technicians participate in real assignment -> work -> wait/resume -> comment -> reassign -> close; old tech cannot access after reassignment; assignment to a disconnected technician succeeds; request approval race yields one winner; history and UI update without manual reload, including changes with no personal notification recipients and removal from other technicians' available lists. Include cancel, priority and request reject/withdraw tests, mutation lost-response/uncertain-commit recovery, operation-key conflict and aggregates across multiple pages/filters. Actual presence reporting and disconnected-user push acceptance are Phase 6.
 
 ### ❌ Phase 6 — Notification delivery, presence and Web Push (P1)
 
@@ -331,10 +331,10 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A07 | ✅ Passed Phase 3 | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
 | A08 | ✅ Passed Phases 2–4 | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
 | A09 | ❌ Pending | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
-| A10 | ❌ Pending | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
-| A11 | ❌ Pending | Assign disconnected tech, start/wait/resume, comments, priority, reassign, close/cancel | Correct allowed triggers, role checks, audit history and live updates |
-| A12 | ❌ Pending | Concurrent assignment/status update or claim approval | One winner, conflict returned; no inconsistent history/outbox |
-| A13 | ✅ Phase 4 ingestion; ❌ Phase 5 mutations | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
+| A10 | ✅ Phase 5 REST/hub access; ❌ Phase 6 push | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
+| A11 | ✅ Passed Phase 5 | Assign disconnected tech, start/wait/resume, comments, priority, reassign, close/cancel | Correct allowed triggers, role checks, audit history and live updates |
+| A12 | ✅ Passed Phase 5 | Concurrent assignment/status update or claim approval | One winner, conflict returned; no inconsistent history/outbox |
+| A13 | ✅ Passed Phases 4–5 | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
 | A14 | ✅ Phase 4 fenced work/client dedup; ❌ Phase 6 ACK stages | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
 | A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
 | A16 | ✅ Phase 4 reconnect; ❌ Phase 6 presence | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
@@ -344,12 +344,12 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A20 | ❌ Pending | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
 | A21 | ❌ Pending | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
 | A22 | ❌ Pending | Invalid transition matrix | Every state × trigger checked; terminal states immutable |
-| A23 | ❌ Pending | Business command commits but response/commit acknowledgement is lost; identical concurrent retry; changed payload; caller subsequently loses access | One command/history/notification outcome and original authorized result on identical replay; changed-input key reuse conflicts; receipt never bypasses current access; stable IDs and committed-receipt verification |
+| A23 | ✅ Passed Phase 5 | Business command commits but response/commit acknowledgement is lost; identical concurrent retry; changed payload; caller subsequently loses access | One command/history/notification outcome and original authorized result on identical replay; changed-input key reuse conflicts; receipt never bypasses current access; stable IDs and committed-receipt verification |
 | A24 | ❌ Pending | ACK arrives before SignalR send returns/bookkeeping; worker crashes before send or after send | Eligibility already durable; early ACK preserved; fenced bookkeeping cannot regress completion; restart recovers and does not schedule push after committed ACK |
 | A25 | ✅ Passed Phase 3 contracts | Canonical vectors through REST and protobuf, including omission/null, Unicode, case and time/coordinate precision | Equal accepted business payloads hash equally; defined differences conflict; unsupported schema/precision rejected; edited event state does not change original fingerprint |
-| A26 | ❌ Pending | Multiple technician available lists open; assignment, approved claim, cancellation and shareable summary update | Every affected available list refreshes without reload or private event-data exposure; no personal push solely for list invalidation |
+| A26 | ✅ Passed Phase 5 | Multiple technician available lists open; assignment, approved claim, cancellation and shareable summary update | Every affected available list refreshes without reload or private event-data exposure; no personal push solely for list invalidation |
 | A27 | ❌ Pending | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
-| A28 | ❌ Pending | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
+| A28 | ✅ Passed Phase 5 | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
 | A29 | ✅ Passed Phase 3 | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
 | A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
 | A31 | ❌ Pending | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
@@ -866,7 +866,67 @@ custom templates, handwritten generated code, runner or analyzer suppression.
 The repeatable PowerShell source simulator preserves its public JSON fixture and
 reads the API key only from caller environment. No volumes/data were reset.
 
-Next: **❌ Phase 5 — complete dispatcher and technician workflows**.
+Phase 4 handoff target was Phase 5; completion is recorded in section 6.9.
+
+## 6.9 Phase 5 role workflows and verification — 27 November 2026
+
+**Status: ✅ implemented and gate passed.** Canonical behavior and the updated
+HTTP surface are in [architecture](ARCHITECTURE.md#implemented-phase-5-workflow-contract).
+
+Completed role-filtered reads, bounded search/sort/paging, server dashboard
+aggregates, readable audit/comment authors, enabled technician workloads,
+assignment/reassignment, all permitted state transitions, priority and immutable
+comments. Request create/approve/reject/withdraw is transactional; direct assignment
+and cancellation resolve pending requests. Technician available summaries and
+request lists expose only their approved limited/own fields. Presence explicitly
+reports unavailable; real presence/ACK/push remain Phase 6.
+
+Angular has lazy role workspaces, mobile technician cards, dispatcher grid/totals,
+shared details/history/comments, paged named technician selection for assignment
+and filtering, available-title search, request decisions and persistent inbox
+reads. Standard typed Reactive Forms, Material dialogs, generated API services,
+external component HTML/SCSS, aliases, cancellable reads and server allowed actions
+are used. Conflicts refresh authoritative data and retain a comment draft after a
+successful read; unknown command outcomes block new actions and retry the original
+operation ID/input. Private client state and pending commands stay in memory and
+clear on session end. Browser reload does not persist a pending command queue.
+
+Command receipts commit with history/comments/requests, inbox and separate live
+outbox work. Completed replays precede stale-version checks and recheck access.
+IDs are allocated before EF retries. The standard EF migration
+`20261127203700_ScopeWorkflowNotificationsToCommandReceipts` preserves existing
+rows, adds receipt identity/FK scope for notification deduplication and keeps the
+ingestion/legacy filtered index. A real SQL regression first demonstrated a false
+conflict when two actors reused one UUID; both now succeed independently. The
+migration upgrade test starts at the actual preceding schema with stored receipts,
+inbox and accounts and verifies preservation and repeat startup. Reversion limits
+for the former global index are documented in the architecture; no data is deleted
+to make migration or initialization succeed.
+
+| Verification gate | Result / evidence |
+|---|---|
+| Native .NET build, Roslyn and format | ✅ Release build/test has no compiler/analyzer warnings or errors; `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` passes |
+| .NET suites | ✅ `dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --no-restore --logger trx`: **269 passed**, Agent 97 + Backend 172; no skips |
+| Angular strict gates | ✅ `npm run verify --prefix client`: lint, application/tooling types, **21 unit/component tests** and production build pass under existing budgets |
+| SQL atomicity/concurrency | ✅ Assignment/work/wait/resume/comment/reassignment/closure; approval-vs-approval and approval-vs-direct-assignment yield one winner; withdrawal/rejection/cancellation, stale tokens, rollback before commit and immutable comments verified against SQL Server |
+| Operation recovery | ✅ Eight concurrent identical commands return one original outcome; changed-input reuse conflicts; non-transient lost commit response replays from a fresh context; a post-commit timeout triggers the real SQL execution strategy and resolves the committed receipt without duplicate history/inbox; old-owner replay is denied |
+| Resource reads and aggregates | ✅ Real JWT HTTP tests deny unassigned/old-owner detail/history/comments, redact obsolete inbox links, limit available/own-request fields, and verify workload/presence. A 31-event filtered set returns 10 page rows with full 31/11-critical/20-normal aggregates; invalid filters/sorts/pages are rejected |
+| Production browser, gRPC Agent | ✅ **14 tests pass** in Microsoft Edge with trusted HTTPS, including existing auth/SW/cache checks, source ingestion, restart/reconnect, SQL outage and both Phase 5 workflows |
+| Production browser, REST Agent | ✅ **5 event/workflow tests pass again** with REST selected; same business outcomes and durable/live behavior |
+| Real multi-user workflow | ✅ Separate dispatcher and two technician contexts, mobile technician viewport; assignment before technician login, lost HTTP response with original-key retry, work/wait/resume/comment, readable author, live reassign/access removal, priority, close, named technician filter, totals and workloads; request withdraw/reject/approve, available removal for another technician, cancellation and unassigned priority refresh without a personal inbox recipient. No manual page reload used for workflow synchronization |
+| Model and SDK drift | ✅ Both EF contexts report no pending model changes. Host OpenAPI paths/schemas match the snapshot; standard pinned generator regeneration is byte-identical across **47 files** |
+
+The public OpenAPI snapshot and generated Angular client include Phase 5 commands,
+request/version fields, summaries, allowed actions, author names and available
+search. Migration designer/snapshot output remains framework-generated; owned
+migration code follows enforced formatting/analyzers without new suppressions.
+Runtime settings, package locks, framework versions and repository tooling remain
+with their existing standard owners. No SDK install, custom runner/configuration,
+credential output, TLS bypass, data/volume reset, staging, commit or publication.
+Local services are restored with **gRPC** selected. These are local Windows/SQL/
+Linux-container/Edge results; hosted CI and independent human review are not claimed.
+
+Next: **❌ Phase 6 — notification ACK, presence and Web Push**.
 
 ## 7. Definition of done and handoff
 

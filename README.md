@@ -7,8 +7,8 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phases 0–4 are implemented; scoped verification is recorded in implementation
-plan sections 6.4–6.8. Hosted GitHub
+Phases 0–5 are implemented; scoped verification is recorded in implementation
+plan sections 6.4–6.9. Hosted GitHub
 Actions execution is not claimed.
 
 Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
@@ -22,9 +22,11 @@ Backend reachability is reported independently.
 Authentication uses Angular account screens, Identity/OpenIddict, PKCE, rotating
 refresh tokens, session revocation and separate Agent/source credentials.
 The source → durable Agent → REST/gRPC → SQL → live dispatcher flow is
-implemented, including persistent inbox, event detail and initial history. Full
-assignment/status/comment/request workflows remain Phase 5; ACK/presence/Web Push
-remain Phase 6. The bootstrap connection screen remains available independently.
+implemented, including persistent inbox, event detail and history. Dispatcher and
+technician workspaces support assignment/reassignment, state changes, priority,
+immutable comments, assignment requests and server dashboard aggregates. Business
+commands have durable operation receipts and version conflict handling. ACK,
+presence and Web Push remain Phase 6. The bootstrap connection screen remains available independently.
 
 ## Prerequisites
 
@@ -603,4 +605,5 @@ constraints; the protobuf pin was corrected after a reported downgrade. Strict
 lint findings were fixed without suppressions. Container startup, production
 frontend build and SQL TLS connectivity were verified separately from business
 acceptance. Authentication and the initial event business flow have passing
-evidence; complete workflow mutations and push acceptance remain later phases.
+evidence; Phase 5 workflow verification is recorded separately from the pending
+Phase 6 push acceptance.

@@ -100,7 +100,7 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
     }
 
     [Fact]
-    public async Task DispatcherReadsAreAuthenticatedPagedAndTechnicianCannotAccessDispatcherDataOrHub()
+    public async Task HumanReadsAreAuthenticatedPagedAndTechnicianCannotAccessDispatcherAggregates()
     {
         using var client = fixture.Browser();
         using var missing = await client.GetAsync("/api/v1/events", CancellationToken.None);
@@ -123,8 +123,12 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
         var technicianTokens = await fixture.HumanTokensAsync(technician, technician: true);
         technician.DefaultRequestHeaders.Authorization = new("Bearer", technicianTokens.GetProperty("access_token").GetString());
         using var denied = await technician.GetAsync("/api/v1/events", CancellationToken.None);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, denied.StatusCode);
+        var ownPage = await denied.Content.ReadFromJsonAsync<EventPage>(CancellationToken.None);
+        Assert.Empty(ownPage!.Items);
+        using var aggregate = await technician.GetAsync("/api/v1/events/summary", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, aggregate.StatusCode);
         using var deniedHub = await technician.PostAsync("/hubs/events/negotiate?negotiateVersion=1", null, CancellationToken.None);
-        Assert.Equal(HttpStatusCode.Forbidden, deniedHub.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, deniedHub.StatusCode);
     }
 }

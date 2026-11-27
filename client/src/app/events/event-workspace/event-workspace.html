@@ -1,0 +1,85 @@
+<section aria-label="Event workspace">
+  <p role="status" aria-live="polite">{{ live.status() }}</p>
+  <nav aria-label="Workspace">
+    @if (auth.roles().includes('Dispatcher')) {
+      <a
+        mat-button
+        routerLink="/dispatcher/events"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        >Events</a
+      >
+      <a mat-button routerLink="/dispatcher/requests" routerLinkActive="active"
+        >Assignment requests</a
+      >
+      <a mat-button routerLink="/dispatcher/technicians" routerLinkActive="active">Technicians</a>
+    } @else {
+      <a mat-button routerLink="/technician/events" routerLinkActive="active">My events</a>
+      <a mat-button routerLink="/technician/available" routerLinkActive="active"
+        >Available events</a
+      >
+      <a mat-button routerLink="/technician/requests" routerLinkActive="active">My requests</a>
+    }
+  </nav>
+  @if (commands.error()) {
+    <p role="alert">{{ commands.error() }}</p>
+  }
+  @if (commands.hasPending()) {
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="commands.retry()"
+      [disabled]="commands.busy()"
+    >
+      Retry previous action
+    </button>
+  }
+  <router-outlet />
+  <section aria-labelledby="inbox-heading">
+    <h3 id="inbox-heading">Notification inbox</h3>
+    @if (inbox.error()) {
+      <p role="alert">{{ inbox.error() }}</p>
+    }
+    <button mat-button type="button" (click)="inbox.refresh()" [disabled]="inbox.loading()">
+      Refresh notifications
+    </button>
+    <ul aria-label="Notifications">
+      @for (item of inbox.items(); track item.id) {
+        <li>
+          {{ item.title }} · {{ item.message }}
+          @if (item.eventId) {
+            <a
+              [routerLink]="[
+                auth.roles().includes('Dispatcher') ? '/dispatcher/events' : '/technician/events',
+                item.eventId,
+              ]"
+              >Open event</a
+            >
+          }
+          <time>{{ item.createdAtUtc | date: 'short' }}</time>
+        </li>
+      } @empty {
+        <li>No notifications yet.</li>
+      }
+    </ul>
+    <nav aria-label="Notification pages">
+      <button
+        mat-button
+        type="button"
+        (click)="inbox.page(inbox.skip() - inbox.pageSize)"
+        [disabled]="inbox.skip() === 0"
+      >
+        Previous notifications
+      </button>
+      <span>{{ inbox.total() }} notifications</span
+      ><button
+        mat-button
+        type="button"
+        (click)="inbox.page(inbox.skip() + inbox.pageSize)"
+        [disabled]="inbox.skip() + inbox.pageSize >= inbox.total()"
+      >
+        Next notifications
+      </button>
+    </nav>
+  </section>
+</section>

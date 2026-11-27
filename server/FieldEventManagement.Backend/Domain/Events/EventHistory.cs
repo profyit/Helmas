@@ -18,9 +18,9 @@ public sealed class EventHistory
     public string? Reason { get; private set; }
 
     internal static EventHistory Create(FieldEvent value, EventAction action, EventStatus? oldStatus,
-        string? oldAssignee, EventPriority? oldPriority, AuditActorType actorType, string actorId, DateTimeOffset now, string? reason) => new()
+        string? oldAssignee, EventPriority? oldPriority, AuditActorType actorType, string actorId, DateTimeOffset now, string? reason, Guid? id = null) => new()
         {
-            Id = Guid.CreateVersion7(now),
+            Id = id ?? Guid.CreateVersion7(now),
             EventId = value.Id,
             Action = action,
             OldStatus = oldStatus,

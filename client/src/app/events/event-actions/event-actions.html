@@ -1,0 +1,74 @@
+<section aria-label="Event actions">
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <div class="actions">
+    @if (allowed('Assign')) {
+      <button
+        mat-flat-button
+        type="button"
+        (click)="assign(false)"
+        [disabled]="commands.busy() || commands.hasPending() || loading() || preparing()"
+      >
+        Assign
+      </button>
+    }
+    @if (allowed('Reassign')) {
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="assign(true)"
+        [disabled]="commands.busy() || commands.hasPending() || loading() || preparing()"
+      >
+        Reassign
+      </button>
+    }
+    @for (trigger of ['Start', 'Wait', 'Resume', 'Close', 'Cancel']; track trigger) {
+      @if (allowed(trigger)) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="transition(trigger)"
+          [disabled]="commands.busy() || commands.hasPending() || loading()"
+        >
+          {{ trigger }}
+        </button>
+      }
+    }
+  </div>
+  @if (allowed('ChangePriority')) {
+    <div class="actions">
+      <label
+        >New priority<select aria-label="New priority" [formControl]="priority">
+          <option>Low</option>
+          <option>Normal</option>
+          <option>High</option>
+          <option>Critical</option>
+        </select></label
+      >
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="changePriority()"
+        [disabled]="commands.busy() || commands.hasPending() || loading()"
+      >
+        Change priority
+      </button>
+    </div>
+  }
+  @if (allowed('AddComment')) {
+    <form [formGroup]="commentForm" (ngSubmit)="addComment()">
+      <label>Comment<textarea [formControl]="comment" maxlength="2000" rows="3"></textarea></label>
+      @if (comment.invalid && comment.touched) {
+        <p role="alert">Enter a comment of at most 2000 characters.</p>
+      }
+      <button
+        mat-stroked-button
+        type="submit"
+        [disabled]="commands.busy() || commands.hasPending() || loading() || comment.invalid"
+      >
+        Add comment
+      </button>
+    </form>
+  }
+</section>

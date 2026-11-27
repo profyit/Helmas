@@ -1,0 +1,17 @@
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+.active {
+  font-weight: bold;
+  text-decoration: underline;
+}
+li {
+  margin-block: 0.75rem;
+}
+time {
+  color: #475569;
+  font-size: 0.875rem;
+}
