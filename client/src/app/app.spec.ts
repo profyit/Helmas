@@ -6,12 +6,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { SwUpdate } from '@angular/service-worker';
 import { EMPTY } from 'rxjs';
+import { provideOAuthClient, OAuthStorage, MemoryStorage } from 'angular-oauth2-oidc';
 
 describe('Workspace connection', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        provideOAuthClient(), { provide: OAuthStorage, useClass: MemoryStorage },
         { provide: SwUpdate, useValue: { isEnabled: false, versionUpdates: EMPTY, unrecoverable: EMPTY } }],
     });
   });

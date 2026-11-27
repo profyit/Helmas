@@ -16,6 +16,12 @@ versions, import names, global bans or deprecated-API assumptions.
 - Organize by feature and use descriptive names. Keep a component's TypeScript,
   template, styles and tests together; reuse existing owners before creating
   generic helpers. Follow the official Angular style guide.
+- Use separate sibling files for every component: `<name>.ts` for logic,
+  `<name>.html` for its template and `<name>.scss` for component styles. Reference
+  them with Angular's standard `templateUrl` and `styleUrl` metadata. Do not use
+  inline `template`, `styles` or HTML/CSS strings in component TypeScript,
+  including test fixture components. Keep generator defaults in `angular.json`;
+  the installed Angular ESLint rule enforces zero inline template/style lines.
 - Prefer standalone components and focused composition. Where supported, prefer
   signal inputs/outputs, built-in template control flow and `inject()` in a valid
   injection context. Do not rewrite compatible code solely for new syntax.

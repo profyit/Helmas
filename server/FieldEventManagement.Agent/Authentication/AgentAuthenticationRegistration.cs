@@ -1,0 +1,87 @@
+using System.Threading.RateLimiting;
+using FieldEventManagement.Agent.Configuration;
+using FieldEventManagement.Contracts;
+using Grpc.Health.V1;
+using Microsoft.Extensions.Options;
+using OpenIddict.Abstractions;
+using OpenIddict.Client;
+
+namespace FieldEventManagement.Agent.Authentication;
+
+public static class AgentAuthenticationRegistration
+{
+    public static void AddAgentAuthentication(this WebApplicationBuilder builder)
+    {
+        var services = builder.Services;
+        services.AddSingleton(TimeProvider.System);
+        services.AddOptions<MachineAuthenticationOptions>().BindConfiguration("MachineAuthentication")
+            .Validate(settings => Uri.TryCreate(settings.Issuer, UriKind.Absolute, out var issuer)
+                && issuer.Scheme == Uri.UriSchemeHttps && issuer.AbsolutePath == "/" && issuer.UserInfo.Length == 0
+                && issuer.Query.Length == 0 && issuer.Fragment.Length == 0, "MachineAuthentication:Issuer must be an HTTPS origin.")
+            .Validate(settings => !string.IsNullOrWhiteSpace(settings.ClientId) && !string.IsNullOrWhiteSpace(settings.ClientSecret),
+                "MachineAuthentication client credential fields are required.")
+            .Validate(settings => settings.RenewalSkew > TimeSpan.Zero, "MachineAuthentication:RenewalSkew must be positive.").ValidateOnStart();
+        services.AddOpenIddict().AddClient(options =>
+        {
+            options.AllowClientCredentialsFlow().DisableTokenStorage();
+            options.UseSystemNetHttp().ConfigureHttpClientHandler(handler => handler.AllowAutoRedirect = false);
+        });
+        services.AddOptions<OpenIddictClientOptions>().Configure<IOptions<MachineAuthenticationOptions>, IOptions<DeliveryOptions>>((options, machine, delivery) =>
+        {
+            var settings = machine.Value;
+            var backend = delivery.Value;
+            options.Registrations.Add(new OpenIddictClientRegistration
+            {
+                Issuer = new Uri(settings.Issuer),
+                ClientId = settings.ClientId,
+                ClientSecret = settings.ClientSecret,
+                Configuration = new OpenIddictConfiguration
+                {
+                    Issuer = new Uri(settings.Issuer),
+                    TokenEndpoint = new Uri(new Uri(backend.BackendUrl), "/connect/token"),
+                    TokenEndpointAuthMethodsSupported = { OpenIddictConstants.ClientAuthenticationMethods.ClientSecretPost },
+                    GrantTypesSupported = { OpenIddictConstants.GrantTypes.ClientCredentials }
+                }
+            });
+        });
+        services.AddSingleton<MachineTokenCache>();
+        services.AddTransient<MachineBearerHandler>();
+        services.AddHttpClient("Backend", (provider, client) =>
+        {
+            var settings = provider.GetRequiredService<IOptions<DeliveryOptions>>().Value;
+            client.BaseAddress = new Uri(settings.BackendUrl);
+            client.Timeout = settings.Timeout;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<MachineBearerHandler>();
+        services.AddGrpcClient<Grpc.Health.V1.Health.HealthClient>((provider, options) => options.Address =
+            new Uri(provider.GetRequiredService<IOptions<DeliveryOptions>>().Value.BackendUrl))
+            .AddCallCredentials(async (context, metadata, provider) => metadata.Add("Authorization", "Bearer " +
+                await provider.GetRequiredService<MachineTokenCache>().GetAsync(context.CancellationToken)));
+        services.AddAuthentication(SourceKeyAuthenticationHandler.SchemeName)
+            .AddScheme<SourceAuthenticationOptions, SourceKeyAuthenticationHandler>(SourceKeyAuthenticationHandler.SchemeName,
+                options => builder.Configuration.GetSection("SourceAuthentication").Bind(options));
+        services.AddOptions<SourceAuthenticationOptions>(SourceKeyAuthenticationHandler.SchemeName)
+            .Validate(settings => settings.Sources.All(source => !string.IsNullOrWhiteSpace(source.SourceId)
+                && source.SourceId == source.SourceId.Trim() && source.SourceId.Length <= IngestionLimits.SourceId
+                && !string.IsNullOrWhiteSpace(source.ApiKeySha256) && source.ApiKeySha256.Length == IngestionLimits.Hash && source.ApiKeySha256.All(char.IsAsciiHexDigit))
+                && settings.Sources.Select(source => source.SourceId).Distinct(StringComparer.Ordinal).Count() == settings.Sources.Count
+                && settings.Sources.Select(source => source.ApiKeySha256).Distinct(StringComparer.OrdinalIgnoreCase).Count() == settings.Sources.Count,
+                "SourceAuthentication source IDs and SHA-256 digests must be valid and unique.")
+            .Validate(settings => settings.PermitLimit > 0 && settings.Window > TimeSpan.Zero, "SourceAuthentication rate limits must be positive.")
+            .ValidateOnStart();
+        services.AddAuthorizationBuilder().SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser().Build());
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy("sources", context =>
+            {
+                var settings = context.RequestServices.GetRequiredService<IOptionsMonitor<SourceAuthenticationOptions>>()
+                    .Get(SourceKeyAuthenticationHandler.SchemeName);
+                return RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirst(SourceKeyAuthenticationHandler.SourceClaim)?.Value
+                    ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+                    { PermitLimit = settings.PermitLimit, Window = settings.Window, QueueLimit = 0 });
+            });
+        });
+    }
+}

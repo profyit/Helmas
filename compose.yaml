@@ -10,10 +10,11 @@ services:
   volume-permissions:
     image: mcr.microsoft.com/dotnet/aspnet:10.0.15
     user: root
-    entrypoint: ["/bin/sh", "-ec", "chown $$APP_UID:$$APP_UID /agent-data /backend-keys; chmod 700 /agent-data /backend-keys"]
+    entrypoint: ["/bin/sh", "-ec", "chown $$APP_UID:$$APP_UID /agent-data /backend-keys /backend-identity-keys; chmod 700 /agent-data /backend-keys /backend-identity-keys"]
     volumes:
       - agent-data:/agent-data
       - backend-keys:/backend-keys
+      - backend-identity-keys:/backend-identity-keys
 
   sql-certificates:
     image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
@@ -53,6 +54,9 @@ services:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5001
       Backend__AllowedOrigins__0: https://localhost:${CLIENT_HTTPS_PORT:-4200}
+      Authentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
+      Authentication__SpaClientId: ${DEMO_SPA_CLIENT_ID:?Set DEMO_SPA_CLIENT_ID in .env}
+      Authentication__SpaOrigin: https://localhost:${CLIENT_HTTPS_PORT:-4200}
       Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
       Database__ApplyMigrationsOnStartup: "true"
       Demo__Enabled: "true"
@@ -75,6 +79,7 @@ services:
       - ./certs/server.key:/https/server.key:ro
       - ./certs/ca.crt:/https/ca.crt:ro
       - backend-keys:/home/app/.aspnet/DataProtection-Keys
+      - backend-identity-keys:/home/app/.dotnet/corefx/cryptography/x509stores/my
     depends_on:
       sql-server: { condition: service_healthy }
       volume-permissions: { condition: service_completed_successfully }
@@ -85,6 +90,9 @@ services:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5002
       Delivery__BackendUrl: https://backend:5001
+      MachineAuthentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
+      MachineAuthentication__ClientId: ${DEMO_AGENT_CLIENT_ID:?Set DEMO_AGENT_CLIENT_ID in .env}
+      MachineAuthentication__ClientSecret: ${DEMO_AGENT_CLIENT_SECRET:?Set DEMO_AGENT_CLIENT_SECRET in .env}
       Database__ApplyMigrationsOnStartup: "true"
     ports: ["127.0.0.1:5002:5002"]
     volumes:
@@ -107,3 +115,4 @@ volumes:
   sql-tls:
   agent-data:
   backend-keys:
+  backend-identity-keys:

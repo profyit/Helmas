@@ -9,7 +9,7 @@ RUN dotnet publish server/FieldEventManagement.Backend/FieldEventManagement.Back
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15
 WORKDIR /app
 COPY --from=build /app .
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown "$APP_UID:$APP_UID" /home/app/.aspnet/DataProtection-Keys
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys /home/app/.dotnet/corefx/cryptography/x509stores/my && chown "$APP_UID:$APP_UID" /home/app/.aspnet/DataProtection-Keys /home/app/.dotnet/corefx/cryptography/x509stores/my
 USER $APP_UID
 EXPOSE 5001
 ENTRYPOINT ["dotnet", "FieldEventManagement.Backend.dll"]

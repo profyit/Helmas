@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Carter;
+using FieldEventManagement.Backend.Authentication;
 using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
@@ -21,6 +22,7 @@ builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
 builder.Services.AddCarter();
 builder.Services.AddOpenApi();
 builder.Services.AddGrpc();
+builder.Services.AddGrpcHealthChecks();
 builder.Services.AddOptions<BackendOptions>()
     .BindConfiguration(BackendOptions.SectionName)
     .ValidateOnStart();
@@ -28,15 +30,14 @@ builder.Services.AddSingleton<IValidateOptions<BackendOptions>, BackendOptionsVa
 builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseSqlServer(
     services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlConnectionString,
     sql => sql.EnableRetryOnFailure(3)).UseOpenIddict());
-builder.Services.AddIdentityCore<AppUser>().AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>();
-builder.Services.AddOpenIddict().AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>());
+builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddHostedService<BackendDatabaseInitializer>();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     var settings = builder.Configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();
-    policy.WithOrigins(settings?.AllowedOrigins ?? []).AllowAnyHeader().AllowAnyMethod();
+    policy.WithOrigins(settings?.AllowedOrigins ?? []).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
@@ -45,13 +46,42 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpLogging();
 app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    await next(context);
+});
 app.UseCors();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account"))
+    {
+        var maximum = context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
+        if (context.Request.ContentLength > maximum)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            return;
+        }
+        var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
+    }
+    await next(context);
+});
+app.UseRequestTimeouts();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGrpcHealthChecksService().RequireAuthorization(AuthPolicies.Machine);
 app.MapCarter();
-app.MapHealthChecks("/health/ready");
+app.MapHealthChecks("/health/ready").AllowAnonymous();
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
+app.MapFallback(() => Results.NotFound()).AllowAnonymous();
 app.Run();
 
 public partial class Program;

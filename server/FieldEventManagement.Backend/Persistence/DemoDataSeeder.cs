@@ -25,19 +25,23 @@ public sealed class DemoDataSeeder(AppDbContext database, UserManager<AppUser> u
 
         if (await scopes.FindByNameAsync("events.ingest", cancellationToken) is null)
             await scopes.CreateAsync(new OpenIddictScopeDescriptor { Name = "events.ingest", Resources = { "field-events-api" } }, cancellationToken);
-        if (await applications.FindByClientIdAsync(settings.SpaClientId, cancellationToken) is null)
-            await applications.CreateAsync(new OpenIddictApplicationDescriptor
-            {
-                ClientId = settings.SpaClientId,
-                ClientType = ClientTypes.Public,
-                ConsentType = ConsentTypes.Implicit,
-                RedirectUris = { new Uri(settings.SpaRedirectUri) },
-                PostLogoutRedirectUris = { new Uri(settings.SpaPostLogoutRedirectUri) },
-                Permissions = { Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.Endpoints.EndSession,
+        if (await scopes.FindByNameAsync(Authentication.AuthPolicies.HumanScope, cancellationToken) is null)
+            await scopes.CreateAsync(new OpenIddictScopeDescriptor { Name = Authentication.AuthPolicies.HumanScope, Resources = { "field-events-api" } }, cancellationToken);
+        var spaDescriptor = new OpenIddictApplicationDescriptor
+        {
+            ClientId = settings.SpaClientId,
+            ClientType = ClientTypes.Public,
+            ConsentType = ConsentTypes.Implicit,
+            RedirectUris = { new Uri(settings.SpaRedirectUri) },
+            PostLogoutRedirectUris = { new Uri(settings.SpaPostLogoutRedirectUri) },
+            Permissions = { Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.Endpoints.EndSession, Permissions.Endpoints.Revocation,
                     Permissions.GrantTypes.AuthorizationCode, Permissions.GrantTypes.RefreshToken, Permissions.ResponseTypes.Code,
-                    Permissions.Scopes.Profile, Permissions.Scopes.Roles },
-                Requirements = { Requirements.Features.ProofKeyForCodeExchange }
-            }, cancellationToken);
+                    Permissions.Scopes.Profile, Permissions.Scopes.Roles, Permissions.Prefixes.Scope + Authentication.AuthPolicies.HumanScope },
+            Requirements = { Requirements.Features.ProofKeyForCodeExchange }
+        };
+        var spa = await applications.FindByClientIdAsync(settings.SpaClientId, cancellationToken);
+        if (spa is null) await applications.CreateAsync(spaDescriptor, cancellationToken);
+        else await applications.UpdateAsync(spa, spaDescriptor, cancellationToken);
         var application = await applications.FindByClientIdAsync(settings.AgentClientId, cancellationToken);
         if (application is null)
             application = await applications.CreateAsync(new OpenIddictApplicationDescriptor

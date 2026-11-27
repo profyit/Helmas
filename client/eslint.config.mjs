@@ -20,6 +20,7 @@ export default tseslint.config(
       }],
       '@typescript-eslint/prefer-readonly': 'error',
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
+      '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
       '@angular-eslint/prefer-inject': 'error',
       '@angular-eslint/prefer-signals': 'error',
       '@angular-eslint/no-async-lifecycle-method': 'error',

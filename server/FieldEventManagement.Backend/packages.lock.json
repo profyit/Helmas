@@ -39,6 +39,16 @@
           "Grpc.Tools": "2.85.0"
         }
       },
+      "Grpc.AspNetCore.HealthChecks": {
+        "type": "Direct",
+        "requested": "[2.85.0, )",
+        "resolved": "2.85.0",
+        "contentHash": "MKnaKAEf1JHf3QjT4r3SSmn1TUeu+2PrLEit2SuToeehPJ9vO2VOAF2PzFxXUD7/AzOu0C02mBuLFmtEUHlc/A==",
+        "dependencies": {
+          "Grpc.AspNetCore.Server": "2.85.0",
+          "Grpc.HealthCheck": "2.85.0"
+        }
+      },
       "Grpc.Tools": {
         "type": "Direct",
         "requested": "[2.85.0, )",
@@ -569,16 +579,6 @@
           "OpenIddict.Client": "7.9.0"
         }
       },
-      "OpenIddict.Client.SystemNetHttp": {
-        "type": "Transitive",
-        "resolved": "7.9.0",
-        "contentHash": "6C+otRIGyEJZunoK9Ii/Icnqmisl1sgLxVJ38uspFFnErY2Q/W+h2U+g/dol/0Kc3AG8icSNzNXUaOsGbcoxgA==",
-        "dependencies": {
-          "Microsoft.Extensions.Http.Polly": "10.0.15",
-          "Microsoft.Extensions.Http.Resilience": "10.11.0",
-          "OpenIddict.Client": "7.9.0"
-        }
-      },
       "OpenIddict.Client.WebIntegration": {
         "type": "Transitive",
         "resolved": "7.9.0",
@@ -798,6 +798,16 @@
         "resolved": "9.0.11",
         "contentHash": "s8yUYuYYu+PAwvBdhLG1KyrGrk9gkYeuPxfAsXsTqqWyepwSyEw8hAaflW4nO98NG52YpYI1am2+9o+79h2RtQ=="
       },
+      "Grpc.HealthCheck": {
+        "type": "CentralTransitive",
+        "requested": "[2.85.0, )",
+        "resolved": "2.85.0",
+        "contentHash": "cuHDmUdXSSR+xeXPJ65lcCOuH5gHCqjaA/jXnTKNpl0jysdOoqGpeyElhaeIyEtJlenLth9VGGpGL7VYWKIsKA==",
+        "dependencies": {
+          "Google.Protobuf": "3.36.2",
+          "Grpc.Core.Api": "2.85.0"
+        }
+      },
       "Grpc.Net.ClientFactory": {
         "type": "CentralTransitive",
         "requested": "[2.85.0, )",
@@ -805,6 +815,17 @@
         "contentHash": "JN5nbheButtbUO5kJ/h/JfOnSp5O6/Zf75n019BwC7e1oXfxPPwVolrr98SP4AGYwVDlrR0yn+X/Is2zwAeIzw==",
         "dependencies": {
           "Grpc.Net.Client": "2.85.0"
+        }
+      },
+      "OpenIddict.Client.SystemNetHttp": {
+        "type": "CentralTransitive",
+        "requested": "[7.9.0, )",
+        "resolved": "7.9.0",
+        "contentHash": "6C+otRIGyEJZunoK9Ii/Icnqmisl1sgLxVJ38uspFFnErY2Q/W+h2U+g/dol/0Kc3AG8icSNzNXUaOsGbcoxgA==",
+        "dependencies": {
+          "Microsoft.Extensions.Http.Polly": "10.0.15",
+          "Microsoft.Extensions.Http.Resilience": "10.11.0",
+          "OpenIddict.Client": "7.9.0"
         }
       }
     }

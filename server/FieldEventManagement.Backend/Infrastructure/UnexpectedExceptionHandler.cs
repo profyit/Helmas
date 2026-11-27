@@ -9,17 +9,19 @@ public sealed partial class UnexpectedExceptionHandler(ILogger<UnexpectedExcepti
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception,
         CancellationToken cancellationToken)
     {
-        LogUnexpected(logger, Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier, exception.GetType().Name);
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        if (exception is not BadHttpRequestException)
+            LogUnexpected(logger, Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier, exception.GetType().Name);
+        httpContext.Response.StatusCode = exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
+        var title = exception is BadHttpRequestException ? "The request was rejected." : "An unexpected error occurred.";
         var written = await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
-            ProblemDetails = new ProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "An unexpected error occurred." }
+            ProblemDetails = new ProblemDetails { Status = httpContext.Response.StatusCode, Title = title }
         });
         if (!written)
         {
             httpContext.Response.ContentType = "text/plain";
-            await httpContext.Response.WriteAsync("An unexpected error occurred.", cancellationToken);
+            await httpContext.Response.WriteAsync(title, cancellationToken);
         }
         return true;
     }

@@ -4,6 +4,8 @@ Read [AGENTS.md](../../AGENTS.md), relevant application design and
 [Angular standards](../knowledge/standards/angular-standards.md).
 
 - Check feature ownership, component responsibility and explicit API/state owners.
+- Check the separate component TypeScript/HTML/SCSS files required by Angular
+  standards, including test fixtures and CLI generator defaults.
 - Review cancellation, stale responses, derived state, realtime reconciliation,
   reconnect behavior and cleanup on route change/logout.
 - Check forms, safe error handling, keyboard/focus behavior and responsive states.

@@ -1,6 +1,5 @@
 @use '@angular/material' as mat;
 @use 'bootstrap/scss/bootstrap-grid';
-@use 'bootstrap/scss/bootstrap-utilities';
 
 html {
   @include mat.theme((color: (primary: mat.$cyan-palette, tertiary: mat.$blue-palette), typography: Arial, density: 0));

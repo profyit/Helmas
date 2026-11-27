@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
   selector: 'app-form-compatibility-probe',
   imports: [FormField, MatFormFieldModule, MatInputModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<mat-form-field><mat-label>Event title</mat-label><input matInput [formField]="fields.title" /></mat-form-field>',
+  templateUrl: './dependency-compatibility.spec.html',
+  styleUrl: './dependency-compatibility.spec.scss',
 })
 class FormCompatibilityProbe {
   readonly model = signal({ title: '' });

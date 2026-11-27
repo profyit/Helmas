@@ -1,0 +1,122 @@
+import { HttpClient } from '@angular/common/http';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
+import { filter, firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+
+interface HumanSession {
+  userId: string;
+  name: string;
+  sessionId: string;
+  expiresAtUtc: string;
+  roles: string[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private oauth: OAuthService | undefined;
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly session = signal<HumanSession | null>(null);
+  private refreshing: Promise<string> | undefined;
+  private generation = 0;
+  readonly status = signal<'loading' | 'signed-out' | 'authenticated' | 'error'>('signed-out');
+  readonly message = signal('Sign in to access your workspace.');
+  readonly displayName = computed(() => this.session()?.name ?? '');
+  readonly roles = computed(() => this.session()?.roles ?? []);
+
+  private get client(): OAuthService {
+    if (!this.oauth) throw new Error('Authentication has not initialized.');
+    return this.oauth;
+  }
+
+  async initialize(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
+    if (this.oauth) return;
+    this.oauth = oauth;
+    oauth.events.pipe(filter(event => event.type === 'token_expires'), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { void this.renew().catch(() => undefined); });
+    this.status.set('loading');
+    try {
+      if (location.pathname === '/auth/callback') await this.client.loadDiscoveryDocumentAndTryLogin();
+      else await this.client.loadDiscoveryDocument();
+      if (this.client.hasValidAccessToken()) {
+        this.session.set(await firstValueFrom(this.http.get<HumanSession>(`${environment.apiBaseUrl}/api/v1/auth/session`)));
+        this.status.set('authenticated');
+        this.message.set('Signed in.');
+      } else this.status.set('signed-out');
+    } catch {
+      this.clear();
+      this.status.set('error');
+      this.message.set('Sign-in is unavailable or the sign-in response was rejected. Try again.');
+    } finally {
+      // The Angular login page is an intermediate navigation in the same PKCE flow.
+      if (location.pathname !== '/sign-in') {
+        storage.removeItem('nonce');
+        storage.removeItem('PKCE_verifier');
+      }
+    }
+  }
+
+  async login(): Promise<void> {
+    this.status.set('loading');
+    try {
+      await this.client.loadDiscoveryDocument();
+      this.client.initCodeFlow();
+    } catch {
+      this.status.set('error');
+      this.message.set('The sign-in service is unavailable. Try again.');
+    }
+  }
+
+  async csrfToken(): Promise<string> {
+    const result = await firstValueFrom(this.http.get<{ requestToken: string }>(
+      `${environment.apiBaseUrl}/api/v1/account/antiforgery`, { withCredentials: true }));
+    return result.requestToken;
+  }
+
+  async submitCredentials(email: string, password: string): Promise<void> {
+    const token = await this.csrfToken();
+    await firstValueFrom(this.http.post(`${environment.apiBaseUrl}/api/v1/account/login`, { email, password },
+      { withCredentials: true, headers: { 'X-CSRF-TOKEN': token } }));
+  }
+
+  token(): Promise<string> {
+    if (!this.oauth) return Promise.resolve('');
+    if (this.client.hasValidAccessToken()) return Promise.resolve(this.client.getAccessToken());
+    if (!this.client.getRefreshToken()) return Promise.resolve('');
+    return this.renew();
+  }
+
+  renew(): Promise<string> {
+    if (this.refreshing) return this.refreshing;
+    const generation = this.generation;
+    this.refreshing = this.client.refreshToken().then(() => {
+      if (generation !== this.generation) {
+        this.client.logOut(true);
+        throw new Error('The session ended during renewal.');
+      }
+      return this.client.getAccessToken();
+    }).catch(() => {
+      this.clear();
+      this.status.set('error');
+      this.message.set('Your session could not be renewed. Sign in again.');
+      throw new Error('Authentication renewal failed.');
+    }).finally(() => { this.refreshing = undefined; });
+    return this.refreshing;
+  }
+
+  logout(): void {
+    this.generation++;
+    this.session.set(null);
+    this.status.set('signed-out');
+    this.message.set('Signed out of this workspace. Confirm sign-out with the identity service.');
+    this.client.logOut();
+  }
+
+  private clear(): void {
+    this.generation++;
+    this.session.set(null);
+    this.client.logOut(true);
+  }
+}

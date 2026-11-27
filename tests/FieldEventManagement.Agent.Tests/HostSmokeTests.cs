@@ -71,6 +71,9 @@ public sealed class HostSmokeTests
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Delivery:BackendUrl"] = "https://backend.invalid",
+                    ["MachineAuthentication:Issuer"] = "https://identity.tests.localhost/",
+                    ["MachineAuthentication:ClientId"] = "test-agent",
+                    ["MachineAuthentication:ClientSecret"] = "test-only-client-secret",
                     ["ConnectionStrings:AgentDatabase"] = $"Data Source={databasePath};Pooling=False",
                     ["Database:ApplyMigrationsOnStartup"] = "true"
                 }));

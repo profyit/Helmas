@@ -7,6 +7,6 @@ public sealed class HealthEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet("/health/live", () => TypedResults.Ok(new { status = "alive", service = "FieldEventManagement.Backend" }))
-            .WithName("BackendLiveness");
+            .WithName("BackendLiveness").AllowAnonymous();
     }
 }
