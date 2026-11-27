@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import type { OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { environment } from '../../../environments/environment';
-import { AuthService } from '../auth.service';
+import { environment } from '@environments/environment';
+import { AuthService } from '@app/authentication/auth.service';
 
 @Component({
   selector: 'app-sign-out',

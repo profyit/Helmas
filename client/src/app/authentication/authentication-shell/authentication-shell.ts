@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthConfig, OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
-import { AuthPanel } from '../auth-panel/auth-panel';
-import { AuthService } from '../auth.service';
-import { environment } from '../../../environments/environment';
+import { AuthPanel } from '@app/authentication/auth-panel/auth-panel';
+import { AuthService } from '@app/authentication/auth.service';
+import { environment } from '@environments/environment';
 
 @Component({
   selector: 'app-authentication-shell',

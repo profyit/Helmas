@@ -4,8 +4,8 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { WorkspaceConnection } from './infrastructure/http/workspace-connection';
-import { AppUpdateService } from './infrastructure/updates/app-update.service';
+import { WorkspaceConnection } from '@app/infrastructure/http/workspace-connection';
+import { AppUpdateService } from '@app/infrastructure/updates/app-update.service';
 
 @Component({
   imports: [RouterOutlet, MatToolbarModule, MatCardModule, MatButtonModule, MatProgressBarModule],

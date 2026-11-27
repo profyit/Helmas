@@ -16,6 +16,12 @@ versions, import names, global bans or deprecated-API assumptions.
 - Organize by feature and use descriptive names. Keep a component's TypeScript,
   template, styles and tests together; reuse existing owners before creating
   generic helpers. Follow the official Angular style guide.
+- Use the standard TypeScript `paths` aliases `@app/*` and `@environments/*`
+  from `client/tsconfig.json` for imports across folders, including lazy route
+  imports. Keep same-folder imports and component resource URLs relative.
+  Do not use parent-directory import chains (`../`); ESLint rejects them.
+  Keep alias definitions in the shared tsconfig inherited by application and
+  tests; use the Angular builders without custom resolution loaders.
 - Give each feature component its own descriptive kebab-case folder, such as
   `authentication/sign-in/`, containing `sign-in.ts`, `sign-in.html`,
   `sign-in.scss` and its colocated tests when present. Do not flatten multiple

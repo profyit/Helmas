@@ -3,7 +3,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { filter, firstValueFrom } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { environment } from '@environments/environment';
 
 interface HumanSession {
   userId: string;
