@@ -62,7 +62,14 @@ public sealed class AgentPersistenceTests : IAsyncLifetime
             Add(context, "source", "id"); Add(context, "Source", "id"); Add(context, "source", "Id");
             await context.SaveChangesAsync(CancellationToken.None);
             Assert.Equal(3, await context.QueuedEvents.CountAsync(CancellationToken.None));
-            context.QueuedEvents.RemoveRange(await context.QueuedEvents.ToListAsync(CancellationToken.None));
+            var delivered = await context.QueuedEvents.ToListAsync(CancellationToken.None);
+            foreach (var item in delivered)
+            {
+                item.Status = QueueStatus.Delivered;
+                item.DeliveredAtUtc = DateTimeOffset.UtcNow;
+            }
+            await context.SaveChangesAsync(CancellationToken.None);
+            context.QueuedEvents.RemoveRange(delivered);
             await context.SaveChangesAsync(CancellationToken.None);
             Assert.Equal(3, await context.IngestionReceipts.CountAsync(CancellationToken.None));
         }
@@ -81,6 +88,10 @@ public sealed class AgentPersistenceTests : IAsyncLifetime
         var b = await second.QueuedEvents.SingleAsync(CancellationToken.None);
         a.Attempts++;
         b.Attempts++;
+        a.Status = b.Status = QueueStatus.Processing;
+        a.LeaseOwner = "worker-one";
+        b.LeaseOwner = "worker-two";
+        a.LeaseExpiresAtUtc = b.LeaseExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(1);
         await first.SaveChangesAsync(CancellationToken.None);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(CancellationToken.None));
     }

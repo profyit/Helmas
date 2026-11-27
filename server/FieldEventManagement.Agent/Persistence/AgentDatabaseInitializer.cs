@@ -18,8 +18,8 @@ public sealed class AgentDatabaseInitializer(IServiceScopeFactory scopes, IConfi
             await context.Database.MigrateAsync(cancellationToken);
         if (!await context.Database.CanConnectAsync(cancellationToken) || (await context.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
             throw new InvalidOperationException("Agent database schema is unavailable or has pending migrations. Apply the reviewed EF migrations.");
-        await context.QueuedEvents.Select(value => value.MessageId).Take(1).ToListAsync(cancellationToken);
-        await context.IngestionReceipts.Select(value => value.MessageId).Take(1).ToListAsync(cancellationToken);
+        await context.QueuedEvents.AnyAsync(cancellationToken);
+        await context.IngestionReceipts.AnyAsync(cancellationToken);
         await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
     }
 

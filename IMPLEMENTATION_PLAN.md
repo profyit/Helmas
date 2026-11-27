@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 1.8 (Phase 0 foundation complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 1.9 (Phase 1 persistence and domain complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phase 0 foundation is complete; sections 6.2–6.4 distinguish historical and current evidence. Phases 1–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–1 are complete; sections 6.2–6.5 distinguish historical and current evidence. Phases 2–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -44,7 +44,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Service-worker updates and cache headers | User-confirmed reload, real two-version browser test, no private API data cache, no-store manifest/worker/index responses |
 | ✅ | Phase 0 task 2 package compatibility checks | Real OpenIddict discovery/issuance/validation, Carter HTTP validation, Stateless graph and generated Angular SDK compilation/HTTP/reproducibility checks; details in section 6.3 |
 | ✅ | Phase 0 environment, diagnostics and configuration acceptance | Clean-source Windows/Linux checks, native and Compose TLS, expired/wrong-host/untrusted rejection, SQL/volume persistence, non-root ownership, startup failures, correlation/redaction and outage diagnostics; section 6.4 |
-| ❌ | Domain persistence, migrations and event state machine | Phase 1; package/API compatibility tests do not implement the business domain |
+| ✅ | Domain persistence, migrations and event state machine | Phase 1 SQL/SQLite migrations, safe startup/seeding, domain matrix and real provider tests; section 6.5 |
 | ❌ | Human/machine authentication and authorization | Phase 2 |
 | ❌ | Durable Agent ingestion, retries and delivery | Phase 3 |
 | ❌ | Backend ingestion and required live event flow | Phase 4 |
@@ -215,29 +215,29 @@ This phase proves package compatibility and infrastructure connectivity, not wor
 
 **Required verification:** V00–V02 in section 6.1, with acceptance A30–A32. Dependency or TLS/configuration failures stop work that relies on the failing prerequisite; independent tasks may continue. No compatibility assumption is accepted solely because restore succeeded.
 
-### ❌ Phase 1 — Persistence, migrations and domain (P0)
+### ✅ Phase 1 — Persistence, migrations and domain (P0)
 
 **Tasks**
-1. ❌ Implement `AppDbContext : IdentityDbContext<...>` with Identity and OpenIddict schema plus event, history, comments, assignment requests, notification inbox, delivery/outbox, subscriptions, PushSessionBindings, CommandReceipts and source grants; use `IEntityTypeConfiguration<T>` per entity. Enforce the architecture's operation-receipt and binding uniqueness/ownership constraints. Receipt/result storage is minimal and does not bypass resource authorization.
-2. ❌ Implement `AgentDbContext` separately using SQLite, local queue and unique source/external ID; no shared ORM entities. Include stored payload-byte count and retained deduplication receipt/tombstone data for admission and cleanup. Persist UTC timestamps consistently; use SQL Server `rowversion` on Events and concurrency controls for claims/leases. Match case-sensitive identifier comparison semantics across SQL Server and SQLite and test IDs differing only by case.
-3. ❌ Add initial EF migrations in each owning project; review generated changes. Add design-time factories if startup needs config unavailable to CLI. Explicitly configure max lengths, FK delete restrictions, enum persistence and query indexes from architecture. Never mix `EnsureCreated` and migrations on the same DB.
-4. ❌ Apply migrations before serving/starting workers in demo config; bounded readiness retry only for transient SQL connectivity; fail with clear error on migration/schema errors. Seed roles, users, OAuth clients, source grants and demo config idempotently using secrets. Never reset existing data at startup.
-5. ❌ Implement `FieldEvent` and Stateless factory with explicit triggers, private setters, assignment/reassignment invariants, append-only history. Expose allowed triggers for UI after resource/role filtering. Keep state machine synchronous and free of network/persistence actions.
-6. ❌ Unit tests for every state/trigger pair; role/ownership rules, reassignment invariants and timestamps. Integration tests for fresh migration, repeated startup, uniqueness, rowversion and atomic rollback. Generate Mermaid state graph from configuration and verify matches docs.
+1. ✅ Implement `AppDbContext : IdentityDbContext<...>` with Identity and OpenIddict schema plus event, history, comments, assignment requests, notification inbox, delivery/outbox, subscriptions, PushSessionBindings, CommandReceipts and source grants; use `IEntityTypeConfiguration<T>` per entity. Enforce the architecture's operation-receipt and binding uniqueness/ownership constraints. Receipt/result storage is minimal and does not bypass resource authorization.
+2. ✅ Implement `AgentDbContext` separately using SQLite, local queue and unique source/external ID; no shared ORM entities. Include stored payload-byte count and retained deduplication receipt/tombstone data for admission and cleanup. Persist UTC timestamps consistently; use SQL Server `rowversion` on Events and concurrency controls for claims/leases. Match case-sensitive identifier comparison semantics across SQL Server and SQLite and test IDs differing only by case.
+3. ✅ Add initial EF migrations in each owning project; review generated changes. Add design-time factories if startup needs config unavailable to CLI. Explicitly configure max lengths, FK delete restrictions, enum persistence and query indexes from architecture. Never mix `EnsureCreated` and migrations on the same DB.
+4. ✅ Apply migrations before serving/starting workers in demo config; bounded readiness retry only for transient SQL connectivity; fail with clear error on migration/schema errors. Seed roles, users, OAuth clients, source grants and demo config idempotently using secrets. Never reset existing data at startup.
+5. ✅ Implement `FieldEvent` and Stateless factory with explicit triggers, private setters, assignment/reassignment invariants, append-only history. Expose allowed triggers for UI after resource/role filtering. Keep state machine synchronous and free of network/persistence actions.
+6. ✅ Unit tests for every state/trigger pair; role/ownership rules, reassignment invariants and timestamps. Integration tests for fresh migration, repeated startup, uniqueness, rowversion and atomic rollback. Generate Mermaid state graph from configuration and verify matches docs.
 
 **Migration workflow (illustrative commands; paths/contexts must match actual repo):**
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add InitialCreate --project server/FieldEventManagement.Backend --startup-project server/FieldEventManagement.Backend --context AppDbContext
-dotnet ef migrations add InitialQueue --project server/FieldEventManagement.Agent --startup-project server/FieldEventManagement.Agent --context AgentDbContext
+dotnet ef migrations add InitialDomain --project server/FieldEventManagement.Backend --startup-project server/FieldEventManagement.Backend --context AppDbContext
+dotnet ef migrations add InitialAgentPersistence --project server/FieldEventManagement.Agent --startup-project server/FieldEventManagement.Agent --context AgentDbContext
 # Optional manual apply, rather than startup apply:
 dotnet ef database update --project server/FieldEventManagement.Backend --context AppDbContext
 ```
 
 Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development Compose and local debug. Existing DBs must not be deleted to fix a failed migration. When disabled, provide manual CLI instructions; readiness/startup reports schema mismatch. Agent local SQLite migration can remain a startup responsibility when deployed independently, with backup/upgrade policy beyond demo. Future SQL Server bundle: `dotnet ef migrations bundle --project server/FieldEventManagement.Backend --context AppDbContext --output artifacts/field-events-migrate` (platform-specific output). No custom migration tables or engine.
 
-**Gate: ❌ pending full acceptance** both DBs initialize/reinitialize correctly; legal transitions and invalid transitions are tested; application starts only after usable schema; no production auto migration by default.
+**Gate: ✅ passed Phase 1 acceptance** both DBs initialize/reinitialize correctly; legal transitions and invalid transitions are tested; application starts only after usable schema; no production auto migration by default.
 
 ### ❌ Phase 2 — Authentication and authorization (P0)
 
@@ -572,6 +572,79 @@ V03–V06 and the assignment business flow are still pending in their owning
 phases. Optional brokers are not required or enabled; introduce only through an
 explicit opt-in configuration when their future adapters are developed. No
 existing database, storage volume, key or credential was reset. Next: Phase 1.
+
+### 6.5 Phase 1 persistence and domain evidence — 27 November 2026
+
+**Status: ✅ Phase 1 passed.** Source identity: Phase 1 domain/persistence
+implementation through `4b20c69` plus the accompanying final working-tree
+changes. Global SDK 10.0.404, runtime/EF Core
+10.0.15 and OpenIddict 7.9.0; Windows 11 native tests and the existing SQL Server
+2022 CU28 Linux Compose instance. Both application images also build/publish
+under the pinned official Linux SDK image and run as the existing non-root user.
+
+- Backend: Identity/OpenIddict core stores and all planned business entities,
+  entity configurations, unique receipts/claims, same-owner composite FKs,
+  query indexes and SQL rowversion. Agent: independent SQLite queue/immutable
+  receipts, UTF-8 byte-count constraint, case-sensitive identity, UTC-tick
+  conversion and application-managed concurrency token.
+- Normal EF CLI generated and reviewed
+  `20261127110400_InitialDomain` and
+  `20261127105558_InitialAgentPersistence`, including snapshots. Initial `Up`
+  creates schema without dropping data; domain deletes are restricted while
+  framework relationships retain their conventions. Generated array syntax
+  was modernized to collection expressions for the strict SDK analyzers.
+- Awaited hosted initialization checks connectivity/migration state and probes
+  tables before serving. Migration opt-in defaults false; Compose explicitly
+  enables it. Backend rejects system catalogs, gives initialization a one-minute
+  cancellation budget and uses three provider-managed transient retries. Demo secrets stay
+  in the ignored `.env` or standard user-secret/environment configuration.
+  Seeding preserves password hashes, disabled users and existing client secrets;
+  mismatched client secrets fail safely. No existing database/volume was reset.
+- Domain tests cover all 36 state/trigger pairs, current ownership, disabled
+  actors, state-preserving reassignment, terminal read-only behavior, immutable
+  comments, UTC audit and revision advancement even at a fixed timestamp.
+  Stateless generates Mermaid; a test compares all nine transition edges with
+  the architecture diagram.
+- Real SQLite file tests cover fresh migration, repeated startup, missing schema
+  with migration disabled, identity case sensitivity/uniqueness, retained
+  receipts after payload cleanup, stale claims, rollback, UTC sorting, invalid
+  byte counts/identity FKs and receipt immutability. Real SQL tests use a unique
+  fixture-owned database and cover migration/reinitialization, seed preservation,
+  source/external and message uniqueness, rowversion/audit rollback, whole
+  event/history/inbox/outbox/receipt transaction rollback, append-only history/
+  comments, ownership FKs, filtered pending-claim and operation-receipt keys,
+  missing schema/system-catalog rejection and client-secret mismatch.
+- Native hosts were checked on temporary HTTPS ports 5003/5004 with the approved
+  CA and normal certificate validation: Backend 200 against `FieldEvents` with
+  migration disabled; Agent 503 with `storeInitialized=true`, zero actual
+  backlog and a Healthy Backend dependency. Temporary native processes and
+  their isolated SQLite files were removed afterward. Compose Backend/Agent
+  initialized the retained volumes and restarted successfully; SQL and its
+  existing credentials were preserved.
+
+**Commands and results:** `dotnet build FieldEventManagement.slnx -c Release
+--no-restore` passed with zero warnings/errors; `dotnet format
+FieldEventManagement.slnx --verify-no-changes --no-restore` passed. Ordinary
+`dotnet test` with `Category!=Integration` passed **133** checks (Backend 95,
+Agent 38). SQL-only checks passed **9**. The full `Category=Integration` suite
+with `.runsettings` passed **21** checks (9 SQL + 12 HTTPS deployment): no failed
+or skipped tests. Thus **154 distinct .NET checks** are covered. Standard TRX
+reports remain under each test project's `TestResults/`. `docker compose config
+--quiet`, `docker compose up --build -d backend agent` and restart passed.
+Final `dotnet test FieldEventManagement.slnx -c Release --no-build --settings
+.runsettings --logger trx` passed all **154** checks together (Backend 116,
+Agent 38), with no failures/skips. Standard `dotnet ef migrations
+has-pending-model-changes` with `--configuration Release --no-build` reported
+no model/snapshot drift for either owning project.
+Frontend source/packages are unchanged; existing deployment tests still verify
+the served client. Hosted CI and later business acceptance are not claimed.
+
+**Remaining gates:** Phase 2 owns real login/token endpoints and protection.
+Phase 3 owns authenticated admission, canonicalization, forwarding, retries and
+retention. Phase 4/5 own ingestion/business APIs, transaction orchestration and
+UI. Phase 6 owns actual notifications. Agent readiness intentionally remains
+503 until durable admission is implemented; initialized tables are not an
+implemented delivery pipeline. Next: Phase 2.
 
 ## 7. Definition of done and handoff
 

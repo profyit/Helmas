@@ -24,6 +24,19 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Store entity IDs and public client IDs have different mappings — 2026-11-27
+
+- Subjects: EF Core, OpenIddict, SQL Server; path:
+  `server/FieldEventManagement.Backend/Persistence/Configurations/AgentSourceGrantConfiguration.cs`.
+- Cause/impact: applying the OAuth ClientId length to an ApplicationId foreign
+  key compiled and generated a migration, but SQL Server rejected it because
+  OpenIddict's entity primary key uses a different provider length.
+- Prevention: inspect the pinned provider's actual model and inherit the
+  principal key mapping for foreign keys; do not infer it from a similarly
+  named public identifier. Execute fresh migrations against the real provider.
+- Evidence: corrected unapplied initial migration passed fresh SQL Server
+  migration, repeat startup and all provider tests. See plan section 6.5.
+
 ### Non-root applications do not inherit write ownership of existing volumes — 2026-11-27
 
 - Subjects: Docker, persistent storage, non-root users; paths: `compose.yaml`

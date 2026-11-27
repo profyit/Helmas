@@ -10,9 +10,9 @@ public sealed class IngestionReceiptConfiguration : IEntityTypeConfiguration<Ing
     {
         builder.ToTable("IngestionReceipts", table =>
         {
-            table.HasCheckConstraint("CK_Receipt_Source", "length(SourceId) BETWEEN 1 AND 64 AND SourceId = trim(SourceId)");
-            table.HasCheckConstraint("CK_Receipt_External", "length(ExternalEventId) BETWEEN 1 AND 128 AND ExternalEventId = trim(ExternalEventId)");
-            table.HasCheckConstraint("CK_Receipt_Hash", "length(PayloadHash) = 64");
+            table.HasCheckConstraint("CK_Receipt_Source", $"length(SourceId) BETWEEN 1 AND {IngestionLimits.SourceId} AND SourceId = trim(SourceId)");
+            table.HasCheckConstraint("CK_Receipt_External", $"length(ExternalEventId) BETWEEN 1 AND {IngestionLimits.ExternalEventId} AND ExternalEventId = trim(ExternalEventId)");
+            table.HasCheckConstraint("CK_Receipt_Hash", $"length(PayloadHash) = {IngestionLimits.Hash}");
         });
         builder.HasKey(receipt => receipt.MessageId);
         builder.Property(receipt => receipt.MessageId).ValueGeneratedNever();

@@ -6,6 +6,9 @@ namespace FieldEventManagement.Agent.Persistence.Configurations;
 
 public sealed class QueuedEventConfiguration : IEntityTypeConfiguration<QueuedEvent>
 {
+    private const int LeaseOwnerLength = 128;
+    private const int ErrorCodeLength = 128;
+
     public void Configure(EntityTypeBuilder<QueuedEvent> builder)
     {
         builder.ToTable("QueuedEvents", table =>
@@ -20,8 +23,8 @@ public sealed class QueuedEventConfiguration : IEntityTypeConfiguration<QueuedEv
         builder.Property(item => item.SourceId).HasMaxLength(IngestionLimits.SourceId).UseCollation("BINARY");
         builder.Property(item => item.ExternalEventId).HasMaxLength(IngestionLimits.ExternalEventId).UseCollation("BINARY");
         builder.Property(item => item.Status).HasConversion<int>();
-        builder.Property(item => item.LeaseOwner).HasMaxLength(128);
-        builder.Property(item => item.LastErrorCode).HasMaxLength(128);
+        builder.Property(item => item.LeaseOwner).HasMaxLength(LeaseOwnerLength);
+        builder.Property(item => item.LastErrorCode).HasMaxLength(ErrorCodeLength);
         builder.Property(item => item.Version).IsConcurrencyToken();
         builder.HasIndex(item => new { item.Status, item.NextAttemptAtUtc, item.LeaseExpiresAtUtc });
         builder.HasOne<IngestionReceipt>().WithMany().HasForeignKey(item => new { item.MessageId, item.SourceId, item.ExternalEventId })

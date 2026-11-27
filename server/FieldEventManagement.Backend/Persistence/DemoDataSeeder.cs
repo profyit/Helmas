@@ -52,13 +52,17 @@ public sealed class DemoDataSeeder(AppDbContext database, UserManager<AppUser> u
 
         if (await database.EventSources.FindAsync([settings.SourceId], cancellationToken) is null)
             database.EventSources.Add(new EventSource { Id = settings.SourceId, DisplayName = settings.SourceDisplayName });
-        if (await database.AgentSourceGrants.FindAsync([settings.AgentClientId, settings.SourceId], cancellationToken) is null)
+        var applicationId = (await applications.GetIdAsync(application, cancellationToken))!;
+        var grant = await database.AgentSourceGrants.FindAsync([settings.AgentClientId, settings.SourceId], cancellationToken);
+        if (grant is null)
             database.AgentSourceGrants.Add(new AgentSourceGrant
             {
                 AgentClientId = settings.AgentClientId,
                 SourceId = settings.SourceId,
-                ApplicationId = (await applications.GetIdAsync(application, cancellationToken))!
+                ApplicationId = applicationId
             });
+        else if (!string.Equals(grant.ApplicationId, applicationId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The existing demo source grant refers to a different application. Existing records were preserved.");
         await database.SaveChangesAsync(cancellationToken);
     }
 
