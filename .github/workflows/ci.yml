@@ -1,5 +1,5 @@
 name: Build and test
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -30,3 +30,93 @@ jobs:
       - run: OPENAPI_GENERATOR_UID=$(id -u) OPENAPI_GENERATOR_GID=$(id -g) npm run generate:api
       - run: git diff --exit-code -- src/app/api/generated
       - run: npm run verify
+
+  integration:
+    name: Integration (${{ matrix.transport }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        transport: [Grpc, Rest]
+    env:
+      AGENT_DELIVERY_TRANSPORT: ${{ matrix.transport }}
+      FIELD_EVENTS_BACKEND_URL: https://localhost:5001
+      FIELD_EVENTS_AGENT_URL: https://localhost:5002
+      FIELD_EVENTS_CLIENT_URL: https://localhost:4300
+      NODE_OPTIONS: --use-system-ca
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Provision isolated runner demo credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cp .env.example .env
+          sed -i 's/^CLIENT_HTTPS_PORT=.*/CLIENT_HTTPS_PORT=4300/' .env
+          for name in SQL_SA_PASSWORD DEMO_DISPATCHER_PASSWORD DEMO_TECHNICIAN_PASSWORD DEMO_SECOND_TECHNICIAN_PASSWORD DEMO_AGENT_CLIENT_SECRET DEMO_SOURCE_API_KEY; do
+            value="Aa1!$(openssl rand -hex 24)"
+            printf '::add-mask::%s\n' "$value"
+            sed -i "s/^${name}=.*/${name}=${value}/" .env
+          done
+          node --env-file=.env --input-type=module <<'JS'
+          import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const names = ['DEMO_DISPATCHER_EMAIL', 'DEMO_DISPATCHER_PASSWORD', 'DEMO_TECHNICIAN_EMAIL', 'DEMO_TECHNICIAN_PASSWORD', 'DEMO_SECOND_TECHNICIAN_EMAIL', 'DEMO_SECOND_TECHNICIAN_PASSWORD', 'DEMO_SOURCE_ID', 'DEMO_SOURCE_API_KEY'];
+          for (const name of names) appendFileSync(process.env.GITHUB_ENV, `${name}=${process.env[name]}\n`);
+          writeFileSync('.env', readFileSync('.env', 'utf8').replace(/^DEMO_SOURCE_API_KEY_SHA256=.*$/m, `DEMO_SOURCE_API_KEY_SHA256=${createHash('sha256').update(process.env.DEMO_SOURCE_API_KEY).digest('hex')}`));
+          appendFileSync(process.env.GITHUB_ENV, `Backend__SqlConnectionString=Server=tcp:127.0.0.1,14333;Database=FieldEvents;User ID=sa;Password=${process.env.SQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5\nMachineAuthentication__Issuer=https://localhost:5001/\nMachineAuthentication__ClientId=${process.env.DEMO_AGENT_CLIENT_ID}\nMachineAuthentication__ClientSecret=${process.env.DEMO_AGENT_CLIENT_SECRET}\n`);
+          JS
+      - name: Provision and trust runner-only TLS certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir certs
+          openssl req -x509 -newkey rsa:3072 -noenc -sha256 -days 2 -subj '/CN=Field Events CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout certs/ca.key -out certs/ca.crt
+          openssl req -new -newkey rsa:2048 -noenc -sha256 -subj '/CN=localhost' -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature,keyEncipherment' -addext 'extendedKeyUsage=serverAuth' -addext 'subjectAltName=DNS:localhost,DNS:backend,DNS:agent,DNS:client,DNS:host.docker.internal,IP:127.0.0.1' -keyout certs/server.key -out certs/server.csr
+          openssl x509 -req -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -days 1 -sha256 -copy_extensions copy -out certs/server.crt
+          openssl req -new -newkey rsa:2048 -noenc -sha256 -subj '/CN=sql-server' -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature,keyEncipherment' -addext 'extendedKeyUsage=serverAuth' -addext 'subjectAltName=DNS:sql-server,DNS:localhost,DNS:host.docker.internal,IP:127.0.0.1' -keyout certs/sql-server.key -out certs/sql-server.csr
+          openssl x509 -req -in certs/sql-server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -days 1 -sha256 -copy_extensions copy -out certs/sql-server.crt
+          openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname localhost certs/server.crt
+          openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname sql-server certs/sql-server.crt
+          chmod 644 certs/ca.crt certs/server.crt certs/sql-server.crt
+          runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh volume-permissions -c 'printf "%s" "$APP_UID"')"
+          [[ "$runtime_uid" =~ ^[0-9]+$ ]]
+          sudo chgrp "$runtime_uid" certs/server.key
+          chmod 640 certs/server.key
+          sudo cp certs/ca.crt /usr/local/share/ca-certificates/field-events-ci.crt
+          sudo update-ca-certificates
+          rm certs/ca.key certs/ca.srl certs/server.csr certs/sql-server.csr
+      - run: dotnet restore FieldEventManagement.slnx --locked-mode
+      - run: npm ci --prefix client
+      - run: npx --prefix client playwright install --with-deps msedge
+      - name: Start isolated Compose stack
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --cacert certs/ca.crt https://localhost:5001/health/ready
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --cacert certs/ca.crt https://localhost:5002/health/ready
+      - name: All .NET suites with real SQL, SQLite and TLS
+        run: dotnet test FieldEventManagement.slnx -c Release --no-restore --settings .runsettings --logger trx
+      - name: Production browser regression
+        run: npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1
+      - name: Retain test reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-${{ matrix.transport }}
+          path: tests/**/TestResults/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop isolated runner stack
+        if: always()
+        run: docker compose down

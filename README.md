@@ -7,8 +7,9 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phases 0–5 are implemented; scoped verification is recorded in implementation
-plan sections 6.4–6.9. Hosted GitHub
+Phases 0–7 are implemented. Phase 8 code, local verification and handoff are
+prepared; its hosted CI gate remains pending because no Git remote is configured.
+Scoped verification is recorded in implementation plan sections 6.4–6.12. Hosted GitHub
 Actions execution is not claimed.
 
 Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
@@ -25,8 +26,8 @@ The source → durable Agent → REST/gRPC → SQL → live dispatcher flow is
 implemented, including persistent inbox, event detail and history. Dispatcher and
 technician workspaces support assignment/reassignment, state changes, priority,
 immutable comments, assignment requests and server dashboard aggregates. Business
-commands have durable operation receipts and version conflict handling. ACK,
-presence and Web Push remain Phase 6. The bootstrap connection screen remains available independently.
+commands have durable operation receipts and version conflict handling. Durable ACK/push fallback, authenticated multi-tab presence and session-bound
+Web Push are implemented and verified, including user-confirmed Windows clicks. The bootstrap connection screen remains available independently.
 
 ## Prerequisites
 
@@ -39,7 +40,7 @@ presence and Web Push remain Phase 6. The bootstrap connection screen remains av
   if `openssl version` is unavailable).
 - Microsoft Edge for the configured Playwright browser checks.
 
-## Run the bootstrap stack
+## Run the stack
 
 Existing checkouts with `.env` and all five certificate/key files in `certs/`
 can start directly from repository root:
@@ -371,9 +372,9 @@ excluded even though SignalR caches its initial principal. Payloads are generic
 notification metadata or invalidation IDs; clients fetch authorized data.
 `Outbox` settings select 1s scan, 5s send deadline, 30s lease, 20 attempts and
 1s-to-60s retry backoff. `Ingestion:MaxBodyBytes` bounds REST and gRPC input at
-32 KiB. Settings validate at startup. Phase 4 completion means a SignalR send
-attempt and durable inbox; it does not claim client ACK, presence or push delivery.
-Those stages remain Phase 6. Delivery is at least once; reconnect/inbox reconciliation
+32 KiB. Settings validate at startup. Phase 6 additionally persists ACK eligibility
+before sending, tracks multi-tab presence and schedules per-subscription Web Push
+fallback; browser receipt and user-performed Windows clicks have separate evidence. Delivery is at least once; reconnect/inbox reconciliation
 handles missed sends without fabricating delivery acknowledgments.
 
 A repeatable source simulator persists its public JSON fixture so repeated calls
@@ -482,12 +483,13 @@ checks it. The server emits OpenAPI **3.0** with strict numeric JSON types to
 avoid the generator's 3.1 numeric-union empty-model limitation. Host tests compare
 exported paths/schemas to the real document; CI regenerates from the snapshot
 and checks `git diff` before Angular verification. Two local generation runs
-produced identical content for all 32 generated files. No custom generator
+produced identical content for all 52 generated files. No custom generator
 schema, template, postprocessor script or runner is used.
 
 Cross-service deployment checks live under `Integration/` in Backend.Tests,
-using standard xUnit facts, theories, traits and a class fixture. CI selects
-`Category!=Integration` so it does not require a running Compose stack. After
+using standard xUnit facts, theories, traits and a class fixture. The fast CI job selects
+`Category!=Integration`; the additional isolated Grpc/Rest integration matrix
+provisions Compose and runs all .NET suites plus production browser regressions. After
 starting Compose, run the deployment checks with VSTest's standard settings file:
 
 ```powershell
@@ -588,7 +590,8 @@ The canonical public authority is `https://localhost:5001/`; Compose Agent uses
 issuer/internal-endpoint distinction is recorded in architecture decision 17;
 real application authentication and the dispatcher SignalR flow are implemented.
 
-CI builds .NET and Angular independently. Package locks are committed inputs;
+CI builds .NET and Angular independently and defines isolated Grpc/Rest full-stack
+integration jobs. Package locks are committed inputs;
 newly generated locks are reviewed alongside package changes. No changes are
 automatically committed or published.
 The standard TRX logger writes into each .NET test project's `TestResults/`.
@@ -697,6 +700,106 @@ Native .NET host tests verify exported OpenAPI and typed Phase 5–6 contracts;
 normal CI regenerates the pinned SDK and fails on drift. See
 [Phase 7 evidence](IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026).
 
+## Demo sequence and reproducible acceptance
+
+Use the configured accounts in `.env`; never copy credentials into a demo recording.
+Keep the selected transport visible through Agent diagnostics. Run .NET integration
+suites before browser fault scenarios, since those scenarios interrupt shared SQL.
+
+1. Sign in as dispatcher; send a stable source fixture using the existing
+   `scripts/Send-SourceEvent.ps1` and a caller-provided key. Observe the event,
+   initial history and inbox without reloading. Reuse the same fixture path/ID to
+   get the original receipt; changed data under that ID returns 409.
+2. Stop only the local Backend (`docker compose stop backend`). Submit another
+   source event: 202 acknowledges SQLite durability. Start Backend, then observe
+   queue recovery and exactly one persisted event, with no volume reset.
+3. Set `AGENT_DELIVERY_TRANSPORT` to the other supported value (`Grpc` or `Rest`)
+   in `.env`, recreate only Agent, and resend the saved identical source fixture.
+   The original receipt/event remains; restore your chosen transport afterward.
+4. Enable technician push in regular Edge, close the app tabs while retaining
+   another Edge tab, and assign the event as dispatcher. Click the Windows
+   notification and open the authorized technician event. Work, wait/resume and
+   add a comment; observe history and dispatcher live updates.
+5. Reassign to the other technician. The former owner loses detail/comment access;
+   the new owner can open it. Close the new owner's app tabs to test push fallback;
+   click and reauthorize through the inbox. Finish with dispatcher Close/Cancel
+   as allowed. Fully exited browser delivery is an environment limitation.
+
+A POSIX caller with a saved public fixture can use the native curl equivalent:
+
+```sh
+curl --fail-with-body --cacert certs/ca.crt \
+  -H "X-Api-Key: $DEMO_SOURCE_API_KEY" -H 'Content-Type: application/json' \
+  --data-binary @artifacts/demo-payload.json https://localhost:5002/api/v1/source/events
+```
+
+Keep the same file unchanged for retries. The key comes from the caller's process
+environment, not source control or a new configuration loader.
+
+The automated equivalents are `event-ingestion.spec.ts`, `event-workflow.spec.ts`,
+`notifications.spec.ts` and `frontend-quality.spec.ts`, backed by real SQL/SQLite,
+authentication, transaction, queue and notification suites. Actual user-performed
+Windows results are recorded separately in plan section 6.10.
+
+## Shell equivalents and troubleshooting
+
+The documented Compose, dotnet, npm and EF commands work in PowerShell or Bash on Linux/macOS. For Linux/macOS first-time setup, use `cp .env.example .env`, `mkdir certs`
+and the same quoted OpenSSL certificate commands above. `rm` replaces the explicit
+cleanup `Remove-Item` command; protect keys with `chmod 700 certs` and
+`chmod 600 certs/*.key`. For Linux Compose, allow the non-root .NET image group
+to read the shared server key while retaining native-user ownership:
+
+```sh
+set -euo pipefail
+runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh volume-permissions -c 'printf "%s" "$APP_UID"')"
+[[ "$runtime_uid" =~ ^[0-9]+$ ]]
+sudo chgrp "$runtime_uid" certs/server.key
+chmod 640 certs/server.key
+chmod 644 certs/ca.crt certs/server.crt certs/sql-server.crt
+```
+
+These are permissions on explicitly provisioned local TLS files, not a storage
+reset. The SQL certificate initializer copies its key with SQL-user ownership.
+Follow your OS's deliberate CA-trust setup. On Debian or
+Ubuntu, copy only the public CA to `/usr/local/share/ca-certificates/` and run
+`sudo update-ca-certificates`. CI does this only on its disposable runner.
+For native settings use `export Backend__AllowedOrigins__0=https://localhost:4300`
+in place of PowerShell `$env:Backend__AllowedOrigins__0=...`; supply the remaining
+values from your secret manager. Avoid sourcing the Compose `.env` as shell code:
+Compose values such as the display name contain unquoted spaces. Node 24 provides
+native `--env-file=.env` for caller processes needing that standard file.
+
+| Symptom | Check / recovery |
+|---|---|
+| Browser certificate error | Verify CA trust, SAN/hostname and expiry; do not bypass verification |
+| SQL startup/authentication failure | Existing volume retains its password; align operator credentials rather than resetting data |
+| Backend readiness 503 | Check SQL and reviewed pending EF migrations; liveness alone does not establish readiness |
+| Source 202 but no event | Check Agent diagnostics, selected transport, backlog and dead letters; 202 proves local commit only |
+| Push absent while app is open | Inbox ACK intentionally suppresses fallback; close every app tab for that user and keep Edge running |
+| Provider accepted but no Windows toast | Test regular Edge, its site permission and Windows presentation; browser/provider receipt is separate evidence |
+| Sign-in rate limited | Wait for the configured window; do not increase limits to conceal a test/setup problem |
+| Native SPA on another port | Align client environment, Backend allowed origin, SPA origin and registered OIDC redirect/logout URLs |
+| MQTT/AMQP enabled | These are deliberate skeletons and fail startup; keep disabled for the working flow |
+
+## Optional destructive demo reset
+
+Stopping/restarting preserves data. A reset is **not required** for upgrades,
+verification, password or initialization failures. Only for a disposable demo you
+intend to erase, the operator may run `docker compose down --volumes`, then
+`docker compose up --build -d`. This permanently removes this Compose project's
+SQL events/accounts/history, Agent queue/receipts and persisted identity/Data
+Protection keys. Existing `.env` and certificate files remain. Review the named
+volumes first; no reset command was executed during this implementation.
+
+## Human review and AI assistance record
+
+| Review / participation | Recorded scope |
+|---|---|
+| User implementation review | Requested native framework tooling/configuration, global SDK, direct Roslyn checks, normal EF migrations and Angular external files/component folders/aliases; implementation was corrected to those requirements |
+| User runtime verification, 28 November 2026 | Confirmed actual dispatcher and technician assignment/reassignment Windows notification receipt/click and opening the authorized event |
+| Codex critical checks | Reviewed authorization, retries/fences, idempotency, migrations, generated contracts, focus/cleanup, secret boundaries and recorded test outcomes; this is AI-assisted review |
+| Independent candidate code review | Not certified by these tests or AI assistance; the submitting candidate must understand and defend the code/design and review final changes |
+
 ## AI assistance
 
 Codex assisted with planning, scaffolding, package compatibility checks and test
@@ -708,3 +811,6 @@ acceptance. Authentication and the initial event business flow have passing
 evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
 separately from user-confirmed dispatcher and technician Windows receipt/click
 acceptance. Phase 6 is passed in the documented browser-running environment.
+Phase 8 records final clean-checkout, transport, CI-configuration and handoff
+evidence separately; hosted GitHub execution and independent human certification
+are not inferred from local checks.

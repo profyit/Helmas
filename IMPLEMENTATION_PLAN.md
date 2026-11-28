@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.5 (Phase 7 implemented and acceptance passed) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.6 (Phase 8 implementation and local handoff; hosted CI pending) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–7 are complete; section 6.10 records Phase 6 automated/manual push evidence and section 6.11 records Phase 7 frontend integration acceptance. Phase 8 remains planned. Sections 6.2–6.11 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–7 are complete; section 6.10 records Phase 6 automated/manual push evidence and section 6.11 records Phase 7 frontend integration acceptance. Phase 8 implementation and local verification are recorded in section 6.12; hosted CI remains pending because no Git remote is configured. Sections 6.2–6.12 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -311,12 +311,12 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 ### ❌ Phase 8 — Failure verification, documentation and demo (P2)
 
-1. ❌ Run full CI and real integration matrix (below). Record actual commands, test counts, results and environmental limitations. Use SQL Server Testcontainers or supplied external SQL Server when Docker unavailable; gRPC test with real HTTP/2 Kestrel when in-memory server not sufficient. SQLite file tests with actual process/restart or reopen. Test restart behavior with named volumes.
-2. ❌ Implement `README.md` prerequisites, cert/secret setup, one-command Compose startup, separate .NET and `client/` native run/build commands, origins/CORS/OIDC configuration, demo identities (generated or environment provided), native debug, migration commands, transport switch, tests, troubleshooting, demo reset explicitly destructive, and optional broker profile. Provide safe PowerShell and shell equivalents where appropriate.
-3. ❌ Produce final architecture document and diagrams, ADRs for decisions and alternatives, exact package versions, scope mapping and offline bonus. Reconcile actual implemented code with design; remove outdated claims and include known limitations. Include AI assistance disclosure and human critical review log; candidate must be able to defend every decision.
-4. ❌ Record demo sequence and sample fixtures: new event live; disconnect backend then accept queued source event; restart and recover; switch transport and verify duplicate; assign disconnected tech; sign in and see inbox; work and reassign; old access denied; close; closed-browser push click on supported setup. Keep screenshots optional and free of credentials.
+1. ❌ **Local full matrix passed and hosted workflow validated; remote execution pending (section 6.12).** Run full CI and real integration matrix (below). Record actual commands, test counts, results and environmental limitations. Use SQL Server Testcontainers or supplied external SQL Server when Docker unavailable; gRPC test with real HTTP/2 Kestrel when in-memory server not sufficient. SQLite file tests with actual process/restart or reopen. Test restart behavior with named volumes.
+2. ✅ Implement `README.md` prerequisites, cert/secret setup, one-command Compose startup, separate .NET and `client/` native run/build commands, origins/CORS/OIDC configuration, demo identities (generated or environment provided), native debug, migration commands, transport switch, tests, troubleshooting, demo reset explicitly destructive, and optional broker profile. Provide safe PowerShell and shell equivalents where appropriate.
+3. ✅ Produce final architecture document and diagrams, ADRs for decisions and alternatives, exact package versions, scope mapping and offline bonus. Reconcile actual implemented code with design; remove outdated claims and include known limitations. Include AI assistance disclosure and human critical review log; candidate must be able to defend every decision.
+4. ✅ Record demo sequence and sample fixtures: new event live; disconnect backend then accept queued source event; restart and recover; switch transport and verify duplicate; assign disconnected tech; sign in and see inbox; work and reassign; old access denied; close; closed-browser push click on supported setup. Keep screenshots optional and free of credentials.
 
-**Gate: ❌ pending full acceptance** clean clone runs by documented steps, both transports verified, all selected workflows pass, unit/integration/E2E evidence available, remaining stubs explicit, manual Web Push result honest. No claim of production readiness or untested guarantees.
+**Gate: ❌ hosted GitHub CI run pending; local clean-checkout, both transport matrices and handoff checks passed (section 6.12).** clean clone runs by documented steps, both transports verified, all selected workflows pass, unit/integration/E2E evidence available, remaining stubs explicit, manual Web Push result honest. No claim of production readiness or untested guarantees.
 
 ## 6. Acceptance test matrix
 
@@ -330,34 +330,34 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A06 | ✅ Passed Phases 3–4 | Backend/SQL unavailable; Agent storage full | 202 only if locally durable; backlog retained; storage full rejects safely |
 | A07 | ✅ Passed Phase 3 | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
 | A08 | ✅ Passed Phases 2–4 | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
-| A09 | ❌ Pending | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
+| A09 | ✅ Phases 2/8 real JWT/refresh/logout | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
 | A10 | ✅ Phases 5/6 REST/hub/push access boundaries | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
 | A11 | ✅ Passed Phase 5 | Assign disconnected tech, start/wait/resume, comments, priority, reassign, close/cancel | Correct allowed triggers, role checks, audit history and live updates |
 | A12 | ✅ Passed Phase 5 | Concurrent assignment/status update or claim approval | One winner, conflict returned; no inconsistent history/outbox |
 | A13 | ✅ Passed Phases 4–5 | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
 | A14 | ✅ Phases 4/6 fenced work, ACK crash recovery and client dedup | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
-| A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
+| A15 | ✅ Phases 6/8 durable ACK/fallback | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
 | A16 | ✅ Phases 4/6 | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
 | A17 | ✅ Phase 6 deterministic checks | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
 | A18 | ✅ real provider, user-confirmed closed-tab Windows receipt/physical click and automated target login; fully exited browser not verified | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
-| A19 | ❌ Pending | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
+| A19 | ✅ Phases 1/5/8 fresh/migration/restart preservation | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
 | A20 | ✅ Phase 7 scoped production checks | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
-| A21 | ❌ Pending | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
-| A22 | ❌ Pending | Invalid transition matrix | Every state × trigger checked; terminal states immutable |
+| A21 | ✅ Phases 3/8 actual-process skeleton rejection | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
+| A22 | ✅ Phases 1/8 exhaustive state/trigger matrix | Invalid transition matrix | Every state × trigger checked; terminal states immutable |
 | A23 | ✅ Passed Phase 5 | Business command commits but response/commit acknowledgement is lost; identical concurrent retry; changed payload; caller subsequently loses access | One command/history/notification outcome and original authorized result on identical replay; changed-input key reuse conflicts; receipt never bypasses current access; stable IDs and committed-receipt verification |
-| A24 | ❌ Pending | ACK arrives before SignalR send returns/bookkeeping; worker crashes before send or after send | Eligibility already durable; early ACK preserved; fenced bookkeeping cannot regress completion; restart recovers and does not schedule push after committed ACK |
+| A24 | ✅ Phases 6/8 early ACK and crash fencing | ACK arrives before SignalR send returns/bookkeeping; worker crashes before send or after send | Eligibility already durable; early ACK preserved; fenced bookkeeping cannot regress completion; restart recovers and does not schedule push after committed ACK |
 | A25 | ✅ Passed Phase 3 contracts | Canonical vectors through REST and protobuf, including omission/null, Unicode, case and time/coordinate precision | Equal accepted business payloads hash equally; defined differences conflict; unsupported schema/precision rejected; edited event state does not change original fingerprint |
 | A26 | ✅ Passed Phase 5 | Multiple technician available lists open; assignment, approved claim, cancellation and shareable summary update | Every affected available list refreshes without reload or private event-data exposure; no personal push solely for list invalidation |
 | A27 | ✅ Phase 6 scoped server/client checks | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
 | A28 | ✅ Passed Phase 5 | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
 | A29 | ✅ Passed Phase 3 | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
 | A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
-| A31 | ❌ Pending | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
-| A32 | ❌ Pending | Missing/malformed/unsafe configuration and valid boundary settings | Required settings fail startup before serving/processing work with safe diagnostics; valid override precedence/units honored; no secret in public config/logs/images; invalid limits and inconsistent timeout/lease settings rejected |
+| A31 | ✅ Phases 0/4/8 trusted TLS/CORS/hub boundaries | Native and Compose trusted TLS paths; deliberately invalid certificates, CORS and WebSocket Origin | Correct SAN/chain/expiry and HTTP/2 succeed; untrusted/expired/wrong-host certificates fail; SQL encryption validates certificate; unapproved browser origins cannot read responses or open authorized WebSockets |
+| A32 | ✅ Phase 8 unit and actual-process configuration checks | Missing/malformed/unsafe configuration and valid boundary settings | Required settings fail startup before serving/processing work with safe diagnostics; valid override precedence/units honored; no secret in public config/logs/images; invalid limits and inconsistent timeout/lease settings rejected |
 | A33 | ✅ Passed Phase 2 | Real authorization-code/PKCE flow and invalid protocol/token inputs | Correct code exchange succeeds; missing/wrong PKCE, replayed code, wrong redirect, mismatched state/nonce and invalid issuer/audience/signature/expiry are rejected at the responsible server/client boundary |
 | A34 | ✅ Passed Phase 2 | Refresh rotation/reuse, concurrent requests and absolute session deadline | Client serializes renewal; old-token reuse follows documented bounded library policy; revoked/expired session cannot refresh; repeated rotation does not extend absolute sign-in deadline; no persistent browser tokens |
-| A35 | ✅ Phase 2; ❌ hub consumer | Session identity, reload, logout, persistent keys and expired hub connection | Session binding derives from validated framework identity; reload reauthorizes without stored tokens; one-session revocation preserves another; restart preserves key/token state; later hub tests prove expiration closes connection and fresh-token reconnect works |
-| A36 | ✅ lifecycle/probes; ❌ ingestion consumers | Machine-token renewal under concurrent Agent deliveries, failed issuer and invalid grants | One token fetch in flight, cached token renewed safely, bounded failure/recovery, no refresh token or human privilege; real REST and gRPC later reject wrong scope/source grant and accept renewed token |
+| A35 | ✅ Phases 2/4/8 real session/key/hub consumers | Session identity, reload, logout, persistent keys and expired hub connection | Session binding derives from validated framework identity; reload reauthorizes without stored tokens; one-session revocation preserves another; restart preserves key/token state; later hub tests prove expiration closes connection and fresh-token reconnect works |
+| A36 | ✅ Phase 8 real issuer/cache renewal and REST/gRPC ingestion consumers | Machine-token renewal under concurrent Agent deliveries, failed issuer and invalid grants | One token fetch in flight, cached token renewed safely, bounded failure/recovery, no refresh token or human privilege; real REST and gRPC later reject wrong scope/source grant and accept renewed token |
 | A37 | ✅ Implemented | Real two-version static deployment, update readiness/failure/recovery and HTTP cache headers | Old tab remains on its version until user-confirmed reload; new document then loads; injector teardown releases listeners; manifest/worker/index are not HTTP cached and preserve CSP/nosniff; no private API worker cache |
 | A38 | ✅ Implemented | Project-integrated Roslyn and strict Angular linting | Normal dotnet build enforces configured Roslyn diagnostics/warnings-as-errors; ordinary npm lint/typecheck and formatting checks pass; CI invokes these standard commands without auxiliary probe scripts |
 
@@ -368,12 +368,12 @@ All gates below started **pending / not executed**; section 6.2 records current 
 | Gate | Status | Owner / acceptance | Required tests and pass conditions |
 |---|---|---|---|
 | V00 — Dependency compatibility | ✅ Phase 0 passed | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
-| V01 — Certificates and network boundaries | ✅ Phase 0; ❌ later feature checks | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
-| V02 — Configuration and fail-fast behavior | ✅ Phases 0/3 and Phase 6 push validators; full startup matrix retained for handoff | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
-| V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
+| V01 — Certificates and network boundaries | ✅ Phases 0/4/8 native/container TLS and actual consumers | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
+| V02 — Configuration and fail-fast behavior | ✅ Phase 8 validators plus actual-process later-feature startup rejection | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
+| V03 — Human protocol and authorization | ✅ Phases 2/4/5/8 real protocol and business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
 | V05 — Session, keys and machine lifecycle | ✅ Phases 2/4/6 scoped consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
-| V06 — Regression and handoff | ❌ Pending full gate | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
+| V06 — Regression and handoff | ✅ local evidence/handoff; ❌ hosted CI run (no remote) | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
 
@@ -1066,7 +1066,67 @@ schema, stage, commit, remote deployment or hosted-CI execution is claimed.
 Accessibility checks cover the recorded paths and body contrast, not an exhaustive
 screen-reader/WCAG certification. Fully exited browser push remains unverified.
 
-Next implementation scope: **❌ Phase 8 — final failure matrix, documentation and demo**.
+Next after this Phase 7 checkpoint: Phase 8; current local handoff and remaining
+hosted-CI status are recorded in section 6.12.
+
+## 6.12 Phase 8 failure matrix, handoff and demo — 28 November 2026
+
+**Status: ✅ implementation, local clean-checkout/transport checks and handoff;
+❌ hosted GitHub Actions execution pending.** `git remote` returns no configured
+remotes. No commit, push, external repository creation or workflow dispatch was
+authorized/performed. Phase 8's whole gate stays red until the required hosted run
+is recorded; source/tests/docs are prepared for review. Fully exited browser push
+and independent candidate certification remain explicitly unclaimed limitations,
+not substitutes for the user-confirmed supported-browser scenarios.
+
+Changes: the existing GitHub workflow retains fast .NET/Angular gates and adds
+isolated Grpc/Rest integration jobs. Each generates and masks runner-only secrets,
+uses standard Compose .env and native Node env-file handling, generates/trusts
+runner-only TLS, grants the framework-provided non-root runtime group read access
+to its server key, starts SQL/Agent/Backend/client and runs all .NET then browser
+failure suites sequentially. Standard TRX artifacts are retained; keys/.env are
+excluded. External provider/physical Windows checks remain separate. No custom
+config schema, test runner, environment loader or setup wrapper was introduced.
+The workflow passed actionlint 1.7.12 including its shell checks; validation is not
+a claim that GitHub executed it.
+
+Actual-process Backend startup coverage now includes invalid issuer/SPA origin,
+access-token/exchange timeout, ACK deadline, lease duration, attempts, presence
+interval and enabled-but-invalid push settings. Options fail before database/key
+or listener startup without printing secret markers. New machine integration
+uses the real issuer and HTTPS REST/HTTP2 gRPC ingestion: after controlled cache
+clock advancement, a renewed token persists a new event and accepts the same
+envelope through both transports without duplicates; two token requests total.
+
+A separate local clone was made from `bdb8927` plus the task working-tree changes.
+It began without bin/obj/node_modules or .env/private keys. Only the public test CA
+was supplied for integration requests; operator test credentials were passed in
+the process environment to the already-running local SQL/Compose stack. Locked
+restore, generated SDK/no-diff, strict Angular build and every .NET suite passed
+from this checkout. This proves fresh source/tooling and fresh isolated fixture
+DBs, while preserving existing user volumes; it does not claim a new machine's
+trust setup or a hosted runner execution. Logs are ignored local evidence.
+
+| Check | Actual result / evidence |
+|---|---|
+| Clean .NET restore/build/full suites | ✅ `dotnet restore ... --locked-mode`; `dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --no-restore --logger trx` from the fresh clone: **324 passed**, Agent 98 + Backend 226, no skips; real SQL/SQLite/issuer/TLS plus deterministic failure boundaries |
+| Later-feature startup / renewed consumers | ✅ Backend StartupValidationTests **19 passed** (including 9 added cases); renewed actual REST/gRPC consumer case passed; these are included in the full count, not additional suites counted twice |
+| Clean client / generated API | ✅ `npm ci --prefix client`, pinned generator plus `git diff --exit-code -- client/src/app/api/generated`, `npm run verify --prefix client`: **40 tests**, strict lint/types and production build; 52 generated files remain deterministic |
+| gRPC production browsers | ✅ **19 passed** using the actual Agent gRPC selection, covering auth/SW/update/cache, restart/SQL outage recovery, workflows, mobile/tablet/themes/focus, presence and ACK/read |
+| Actual external provider | ✅ **1 passed** again with real encrypted provider receipt after app tabs close plus payload-target/login/inbox navigation; earlier user-performed dispatcher/technician Windows clicks remain in section 6.10 |
+| REST selection and full matrix | ✅ **324 .NET tests passed** again with REST selected; **19 production browser tests passed** in REST mode as well |
+| Cross-transport identity | ✅ The saved source fixture accepted in gRPC mode returned the identical original source receipt after Agent was recreated with REST; the renewed-machine integration separately exercises the same envelope across actual Backend REST/gRPC |
+| Format/model and final service checks | ✅ Native format gate passes; both EF contexts report no pending model changes. Agent restored to **Grpc**, Backend/Agent readiness and client respond HTTP 200; the stable cross-transport fixture has exactly **one SQL event** |
+| CI definition | ✅ Existing workflow plus Grpc/Rest jobs passed actionlint/ShellCheck; hosted execution ❌ because no remote is configured |
+| Requirements/docs/review | ✅ README setup, native/Compose/migrations, shell equivalents, troubleshooting, explicit destructive-reset procedure (not run), demo sequence, package/decision references and human/AI review record reconciled; architecture keeps broker/offline limitations explicit |
+
+The final local .NET/browser matrix runs sequentially around database outages.
+No credentials/private keys were copied into the fresh checkout, logs, sources or
+reports. Runtime/software/profile versions remain those in section 6.10. Exact
+run outputs are in `artifacts/phase8-*.log`, native TRX and standard Playwright
+results; this record distinguishes implementation review, local commands, real
+provider receipt and user-performed Windows clicks. Hosted CI cannot be marked
+passed from those local results. No repository data/volume reset was performed.
 
 ## 7. Definition of done and handoff
 

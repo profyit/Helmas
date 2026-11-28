@@ -1,5 +1,7 @@
 using System.Net;
 using FieldEventManagement.Agent.Authentication;
+using FieldEventManagement.Agent.Delivery;
+using FieldEventManagement.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -34,6 +36,40 @@ public sealed class MachineAuthenticationIntegrationTests
         Assert.Equal(2, factory.TokenRequests);
         using var renewed = await backend.GetAsync("/api/v1/auth/probes/machine", CancellationToken.None);
         Assert.Equal(HttpStatusCode.NoContent, renewed.StatusCode);
+    }
+
+    [Fact]
+    public async Task RenewedMachineTokenDeliversAndDeduplicatesThroughRealRestAndGrpcIngestion()
+    {
+        await using var factory = new MachineFactory();
+        using var host = factory.CreateClient();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var scope = factory.Services.CreateAsyncScope();
+        var rest = scope.ServiceProvider.GetRequiredService<RestEventTransport>();
+        var grpc = scope.ServiceProvider.GetRequiredService<GrpcEventTransport>();
+        var payload = new EventPayload
+        {
+            SchemaVersion = 1,
+            SourceId = Environment.GetEnvironmentVariable("DEMO_SOURCE_ID") ?? throw new InvalidOperationException("Machine ingestion tests require DEMO_SOURCE_ID."),
+            ExternalEventId = Guid.NewGuid().ToString(),
+            Type = "renewed-machine-ingestion",
+            Title = "Renewed machine integration fixture",
+            Priority = EventPriority.Normal,
+            OccurredAtUtc = "2026-11-28T10:00:00Z"
+        };
+        var envelope = new DeliveryEnvelope(Guid.CreateVersion7(), payload, CanonicalPayload.Hash(CanonicalPayload.Serialize(payload)));
+        var first = await rest.DeliverAsync(envelope, deadline.Token);
+        Assert.Equal(DeliveryDisposition.Delivered, first.Disposition);
+        Assert.Equal(1, factory.TokenRequests);
+        factory.Clock.Advance(TimeSpan.FromMinutes(9) + TimeSpan.FromSeconds(40));
+        var duplicate = await grpc.DeliverAsync(envelope, deadline.Token);
+        Assert.Equal(DeliveryDisposition.Delivered, duplicate.Disposition);
+        Assert.Equal(2, factory.TokenRequests);
+        var nextPayload = payload with { ExternalEventId = Guid.NewGuid().ToString() };
+        var next = new DeliveryEnvelope(Guid.CreateVersion7(), nextPayload, CanonicalPayload.Hash(CanonicalPayload.Serialize(nextPayload)));
+        Assert.Equal(DeliveryDisposition.Delivered, (await grpc.DeliverAsync(next, deadline.Token)).Disposition);
+        Assert.Equal(DeliveryDisposition.Delivered, (await rest.DeliverAsync(next, deadline.Token)).Disposition);
+        Assert.Equal(2, factory.TokenRequests);
     }
 
     [Fact]

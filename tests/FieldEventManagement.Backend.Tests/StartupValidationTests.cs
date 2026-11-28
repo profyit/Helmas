@@ -18,6 +18,22 @@ public sealed class StartupValidationTests
     [InlineData("Backend:AllowedOrigins:0", "https://*.example.test")]
     [InlineData("Backend:AllowedOrigins:0", "https://localhost:4200/path")]
     public async Task InvalidConfigurationStopsTheActualProcessWithoutLoggingSecrets(string key, string value)
+        => await AssertRejectedAsync(key, value, key);
+
+    [Theory]
+    [InlineData("Authentication:Issuer", "http://localhost:5001/", "Authentication:Issuer")]
+    [InlineData("Authentication:SpaOrigin", "https://localhost:4200/path", "Authentication:SpaOrigin")]
+    [InlineData("Authentication:AccessTokenLifetime", "00:00:00", "Authentication:AccessTokenLifetime")]
+    [InlineData("Authentication:TokenExchangeTimeout", "00:00:00", "Authentication:TokenExchangeTimeout")]
+    [InlineData("Outbox:AcknowledgementTimeout", "00:00:00", "Outbox:AcknowledgementTimeout")]
+    [InlineData("Outbox:LeaseDuration", "00:00:05", "Outbox:LeaseDuration")]
+    [InlineData("Outbox:MaxAttempts", "0", "Outbox:MaxAttempts")]
+    [InlineData("Presence:RefreshInterval", "00:00:00", "Presence:RefreshInterval")]
+    [InlineData("Push:Enabled", "true", "Push")]
+    public async Task InvalidLaterFeatureConfigurationStopsBeforeDatabaseOrListenerStartup(string key, string value, string diagnostic)
+        => await AssertRejectedAsync(key, value, diagnostic);
+
+    private static async Task AssertRejectedAsync(string key, string value, string diagnostic)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -32,6 +48,13 @@ public sealed class StartupValidationTests
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         start.Environment["Backend__SqlConnectionString"] = $"Server=localhost;Database=master;User ID=sa;Password={SecretMarker};Encrypt=true;TrustServerCertificate=false";
         start.Environment["Backend__AllowedOrigins__0"] = "https://localhost:4200";
+        start.Environment["Authentication__Issuer"] = "https://localhost:5001/";
+        start.Environment["Authentication__SpaOrigin"] = "https://localhost:4200";
+        start.Environment["Authentication__SpaClientId"] = "fixture-client";
+        // Invalid options must reject before production keys or SQL are opened.
+        start.Environment["Authentication__SigningCertificatePath"] = "unused-in-rejected-startup.pfx";
+        start.Environment["Authentication__EncryptionCertificatePath"] = "unused-in-rejected-startup.pfx";
+        start.Environment["Push__PrivateKey"] = SecretMarker;
         start.Environment[key.Replace(":", "__", StringComparison.Ordinal)] = value;
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Backend.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -41,7 +64,7 @@ public sealed class StartupValidationTests
         finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
         var logs = await output + await error;
         Assert.NotEqual(0, process.ExitCode);
-        Assert.Contains(key, logs);
+        Assert.Contains(diagnostic, logs);
         Assert.DoesNotContain(SecretMarker, logs);
         Assert.DoesNotContain("Now listening", logs);
     }

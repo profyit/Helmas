@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 2.4 — Phase 7 frontend quality and integration
+**Version:** 2.5 — Final implementation and verification handoff
 
 **Date:** 28 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–7 are implemented and their recorded acceptance gates passed. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher and technician assignment/reassignment Windows notification receipt and physical-click routing, with old-owner denial and new-owner access verified; fully exited browser behavior is unverified. Phase 7 frontend quality/integration acceptance is recorded in plan section 6.11. Phase 8 remains pending. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
+**Status:** Phases 0–7 are implemented and their recorded acceptance gates passed. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher and technician assignment/reassignment Windows notification receipt and physical-click routing, with old-owner denial and new-owner access verified; fully exited browser behavior is unverified. Phase 7 frontend quality/integration acceptance is recorded in plan section 6.11. Phase 8 implementation/local handoff is recorded in plan section 6.12; hosted CI remains pending because no remote is configured. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
 
 ## 2. System context and deployment
 
@@ -537,8 +537,7 @@ Three distinct identity classes: human dispatcher/technician, Agent service clie
   the operator/source caller; Agent receives only the digest. Authentication
   probes enforce rate/body limits, including chunked bodies, without acknowledging
   durable admission. Phase 3 now implements Agent ingress and transport consumers;
-  Phase 4 now implements Backend ingestion and the dispatcher hub; additional
-  workflow/push consumers and their checks remain Phases 5–6.
+  Phase 4 now implements Backend ingestion and the dispatcher hub; workflow/push consumers and their checks are implemented in Phases 5–6.
 
 **Human JWT:** ASP.NET Core Identity for users, roles, password hashing, lockout; embedded OpenIddict server issues real JWT access tokens using standards-based OIDC. SPA authorization code + PKCE, state/nonce, registered redirect URIs and refresh scope; Angular sign-in/sign-out UI with CSRF-protected Identity account APIs, not server-rendered pages. Prefer library rolling refresh rotation, token storage and reuse handling over implementing custom issuance/rotation. Demo defaults access 10 min and refresh session absolute 7 days; enforce/verify with library settings and tests (if not supported directly, document the supported mechanism before implementation). Access tokens contain subject/role/scope and intended audience, not private event data; issuer/signature/expiry/audience validated. Use signed JWT (configure encryption appropriately for validator; do not mistake ASP.NET Identity's proprietary bearer tokens for JWT). Browser tokens in memory, temporary redirect correlation only in session storage; reload can reauthorize via secure hosted session. CSRF protection on cookie-based Angular login/logout requests, secure HttpOnly cookies, SameSite, exact SPA-origin CORS for direct cross-origin requests; no wildcard credentials; validate WebSocket Origin separately. Rate-limit login, disable public registration. Logout clears stores/hub/subscription, revokes refresh/auth session; existing access token can remain valid until short expiry unless token-entry validation/revocation is configured.
 
@@ -772,12 +771,31 @@ issuer from whichever Host header reached the Backend.
 | 4 Online/offline notifications and subscriptions/deep link | SignalR, ACK fallback, persistent inbox, Web Push, actual supported-browser test |
 | 5 Lifecycle, valid transitions, timestamps/user history | Stateless and tests, audit UI |
 | 6 Security and encrypted channels | Identity/OIDC, source/agent authentication, authorization, TLS |
-| 7a Architecture, diagrams, ERD, failures, rationale | This document; reconcile to actual code and generated graph before submission |
+| 7a Architecture, diagrams, ERD, failures, rationale | This document, implementation-aligned diagrams, generated state graph verification and explicit operational limitations |
 | 7b Mandatory working flow | Phase 4 hard gate, tested both transports |
-| 7c Skeleton, Git, README, compilation, tests | MQTT/AMQP skeleton plus extended working features; README/CI/test evidence to be implemented |
+| 7c Skeleton, Git, README, compilation, tests | MQTT/AMQP skeleton plus implemented extended features; native CI workflow, README, builds/tests and scoped evidence supplied |
 | Bonus offline | Section 11, high-level only |
 
 Demonstration and acceptance test IDs A01–A38 and verification gates V00–V06 are defined in the companion plan's [verification gates and test suites](IMPLEMENTATION_PLAN.md#61-verification-gates-and-test-suites). Phase 0 must prove released-package integration, trusted native/container TLS and validated configuration; Phase 2 must prove real OIDC/PKCE, rotation/reuse, absolute session lifetime, validated session identity and persistent key behavior. Later phases verify those contracts on real business, SignalR and push paths rather than treating foundation probes as final acceptance. Each gate requires recorded commands, expected/observed outcomes and environment/version evidence; failed or skipped required tests do not count as passed. Current scoped results and remaining work are recorded in plan section 6.2; bootstrap success does not establish business-flow acceptance. Final submission must include actual test output and implementation evidence; diagrams describe planned final topology rather than proof of all runtime behavior.
+
+### Final implementation boundaries and handoff
+
+The application remains a single Backend instance, one Agent and a separate Angular
+static origin. SQL/SQLite, persisted signing/Data Protection keys and VAPID remain
+operational state; no verification requires resetting those volumes. The optional
+Compose broker profile starts real broker infrastructure only: Agent MQTT/AMQP
+adapters deliberately remain unsupported skeletons and enabling them fails startup.
+Offline technician sync is design-only. No distributed presence, exactly-once
+external delivery or universally exited-browser push guarantee is claimed.
+
+The existing GitHub workflow now defines fast build/unit checks plus isolated
+Grpc/Rest full-stack jobs using generated runner-only credentials/certificates,
+real SQL/SQLite/TLS and sequential .NET/browser failure suites. External provider
+and physical Windows clicks stay separately recorded. Local reproduction and
+fresh-checkout evidence are in plan section 6.12; workflow validation is distinct
+from a hosted run. The review/AI-assistance record and executable demo procedure
+are in README. Independent candidate understanding/review remains a submission
+responsibility rather than a certification supplied by automation.
 
 ## 14. References and AI assistance disclosure
 
