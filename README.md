@@ -5,30 +5,35 @@ Angular 22 application under `client/`. Repository-wide guidance, Git, CI and
 build metadata remain at root. Design: [architecture](ARCHITECTURE.md). Execution
 and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
-## Current implementation
+## What the application provides
 
-Phases 0–8 are implemented and complete for the user-approved scope. Phase 8
-local verification and handoff passed. ◇ Hosted GitHub CI is an optional later
-follow-up; no Git remote is configured and no hosted run is claimed.
-Scoped verification is recorded in implementation plan sections 6.4–6.12. Hosted GitHub
-Actions execution is not claimed.
+- **Dispatcher:** live event list and totals, assignment/reassignment, priority,
+  comments, request decisions and lifecycle control.
+- **Technician:** assigned work, start/wait/resume, comments, available summaries
+  and assignment requests.
+- **Reliable intake:** authenticated sources, durable SQLite acceptance, selected
+  REST/gRPC forwarding and idempotent SQL persistence.
+- **Notifications:** persistent inbox, authenticated presence, live updates and
+  session-bound Web Push fallback.
 
-Backend owns a SQL Server Identity/OpenIddict and business schema; Agent owns a
-separate SQLite queue and retained deduplication receipts. Both have checked-in
-EF migrations and startup schema verification. The synchronous event domain
-enforces lifecycle, role/ownership, audit and reassignment rules. Compose enables
-demo migration/seeding explicitly. Backend readiness verifies its application
-schema. Agent readiness checks its durable admission capacity and storage;
-Backend reachability is reported independently.
+SQL Server owns business and identity data; the Agent owns its separate SQLite
+queue. Both use checked-in EF migrations. The bootstrap connection screen is
+available independently. MQTT/AMQP listeners are skeletons; offline business
+synchronization is design-only. See [architecture](ARCHITECTURE.md) for boundaries.
 
-Authentication uses Angular account screens, Identity/OpenIddict, PKCE, rotating
-refresh tokens, session revocation and separate Agent/source credentials.
-The source → durable Agent → REST/gRPC → SQL → live dispatcher flow is
-implemented, including persistent inbox, event detail and history. Dispatcher and
-technician workspaces support assignment/reassignment, state changes, priority,
-immutable comments, assignment requests and server dashboard aggregates. Business
-commands have durable operation receipts and version conflict handling. Durable ACK/push fallback, authenticated multi-tab presence and session-bound
-Web Push are implemented and verified, including user-confirmed Windows clicks. The bootstrap connection screen remains available independently.
+## Find the right instructions
+
+| Goal                             | Guide                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Start a checkout                 | [Prerequisites](#prerequisites), then [run the stack](#run-the-stack)                                         |
+| Debug application code           | [Native development](#native-development) and [client guide](client/README.md)                                |
+| Sign in or configure credentials | [Authentication](#authentication)                                                                             |
+| Submit or recover a report       | [Agent intake and operations](#durable-agent-intake-and-operations)                                           |
+| Run checks or regenerate the SDK | [Verification](#verification)                                                                                 |
+| Configure browser notifications  | [Push and presence](#browser-push-and-presence)                                                               |
+| Demonstrate the workflow         | [Demo sequence](#demo-sequence-and-reproducible-acceptance)                                                   |
+| Diagnose a failure               | [Health](#health-and-configuration-diagnostics) and [troubleshooting](#shell-equivalents-and-troubleshooting) |
+| Read execution results           | [Implementation plan](IMPLEMENTATION_PLAN.md)                                                                 |
 
 ## Prerequisites
 
@@ -42,6 +47,18 @@ Web Push are implemented and verified, including user-confirmed Windows clicks. 
 - Microsoft Edge for the configured Playwright browser checks.
 
 ## Run the stack
+
+```mermaid
+flowchart LR
+    Checkout[Checkout and prerequisites] --> Config[Supply ignored environment secrets]
+    Config --> TLS[Provision and trust development certificates]
+    TLS --> Start[Validate Compose and start services]
+    Start --> Ready[Check readiness and open Angular]
+    Ready --> Login[Sign in with configured demo account]
+```
+
+Follow the fresh-checkout steps once. For an existing installation, retain its
+credentials, certificates and volumes, then rebuild/restart only what changed.
 
 Existing checkouts with `.env` and all five certificate/key files in `certs/`
 can start directly from repository root:
@@ -104,15 +121,13 @@ references: [OpenSSL req](https://docs.openssl.org/3.5/man1/openssl-req/),
 Default addresses are client `https://localhost:4200`, Backend
 `https://localhost:5001`, Agent `https://localhost:5002`, and SQL on
 `localhost,14333`. Set `CLIENT_HTTPS_PORT` in `.env` if 4200 is already occupied;
-the current local verification uses **4300**. Compose updates Backend CORS from
+for example, use **4300** when 4200 is occupied. Compose updates Backend CORS from
 that setting. Nginx serves only the Angular SPA; requests go directly to Backend.
 
 Browser/native Windows clients require explicit trust of the generated local CA.
 For a newly provisioned machine/user, the standard Windows command is
 `Import-Certificate -FilePath certs/ca.crt -CertStoreLocation Cert:\CurrentUser\Root`.
-This imports only the public CA. This persistent user security-setting change was
-explicitly approved and completed on 26 November 2026; production browser tests
-now pass with normal TLS validation. Trust is specific to the current Windows
+This imports only the public CA. Trust is specific to the current Windows
 user; another machine/user needs its own deliberate setup. Do not bypass TLS
 validation. Deployment tests use an explicit CA for their own requests.
 
@@ -142,7 +157,7 @@ existing `.env` SQL password in that native configuration. Keep encryption and
 certificate validation enabled and target `Database=FieldEvents`. System
 databases such as `master` are rejected by application initialization.
 The explicit IPv4 TCP endpoint matches Compose's
-loopback-only port binding and passed native SQL readiness verification.
+loopback-only port binding.
 
 Migrations default to disabled in both hosts. For local development set
 `Database__ApplyMigrationsOnStartup=true` in each terminal, or apply them manually
@@ -164,8 +179,7 @@ three accounts, Dispatcher/Technician roles, an authorization-code/PKCE SPA
 client, a confidential client-credentials Agent, `events.ingest` scope, source
 metadata and its grant. It creates missing records while preserving existing
 passwords, disabled users and client secrets. A mismatched Agent secret fails
-startup; editing `.env` does not rotate stored credentials. Phase 2 enables the
-real identity endpoints. Native seeding uses the
+startup; editing `.env` does not rotate stored credentials. Native seeding uses the
 same `Demo:*` keys in user secrets or standard environment variables.
 
 To reuse the already-trusted CA certificates, set these standard Kestrel
@@ -188,8 +202,8 @@ npm ci
 npm start
 ```
 
-Native verification used Angular port **4500**, with
-`npm start -- --port 4500` and Backend's `Backend:AllowedOrigins:0` set to
+To use an alternate Angular port such as **4500**, run
+`npm start -- --port 4500` and set Backend's `Backend:AllowedOrigins:0` to
 `https://localhost:4500`. The API stays on 5001. Match the allowed origin to
 your chosen Angular port. After stopping native processes, restore containers
 with `docker compose start backend agent`.
@@ -203,10 +217,7 @@ dotnet dev-certs https --trust
 ```
 
 The second command creates/trusts the ASP.NET development certificate for the
-current user. This SDK certificate was not newly trusted during verification;
-the already-approved CA files above were used instead. Native SQL connections
-also require trust of the container CA. Native and Compose checks both passed
-with normal certificate validation.
+current user. Native SQL connections also require trust of the container CA.
 Angular uses `certs/server.crt` and `.key`. Public API
 address is configured in `client/src/environments/environment.ts` (production)
 or `environment.development.ts` (development), selected by Angular file replacements.
@@ -214,7 +225,7 @@ These are public build-time values; changing them requires rebuilding Angular.
 Both .NET hosts load `appsettings.json` plus `appsettings.Development.json` or
 `appsettings.Production.json`, then higher-priority user secrets/environment
 overrides. Production requires explicit service URLs/origins/credentials. Native
-and Compose trust are separate acceptance checks.
+and Compose require their own correctly configured trust stores.
 
 ## Authentication
 
@@ -249,6 +260,21 @@ identity; it does not accept an event into the queue. Use
 `POST /api/v1/source/events` for durable event intake with the same source key.
 
 ## Durable Agent intake and operations
+
+```mermaid
+sequenceDiagram
+    participant Source
+    participant Agent
+    participant Backend
+    participant User as Authorized workspace
+    Source->>Agent: Submit stable source event
+    Agent->>Agent: Commit local payload and receipt
+    Agent-->>Source: 202 means local durability
+    Agent->>Backend: Retry selected transport until durable receipt or dead letter
+    Backend->>Backend: Commit business data and notification intent
+    Backend-->>User: Live invalidation or inbox/push notice
+    User->>Backend: Fetch authorized event
+```
 
 Send HTTPS requests to `https://localhost:5002/api/v1/source/events` with
 `X-Api-Key` supplied from the source caller's secret configuration. Example body:
@@ -292,9 +318,8 @@ validation/conflict/authentication/configuration failures dead-letter; unavailab
 timeout, 429 and server failures retry. Auth failures retain data and require an
 operator to fix credentials and replay. A valid matching Backend persistence
 receipt is required for Delivered; arbitrary successful HTTP status is insufficient.
-Backend ingestion is implemented for both transports. Existing Phase 3 verification
-dead letters retain their original unimplemented-route error until an authenticated
-operator explicitly replays them; a new release never silently replays dead letters.
+A release does not automatically replay dead letters. Correct the cause and
+explicitly replay affected items through the authenticated operations endpoint.
 
 The worker scans at startup, coalesces post-commit channel wakeups and polls at
 the configured fallback interval for missed wakeups and due retries. Each lane
@@ -318,10 +343,10 @@ $operatorKey = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerat
 $operatorDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($operatorKey)))
 ```
 
-| Method and Agent path | Behavior |
-|---|---|
-| `GET /api/v1/operations/queue/summary` | Counts/bytes by state, measured outstanding/storage/free-space totals and current admission rejection reason |
-| `GET /api/v1/operations/queue/dead-letters?skip=0` | Stable bounded pages of 100 metadata rows; payload/private text omitted |
+| Method and Agent path                              | Behavior                                                                                                                      |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/operations/queue/summary`             | Counts/bytes by state, measured outstanding/storage/free-space totals and current admission rejection reason                  |
+| `GET /api/v1/operations/queue/dead-letters?skip=0` | Stable bounded pages of 100 metadata rows; payload/private text omitted                                                       |
 | `POST /api/v1/operations/queue/{messageId}/replay` | DeadLetter only; resets attempts/scheduling, preserves original identity/hash/payload/receipt/history; appends operator audit |
 
 Cleanup removes at most 1,000 eligible Delivered payloads per configured interval;
@@ -338,8 +363,8 @@ backup/archival policy; do not delete outstanding work or reset the database.
 Sign in as a dispatcher and select **Open dispatcher**. The lazy Angular page
 uses generated Events/Notifications clients, a signal store and AG Grid Community
 with stable event IDs. Select a row, or focus a cell and press Enter, for event
-detail and initial New history. Paging is server-bounded; column sorting remains
-disabled until server sort/filter support in Phase 5. Loading, errors, retry and
+detail, history and comments. Paging, supported sorting and filters are server-owned;
+use the workspace controls to change the query. Loading, errors, retry and
 live connection state are visible. SignalR listeners are registered before the
 initial snapshot; newer invalidations cancel stale reads, and reconnect fetches
 authoritative list/inbox state. Notifications merge by stable ID with bounded
@@ -347,15 +372,15 @@ notice history; session end cancels requests, clears private state and stops liv
 updates. The snackbar is based on the authenticated inbox, not untrusted event
 payloads from the socket.
 
-| Backend surface | Authorization / behavior |
-|---|---|
-| `POST /api/v1/ingestion/events` | Agent JWT and enabled source grant; 201 after first commit, 200 for identical duplicate, 400 invalid envelope/hash, 403 ungranted source, 409 conflicting identity |
-| gRPC `Ingestion.SubmitEvent` | Same ingestion service, grant, canonical hash and SQL transaction; matching typed persistence receipt; validation/conflict/permission/unavailable codes |
-| `GET /api/v1/events?skip=0&take=25` | Dispatcher; stable ReceivedAtUtc/ID descending; positive page size at most 100 |
-| `GET /api/v1/events/{id}` | Dispatcher; real persisted detail and opaque Base64 rowversion |
-| `GET /api/v1/events/{id}/history?skip=0&take=25` | Dispatcher; stable timestamp/ID ordering, bounded page |
-| `GET /api/v1/notifications?skip=0&take=25` | Current human's inbox only, stable timestamp/ID descending |
-| `/hubs/events` | Dispatcher session, exact allowed browser Origin, connection closes on token expiry; no client-controlled audience/group registration |
+| Backend surface                                  | Authorization / behavior                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/v1/ingestion/events`                  | Agent JWT and enabled source grant; 201 after first commit, 200 for identical duplicate, 400 invalid envelope/hash, 403 ungranted source, 409 conflicting identity |
+| gRPC `Ingestion.SubmitEvent`                     | Same ingestion service, grant, canonical hash and SQL transaction; matching typed persistence receipt; validation/conflict/permission/unavailable codes            |
+| `GET /api/v1/events?skip=0&take=25`              | Role-filtered list; stable selected sort with ID tie-breaker; page size at most 100                                                                                |
+| `GET /api/v1/events/{id}`                        | Dispatcher or current assignee; persisted detail and opaque Base64 rowversion                                                                                      |
+| `GET /api/v1/events/{id}/history?skip=0&take=25` | Current resource access; stable timestamp/ID ordering, bounded page                                                                                                |
+| `GET /api/v1/notifications?skip=0&take=25`       | Current human's inbox only, stable timestamp/ID descending                                                                                                         |
+| `/hubs/events`                                   | Authenticated human session, exact browser Origin and token expiry; no client-controlled audience/group registration                                               |
 
 One SQL SaveChanges transaction creates the New event, machine audit history,
 active dispatcher inbox rows and separate NotificationDelivery/LiveInvalidation
@@ -373,9 +398,9 @@ excluded even though SignalR caches its initial principal. Payloads are generic
 notification metadata or invalidation IDs; clients fetch authorized data.
 `Outbox` settings select 1s scan, 5s send deadline, 30s lease, 20 attempts and
 1s-to-60s retry backoff. `Ingestion:MaxBodyBytes` bounds REST and gRPC input at
-32 KiB. Settings validate at startup. Phase 6 additionally persists ACK eligibility
-before sending, tracks multi-tab presence and schedules per-subscription Web Push
-fallback; browser receipt and user-performed Windows clicks have separate evidence. Delivery is at least once; reconnect/inbox reconciliation
+32 KiB. Settings validate at startup. Durable ACK eligibility precedes live send;
+multi-tab presence and per-subscription push work determine fallback. Delivery
+is at least once; reconnect/inbox reconciliation
 handles missed sends without fabricating delivery acknowledgments.
 
 A repeatable source simulator persists its public JSON fixture so repeated calls
@@ -388,8 +413,7 @@ New-Item -ItemType Directory -Force -Path artifacts | Out-Null
 ```
 
 Run the same command to verify the original receipt, not a changed-input conflict.
-Use a new external ID and fixture path for a new event. Both internal transport
-modes are covered by real browser tests; see plan section 6.8 for exact evidence.
+Use a new external ID and fixture path for a new event. Repeat the scenario with each configured transport when checking transport parity.
 
 ## Future broker skeletons
 
@@ -424,6 +448,17 @@ invalid/conflicting payload goes to a configured durable quarantine/DLX rather
 than an infinite hot retry. Credentials and source mapping are server-owned.
 
 ## Verification
+
+Choose checks by the behavior you changed. Run suites that interrupt shared SQL
+sequentially; do not overlap outage browser scenarios with database integration tests.
+
+| Check                                 | Establishes                                          | Does not establish               |
+| ------------------------------------- | ---------------------------------------------------- | -------------------------------- |
+| Build, Roslyn, ESLint, typecheck      | Static contracts and configured diagnostics          | Runtime correctness              |
+| Unit/component tests                  | Local rules, UI events and controlled failures       | Real SQL/network behavior        |
+| SQL/transport integration             | Provider constraints and cross-service behavior      | OS notification presentation     |
+| Production browser tests              | Routes, authentication, worker and user interactions | Physical Windows clicks          |
+| Provider/manual notification scenario | Delivery in the recorded browser/OS conditions       | Every closed-browser environment |
 
 ```powershell
 dotnet restore FieldEventManagement.slnx --locked-mode
@@ -483,8 +518,7 @@ ESLint rules, and the real application's strict TypeScript compilation still
 checks it. The server emits OpenAPI **3.0** with strict numeric JSON types to
 avoid the generator's 3.1 numeric-union empty-model limitation. Host tests compare
 exported paths/schemas to the real document; CI regenerates from the snapshot
-and checks `git diff` before Angular verification. Two local generation runs
-produced identical content for all 52 generated files. No custom generator
+and checks `git diff` before Angular verification. To check reproducibility, regenerate again and compare the generated diff. No custom generator
 schema, template, postprocessor script or runner is used.
 
 Cross-service deployment checks live under `Integration/` in Backend.Tests,
@@ -511,7 +545,7 @@ there. The public CA is copied to the test output through a standard MSBuild
 `None` item; tests never search parent directories for repository files. These
 integration tests check real schema/startup, uniqueness, concurrency, rollback,
 ownership constraints, real identity/protected probes, health, CORS, client deep links/manifest and TLS rejection.
-Phase 4 browser checks separately establish the initial business flow.
+Production browser scenarios exercise the source-to-workspace business flow.
 
 Run `npm run test:browser --prefix client` against the running production stack
 after the production build (`npm run build --prefix client`) and certificate
@@ -560,14 +594,14 @@ are no separate PowerShell/MJS lint runners.
 
 ## Health and configuration diagnostics
 
-| Endpoint | Current meaning |
-|---|---|
-| Backend `/health/live` | Process liveness, independent of SQL |
-| Backend `/health/ready` | Encrypted SQL connectivity and applied application migrations |
-| Agent `/health/live` | Process liveness, independent of Backend |
-| Agent `/health/ready` | Durable SQLite schema, logical capacity and physical storage headroom; Backend reachability is excluded |
-| Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity |
-| Agent `/health/diagnostics` | Development-only admission state, real outstanding rows/bytes, storage/free-space measurements and selected limits |
+| Endpoint                     | Current meaning                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Backend `/health/live`       | Process liveness, independent of SQL                                                                               |
+| Backend `/health/ready`      | Encrypted SQL connectivity and applied application migrations                                                      |
+| Agent `/health/live`         | Process liveness, independent of Backend                                                                           |
+| Agent `/health/ready`        | Durable SQLite schema, logical capacity and physical storage headroom; Backend reachability is excluded            |
+| Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity                                                |
+| Agent `/health/diagnostics`  | Development-only admission state, real outstanding rows/bytes, storage/free-space measurements and selected limits |
 
 Both hosts use standard JSON console logging, W3C `Activity` trace propagation
 and correlated ProblemDetails. HTTP logging records method, status and duration
@@ -589,7 +623,7 @@ Public Angular API/authority/hub values are in its standard environment files.
 The canonical public authority is `https://localhost:5001/`; Compose Agent uses
 `https://backend:5001` as the same Backend's internal network address. The fixed
 issuer/internal-endpoint distinction is recorded in architecture decision 17;
-real application authentication and the dispatcher SignalR flow are implemented.
+browser and machine profiles must preserve that same authority.
 
 CI builds .NET and Angular independently and defines isolated Grpc/Rest full-stack
 integration jobs. Package locks are committed inputs;
@@ -603,7 +637,19 @@ directory. These generated reports are local evidence, not repository sources.
 
 ## Browser push and presence
 
-Phase 6 implements authenticated multi-tab Online/Offline presence, durable
+```mermaid
+flowchart TD
+    Enable[Enable through explicit browser gesture] --> Binding[Bind subscription to current user session]
+    Binding --> Event[Relevant event occurs]
+    Event --> Online{Eligible tab ACKs inbox notice?}
+    Online -->|Yes| Inbox[Inbox available; push fallback suppressed]
+    Online -->|No| Provider[Independent Web Push delivery]
+    Provider --> OS[Browser and OS decide presentation]
+    OS --> Click[User clicks notification]
+    Click --> Access[Sign in if needed; open authorized inbox and event]
+```
+
+The application uses authenticated multi-tab Online/Offline presence, durable
 inbox ACK fallback and independent Web Push retries. Enable push explicitly in
 the workspace; denied permission or absent subscriptions never prevents inbox use.
 ACK confirms an authorized inbox merge; **Mark read** remains a separate action.
@@ -646,26 +692,11 @@ or perform a physical Windows notification click. Keep provider checks separate
 from deterministic CI. Run browser outage/restart tests separately from .NET SQL
 integration tests because they deliberately interrupt the shared local database.
 
-Windows notification receipt was manually confirmed by the user in regular Edge
-on 28 November 2026, with app tabs closed and Edge running on a new tab. The user
-then clicked a fresh Windows notification and confirmed final route
-`https://localhost:4300/dispatcher/events`; dispatcher physical-click routing is
-passed. An open app had previously ACKed an event and correctly suppressed push.
-
-Technician assignment/reassignment receipt and physical-click acceptance also
-passed on 28 November 2026: the user opened the assigned event from its Windows
-notification. Reassignment to technician 2 denied technician 1's real authenticated
-detail request (404), removed the assignment link and allowed technician 2 detail
-access. After technician 1 went Offline, reassignment back produced another
-provider-accepted push; the user confirmed clicking it and opening the event again.
-The dedicated test fixture intentionally remains assigned to technician 1.
-
 For reproduction, enable push in regular Edge, close all app tabs while keeping
 Edge running, then assign/reassign the event and click the actual OS notification.
 Complete login if requested and verify current authorized inbox/detail. Record the
-browser/OS and whether tabs or the entire process were closed. Fully exited push
-was not tested and is not universally guaranteed.
-See [Phase 6 evidence](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
+browser/OS and whether tabs or the entire process were closed. Fully exited browser push is environment-dependent and is not universally guaranteed.
+Recorded outcomes belong to [notification verification](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
 
 ## Frontend theme, focus and integration checks
 
@@ -697,9 +728,9 @@ routing can inject the failure. Existing service-worker/update/provider suites
 separately test the actual production worker. Tests cover light/dark persistence,
 body-text contrast, mobile/tablet overflow, keyboard/focus, errors/retry and focus
 refresh; they do not claim exhaustive assistive-technology certification.
-Native .NET host tests verify exported OpenAPI and typed Phase 5–6 contracts;
+Native .NET host tests verify exported OpenAPI and typed workflow/notification contracts;
 normal CI regenerates the pinned SDK and fails on drift. See
-[Phase 7 evidence](IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026).
+[frontend verification](IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026).
 
 ## Demo sequence and reproducible acceptance
 
@@ -770,17 +801,17 @@ values from your secret manager. Avoid sourcing the Compose `.env` as shell code
 Compose values such as the display name contain unquoted spaces. Node 24 provides
 native `--env-file=.env` for caller processes needing that standard file.
 
-| Symptom | Check / recovery |
-|---|---|
-| Browser certificate error | Verify CA trust, SAN/hostname and expiry; do not bypass verification |
-| SQL startup/authentication failure | Existing volume retains its password; align operator credentials rather than resetting data |
-| Backend readiness 503 | Check SQL and reviewed pending EF migrations; liveness alone does not establish readiness |
-| Source 202 but no event | Check Agent diagnostics, selected transport, backlog and dead letters; 202 proves local commit only |
-| Push absent while app is open | Inbox ACK intentionally suppresses fallback; close every app tab for that user and keep Edge running |
+| Symptom                                | Check / recovery                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Browser certificate error              | Verify CA trust, SAN/hostname and expiry; do not bypass verification                                           |
+| SQL startup/authentication failure     | Existing volume retains its password; align operator credentials rather than resetting data                    |
+| Backend readiness 503                  | Check SQL and reviewed pending EF migrations; liveness alone does not establish readiness                      |
+| Source 202 but no event                | Check Agent diagnostics, selected transport, backlog and dead letters; 202 proves local commit only            |
+| Push absent while app is open          | Inbox ACK intentionally suppresses fallback; close every app tab for that user and keep Edge running           |
 | Provider accepted but no Windows toast | Test regular Edge, its site permission and Windows presentation; browser/provider receipt is separate evidence |
-| Sign-in rate limited | Wait for the configured window; do not increase limits to conceal a test/setup problem |
-| Native SPA on another port | Align client environment, Backend allowed origin, SPA origin and registered OIDC redirect/logout URLs |
-| MQTT/AMQP enabled | These are deliberate skeletons and fail startup; keep disabled for the working flow |
+| Sign-in rate limited                   | Wait for the configured window; do not increase limits to conceal a test/setup problem                         |
+| Native SPA on another port             | Align client environment, Backend allowed origin, SPA origin and registered OIDC redirect/logout URLs          |
+| MQTT/AMQP enabled                      | These are deliberate skeletons and fail startup; keep disabled for the working flow                            |
 
 ## Optional destructive demo reset
 
@@ -790,28 +821,12 @@ intend to erase, the operator may run `docker compose down --volumes`, then
 `docker compose up --build -d`. This permanently removes this Compose project's
 SQL events/accounts/history, Agent queue/receipts and persisted identity/Data
 Protection keys. Existing `.env` and certificate files remain. Review the named
-volumes first; no reset command was executed during this implementation.
+volumes and confirm the environment is disposable before executing a reset.
 
-## Human review and AI assistance record
+## Review and assistance disclosure
 
-| Review / participation | Recorded scope |
-|---|---|
-| User implementation review | Requested native framework tooling/configuration, global SDK, direct Roslyn checks, normal EF migrations and Angular external files/component folders/aliases; implementation was corrected to those requirements |
-| User runtime verification, 28 November 2026 | Confirmed actual dispatcher and technician assignment/reassignment Windows notification receipt/click and opening the authorized event |
-| Codex critical checks | Reviewed authorization, retries/fences, idempotency, migrations, generated contracts, focus/cleanup, secret boundaries and recorded test outcomes; this is AI-assisted review |
-| Independent candidate code review | Not certified by these tests or AI assistance; the submitting candidate must understand and defend the code/design and review final changes |
-
-## AI assistance
-
-Codex assisted with planning, scaffolding, package compatibility checks and test
-implementation. Initial dependency pins were checked against actual restore
-constraints; the protobuf pin was corrected after a reported downgrade. Strict
-lint findings were fixed without suppressions. Container startup, production
-frontend build and SQL TLS connectivity were verified separately from business
-acceptance. Authentication and the initial event business flow have passing
-evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
-separately from user-confirmed dispatcher and technician Windows receipt/click
-acceptance. Phase 6 is passed in the documented browser-running environment.
-Phase 8 records final clean-checkout, transport, CI-configuration and handoff
-evidence separately; hosted GitHub execution is optional later, and independent
-human certification is not inferred from local checks.
+Codex assisted with design, implementation and verification. The submitting candidate
+must review and understand the code and decisions. Detailed participation and scoped
+results are maintained in the [review record](IMPLEMENTATION_PLAN.md#8-human-review-and-ai-assistance-record),
+not inferred from this operating guide. Hosted GitHub CI is an optional follow-up;
+the workflow's presence does not establish a hosted run.

@@ -1134,3 +1134,28 @@ passed from those local results. No repository data/volume reset was performed.
 
 A task is done only when code exists, relevant tests execute successfully, error/authorization paths are handled, docs match behavior and any limitation is explicit. Mandatory assignment flow is a hard gate; full role workflows, real Web Push demonstration and dual internal transport are selected extra scope. Offline sync and external MQTT/AMQP remain design/skeleton. Produce Git repository (not included in this planning delivery), README, architecture document, tests and evidence, scripts and ADRs. Use the two planning documents to create `AGENTS.md` and split docs only if useful; avoid duplicating canonical business rules across files.
 
+## 8. Human review and AI assistance record
+
+### Review participation
+
+| Review / participation | Recorded scope |
+|---|---|
+| User implementation review | Requested native framework tooling/configuration, global SDK, direct Roslyn checks, normal EF migrations and Angular external files/component folders/aliases; implementation was corrected to those requirements |
+| User runtime verification, 28 November 2026 | Confirmed actual dispatcher and technician assignment/reassignment Windows notification receipt/click and opening the authorized event |
+| Codex critical checks | Reviewed authorization, retries/fences, idempotency, migrations, generated contracts, focus/cleanup, secret boundaries and recorded test outcomes; this is AI-assisted review |
+| Independent candidate code review | Not certified by these tests or AI assistance; the submitting candidate must understand and defend the code/design and review final changes |
+
+### Assistance and evidence boundaries
+
+Codex assisted with planning, scaffolding, package compatibility checks and test
+implementation. Initial dependency pins were checked against actual restore
+constraints; the protobuf pin was corrected after a reported downgrade. Strict
+lint findings were fixed without suppressions. Container startup, production
+frontend build and SQL TLS connectivity were verified separately from business
+acceptance. Authentication and the initial event business flow have passing
+evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
+separately from user-confirmed dispatcher and technician Windows receipt/click
+acceptance. Phase 6 is passed in the documented browser-running environment.
+Phase 8 records final clean-checkout, transport, CI-configuration and handoff
+evidence separately; hosted GitHub execution is optional later, and independent
+human certification is not inferred from local checks.

@@ -3,6 +3,8 @@
 Read [AGENTS.md](../../AGENTS.md), relevant application design and
 [.NET standards](../knowledge/standards/dotnet-standards.md).
 
+## Review checklist
+
 - Check responsibility ownership, dependency direction and the simplest adequate
   boundary; avoid speculative layers and interface-per-class scaffolding.
 - Review DTO/domain/persistence separation, input validation and resource access.
@@ -13,3 +15,34 @@ Read [AGENTS.md](../../AGENTS.md), relevant application design and
   for delivery claims. Report findings by severity with file/line references.
 
 This guide does not select a database, identity provider or deployment topology.
+
+## Review a concrete operation
+
+```mermaid
+flowchart LR
+    Input[Entry point and caller identity] --> Policy[Validation and resource policy]
+    Policy --> Domain[Business invariant]
+    Domain --> Tx[Persistence and concurrency boundary]
+    Tx --> Intent[Committed result and durable external intent]
+    Intent --> Recovery[Retry, cancellation and recovery]
+```
+
+| Boundary               | Questions to answer                                        |
+| ---------------------- | ---------------------------------------------------------- |
+| Adapter to application | Do REST, gRPC and workers share the intended policy owner? |
+| Application to domain  | Are invalid transitions rejected regardless of caller?     |
+| Scope to persistence   | Is each context single-operation and safely disposed?      |
+| Transaction to network | Is external work outside the transaction and recoverable?  |
+| Retry to receipt       | Can an ambiguous response duplicate a business effect?     |
+| Stored state to API    | Are projections bounded, authorized and safe to disclose?  |
+
+Trace a success, an authorization failure, a concurrency conflict and an interrupted
+operation when relevant. Verify claims against the actual provider and configured
+runtime; a mock success cannot prove SQL uniqueness or network TLS.
+
+## Report the result
+
+Lead with concrete defects, ordered by severity. For each, give file/line, trigger,
+impact, owning responsibility and the smallest appropriate correction. Separate
+confirmed defects from open design questions and missing evidence. Identify affected
+checks; do not claim a failure was reproduced if it was only inferred from source.

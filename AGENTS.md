@@ -5,6 +5,28 @@ This structure adapts AutoAgent's entry point, standards, documentation ownershi
 error memory and review guides. Its project-specific implementation rules and
 incident history do not apply here.
 
+## How to use this guidance
+
+```mermaid
+flowchart LR
+    Task[Understand the requested task] --> Memory[Search relevant error memory]
+    Memory --> Owner[Find source and documentation owners]
+    Owner --> Rules[Load only relevant stack and review guidance]
+    Rules --> Work[Review or implement within authorization]
+    Work --> Verify[Run proportionate checks and update owning docs]
+```
+
+| Task                   | Read next                                             |
+| ---------------------- | ----------------------------------------------------- |
+| Server behavior        | .NET standards and server review guide                |
+| Angular behavior       | Angular standards and client review guide             |
+| Cross-cutting refactor | Clean-code standards and code review guide            |
+| Documentation          | Documentation management and maintenance review guide |
+| Completion             | Meaningful-change checklist                           |
+
+Use the linked ownership index below to open these files. Bridges in `.codex/`
+and Copilot instructions only point here; they do not create additional policy.
+
 ## Working rules
 
 - Read before editing. Preserve user changes and keep work within the requested
@@ -50,16 +72,16 @@ incident history do not apply here.
 
 ## Guidance and ownership index
 
-| Subject | Canonical owner |
-|---|---|
-| Entry rules and navigation | This file |
-| SOLID, DRY, KISS, YAGNI, responsibilities and literals | [Clean-code standards](.github/knowledge/standards/clean-code-standards.md) |
-| C#, async, persistence, errors and configuration | [.NET standards](.github/knowledge/standards/dotnet-standards.md) |
-| Angular, TypeScript, state, templates and accessibility | [Angular standards](.github/knowledge/standards/angular-standards.md) |
-| Markdown ownership, plans, evidence and changelog | [Documentation management](.github/knowledge/documentation-management.md) |
-| Significant reusable failure-prevention lessons | [Error memory](.github/memory/errors.md) |
-| Completion review | [Meaningful-change checklist](.github/ai/checklists/meaningful-change.md) |
-| Substantive changes by month | `.github/changelog/YYYY-MM.md` |
+| Subject                                                 | Canonical owner                                                             |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Entry rules and navigation                              | This file                                                                   |
+| SOLID, DRY, KISS, YAGNI, responsibilities and literals  | [Clean-code standards](.github/knowledge/standards/clean-code-standards.md) |
+| C#, async, persistence, errors and configuration        | [.NET standards](.github/knowledge/standards/dotnet-standards.md)           |
+| Angular, TypeScript, state, templates and accessibility | [Angular standards](.github/knowledge/standards/angular-standards.md)       |
+| Markdown ownership, plans, evidence and changelog       | [Documentation management](.github/knowledge/documentation-management.md)   |
+| Significant reusable failure-prevention lessons         | [Error memory](.github/memory/errors.md)                                    |
+| Completion review                                       | [Meaningful-change checklist](.github/ai/checklists/meaningful-change.md)   |
+| Substantive changes by month                            | `.github/changelog/YYYY-MM.md`                                              |
 
 ## Focused review guides
 
@@ -78,6 +100,6 @@ provider, database, framework version, project topology or business workflow.
 
 General practices were adapted from `C:/DevProjects/AutoAgent/AGENTS.md`, its
 `.codex/AGENTS.md`, `.github/knowledge/standards/` files, documentation-management
-rules, memory policy and review guides read during this conversation. Maintain
+rules, memory policy and review guides. Maintain
 these local documents independently. Do not copy AutoAgent's deployment commands,
 services, schema/enum policies, tenant boundaries, migration tooling or incidents.

@@ -4,6 +4,8 @@ Apply [clean-code standards](clean-code-standards.md). Verify APIs and defaults
 against the pinned Angular version; do not transplant another project's package
 versions, import names, global bans or deprecated-API assumptions.
 
+## Tooling and feature structure
+
 - Enable strict TypeScript and Angular template checking. Fix unsafe models and
   missing checks rather than adding `any`, assertions or suppression comments.
 - Prefer Angular CLI builders, generated configuration names and default paths.
@@ -34,6 +36,9 @@ versions, import names, global bans or deprecated-API assumptions.
   inline `template`, `styles` or HTML/CSS strings in component TypeScript,
   including test fixture components. Keep generator defaults in `angular.json`;
   the installed Angular ESLint rule enforces zero inline template/style lines.
+
+## Components, state and asynchronous work
+
 - Prefer standalone components and focused composition. Where supported, prefer
   signal inputs/outputs, built-in template control flow and `inject()` in a valid
   injection context. Do not rewrite compatible code solely for new syntax.
@@ -51,6 +56,9 @@ versions, import names, global bans or deprecated-API assumptions.
   version and immutable/signal state. Keep complex business logic out of templates.
 - Use typed Reactive Forms or verified stable Signal Forms as appropriate.
   Verify UI-control compatibility and keep one coherent model within a form.
+
+## Contracts, security and user experience
+
 - Generate or explicitly own API contracts. Do not edit generated output,
   duplicate DTOs without a reason or replicate server authorization as authority.
 - Put public operator settings in typed validated configuration with no secrets.
@@ -81,6 +89,8 @@ the normal npm lint/typecheck/test/build commands; no auxiliary lint probes are
 required. Client configuration lives in typed `src/environments/` files selected
 through Angular build configurations; never put secrets in these bundled values.
 
+## Service-worker updates and cache boundaries
+
 For service-worker updates, versioned assets belong in `assetGroups`; choose
 prefetch/lazy behavior according to their actual use. Observe `SwUpdate` with
 injector-bound cleanup and offer a user-confirmed full reload on `VERSION_READY`
@@ -91,6 +101,73 @@ future `dataGroups` policy needs an explicit data/privacy/staleness contract.
 Verify actual server/CDN cache headers for update manifests and worker scripts
 and preserve security headers when adding cache-specific location rules.
 
+## Designing a feature for readable ownership
+
+```text
+feature-name/
+├── feature.routes.ts             Feature navigation when needed
+├── feature-state.ts              Focused asynchronous state owner when needed
+└── component-name/
+    ├── component-name.ts         Component behavior and bindings
+    ├── component-name.html       Semantic template
+    ├── component-name.scss       Scoped styles
+    └── component-name.spec.ts    Observable component behavior
+```
+
+This illustrates ownership, not a requirement to create every listed file. Simple
+components do not need a facade, service or route file of their own. The bootstrap
+component follows its standard root location.
+
+| Concern                   | Prefer                                                | Avoid                                        |
+| ------------------------- | ----------------------------------------------------- | -------------------------------------------- |
+| Local editable state      | Private signal with narrow update methods             | Public writable state shared across features |
+| Derived synchronous state | `computed`                                            | Effects copying one signal into another      |
+| Route/filter query        | Cancellable RxJS or supported resource API            | Late responses replacing newer filters       |
+| Finite ordered command    | Explicit async workflow and stable operation identity | Blind duplicate submit or hidden retry       |
+| Form                      | Typed Reactive Forms or verified stable Signal Forms  | Mixing incompatible models inside one form   |
+| Public URLs               | Standard build environments                           | Runtime loader without a runtime requirement |
+| Contract types            | Generated SDK or explicit single owner                | Hand-edited generated output                 |
+
+### Reads, invalidations and cleanup
+
+```mermaid
+sequenceDiagram
+    participant View
+    participant State as Feature state
+    participant API
+    View->>State: Route or filter changes
+    State->>API: Start query
+    View->>State: New filter before response
+    State->>State: Cancel superseded read
+    State->>API: Query current filter
+    API-->>State: Current authorized snapshot
+    State-->>View: Readonly loading/data/error state
+    View->>State: Destroy, logout or lose access
+    State->>State: Cancel work and clear owned private state
+```
+
+Register live listeners before initial snapshot retrieval where event ordering
+matters. Treat reconnect/invalidation as a reason to reconcile with authorized
+server data. A socket message or route guard is not permission to display detail.
+Commands need their own uncertainty/conflict handling; read cancellation is not
+proof that a submitted server mutation was cancelled.
+
+### User experience and cache decisions
+
+| Situation               | Expected handling                                                   |
+| ----------------------- | ------------------------------------------------------------------- |
+| Initial request         | Visible loading and a stable layout                                 |
+| No results              | Explain the empty state without implying a server failure           |
+| Recoverable API failure | Contextual error and explicit retry                                 |
+| Version conflict        | Refresh and ask the user to review; no silent resubmit              |
+| Dialog closes           | Restore focus to an enabled, meaningful trigger                     |
+| New worker build ready  | Offer coherent full-page reload                                     |
+| Private API response    | Do not add worker caching without explicit privacy/staleness policy |
+
+Test real DOM events and form directives, route changes, cancellation and cleanup.
+Production browser tests own deployment headers and actual service-worker behavior;
+a dev-server component test cannot establish those hosting contracts.
+
 ## Official documentation and best-practice references
 
 Read the relevant topic before introducing or changing its behavior. Angular's
@@ -98,25 +175,25 @@ live documentation may describe a newer release than this project: check API
 availability and defaults against the pinned Angular/TypeScript versions. These
 references do not authorize package upgrades or additional application scope.
 
-| Topic | Official reference / when to use |
-|---|---|
-| Maintainable organization and naming | [Angular style guide](https://angular.dev/style-guide): feature organization, component responsibilities and consistent file names |
-| Security | [Angular security](https://angular.dev/best-practices/security): sanitization, trust boundaries, CSP and browser protections |
-| Accessibility | [Angular accessibility](https://angular.dev/best-practices/a11y): semantic controls, keyboard interaction, focus and assistive technology |
-| Runtime performance | [Runtime performance](https://angular.dev/best-practices/runtime-performance): profiling and diagnosing framework/runtime work before optimizing |
-| Reactive state | [Angular signals](https://angular.dev/guide/signals): signal dependencies, computed state and appropriate effects |
-| Error ownership | [Unhandled errors in Angular](https://angular.dev/best-practices/error-handling): contextual recovery and global reporting responsibilities |
-| Unit and component tests | [Angular testing](https://angular.dev/guide/testing): framework-aware setup and tests compatible with the selected version |
-| HTTP behavior tests | [HTTP testing](https://angular.dev/guide/http/testing): request assertions, controlled responses and failure paths; supplement with real integration tests |
-| Deployment | [Angular deployment](https://angular.dev/tools/cli/deployment): production output, routing fallback and hosting requirements |
-| Build environments | [CLI environments](https://angular.dev/tools/cli/environments): generated environment names and configuration-specific replacements |
-| Service-worker notifications | [Push notifications](https://angular.dev/ecosystem/service-workers/push-notifications): payloads and notification-click operations |
-| Service-worker updates | [Communicating with the worker](https://angular.dev/ecosystem/service-workers/communications): ready versions, reload prompts and unrecoverable states |
-| Asset/data cache policy | [Worker configuration](https://angular.dev/ecosystem/service-workers/config): asset groups, update modes and explicit data-cache strategies |
-| Supported dependency combinations | [Version compatibility](https://angular.dev/reference/versions): Angular requirements for Node.js, TypeScript and RxJS |
-| Safe upgrades | [Keeping up-to-date](https://angular.dev/update): supported update tools and migration guidance |
-| TypeScript correctness | [TypeScript strict checking](https://www.typescriptlang.org/tsconfig/strict.html): strict-mode guarantees and the effect of compiler upgrades |
+| Topic                                | Official reference / when to use                                                                                                                           |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maintainable organization and naming | [Angular style guide](https://angular.dev/style-guide): feature organization, component responsibilities and consistent file names                         |
+| Security                             | [Angular security](https://angular.dev/best-practices/security): sanitization, trust boundaries, CSP and browser protections                               |
+| Accessibility                        | [Angular accessibility](https://angular.dev/best-practices/a11y): semantic controls, keyboard interaction, focus and assistive technology                  |
+| Runtime performance                  | [Runtime performance](https://angular.dev/best-practices/runtime-performance): profiling and diagnosing framework/runtime work before optimizing           |
+| Reactive state                       | [Angular signals](https://angular.dev/guide/signals): signal dependencies, computed state and appropriate effects                                          |
+| Error ownership                      | [Unhandled errors in Angular](https://angular.dev/best-practices/error-handling): contextual recovery and global reporting responsibilities                |
+| Unit and component tests             | [Angular testing](https://angular.dev/guide/testing): framework-aware setup and tests compatible with the selected version                                 |
+| HTTP behavior tests                  | [HTTP testing](https://angular.dev/guide/http/testing): request assertions, controlled responses and failure paths; supplement with real integration tests |
+| Deployment                           | [Angular deployment](https://angular.dev/tools/cli/deployment): production output, routing fallback and hosting requirements                               |
+| Build environments                   | [CLI environments](https://angular.dev/tools/cli/environments): generated environment names and configuration-specific replacements                        |
+| Service-worker notifications         | [Push notifications](https://angular.dev/ecosystem/service-workers/push-notifications): payloads and notification-click operations                         |
+| Service-worker updates               | [Communicating with the worker](https://angular.dev/ecosystem/service-workers/communications): ready versions, reload prompts and unrecoverable states     |
+| Asset/data cache policy              | [Worker configuration](https://angular.dev/ecosystem/service-workers/config): asset groups, update modes and explicit data-cache strategies                |
+| Supported dependency combinations    | [Version compatibility](https://angular.dev/reference/versions): Angular requirements for Node.js, TypeScript and RxJS                                     |
+| Safe upgrades                        | [Keeping up-to-date](https://angular.dev/update): supported update tools and migration guidance                                                            |
+| TypeScript correctness               | [TypeScript strict checking](https://www.typescriptlang.org/tsconfig/strict.html): strict-mode guarantees and the effect of compiler upgrades              |
 
-References checked against official documentation on 26 November 2026. Recheck
-version-specific recommendations when dependencies change; sample code is not
-evidence of compatibility or passing tests in this repository.
+When dependencies change, recheck version-specific recommendations against the
+pinned packages. Official examples explain APIs; repository checks establish
+compatibility and behavior.

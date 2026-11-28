@@ -1,59 +1,177 @@
-# FieldEventManagementClient
+# Angular client development guide
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The `field-event-management-client` workspace is the independent Angular frontend
+for Field Event Management. It contains dispatcher/technician workspaces, account
+screens, event detail, inbox and browser notification preferences.
 
-## Development server
+Start with the [root setup guide](../README.md#run-the-stack) for credentials,
+certificates and running Backend/Agent services. See the [system architecture](../ARCHITECTURE.md#9-angular-application)
+for application boundaries and the [Angular standards](../.github/knowledge/standards/angular-standards.md)
+for implementation rules.
 
-To start a local development server, run:
+## Choose a workflow
 
-```bash
-ng serve
+| Goal                         | Use                                                         |
+| ---------------------------- | ----------------------------------------------------------- |
+| Develop a component          | [HTTPS development server](#https-development-server)       |
+| Add a feature                | [Feature organization](#feature-organization)               |
+| Change a REST contract       | [Generated API client](#generated-api-client)               |
+| Check behavior               | [Verification](#verification)                               |
+| Check service worker or push | [Production browser behavior](#production-browser-behavior) |
+
+Commands below run from `client/` unless explicitly stated otherwise.
+
+## HTTPS development server
+
+Use the Node/npm versions declared in [package.json](package.json). The global
+Angular CLI is not required: npm scripts use the workspace's pinned CLI.
+Provision/trust `../certs/server.crt` and `../certs/server.key` through the root guide.
+
+```powershell
+npm ci
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Open `https://localhost:4200`. For an occupied port:
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```powershell
+npm start -- --port 4300
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Match the chosen origin to Backend CORS, SPA origin and registered OIDC redirect/
+logout URLs. The browser calls Backend directly; the development server is not an
+API proxy. Run Backend independently. Account credentials come from your ignored
+operator configuration, not this document.
 
-```bash
-ng generate --help
+### Public build environments
+
+| File / configuration                          | Purpose                                                                 |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| `src/environments/environment.ts`             | Production public API URL, hub URL and OIDC authority/client ID         |
+| `src/environments/environment.development.ts` | Development replacement of the same public values                       |
+| `angular.json`                                | Standard build configurations, file replacements and schematic defaults |
+| `tsconfig.json`                               | Shared path aliases and TypeScript options                              |
+| `eslint.config.mjs`                           | Type-aware application/test/tooling and template lint                   |
+| `ngsw-config.json`                            | Production app-shell/media cache policy                                 |
+
+Environment values are bundled at build time. Change them before building; never
+place secrets or private signing material in these files.
+
+## Feature organization
+
+```text
+src/app/
+├── authentication/
+│   └── sign-in/
+│       ├── sign-in.ts
+│       ├── sign-in.html
+│       ├── sign-in.scss
+│       └── sign-in.spec.ts
+├── api/
+│   └── generated/       Generated REST services/models; do not edit
+└── ...                  Feature routes, stores, services and named components
 ```
 
-## Building
+Generate from the workspace with the pinned CLI:
 
-To build the project run:
-
-```bash
-ng build
+```powershell
+npm run ng -- generate component feature-name/component-name
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+The configured schematic creates a component folder and external HTML/SCSS.
+Use `@app/*` and `@environments/*` for cross-folder imports; keep sibling imports and
+component resource URLs relative. Components own presentation; focused feature state
+owns asynchronous orchestration where needed. Server authorization remains authoritative.
 
-## Running unit tests
+### Typical feature flow
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
+```mermaid
+flowchart LR
+    Interaction[Route, filter or user action] --> Owner[Feature state or command owner]
+    Owner --> SDK[Generated API service]
+    SDK --> Backend[Backend authorization and business rules]
+    Backend --> Snapshot[Authorized result or conflict]
+    Snapshot --> State[Readonly signals]
+    State --> View[External component template]
+    Live[Live invalidation or reconnect] --> Owner
 ```
 
-## Running end-to-end tests
+Cancel superseded reads so old responses cannot replace current filters. Keep
+uncertain commands' original operation ID and inputs until resolved; do not retry
+with a new identity. Clear private state on logout/access loss. Show loading, empty,
+error, retry and conflict states explicitly.
 
-For end-to-end (e2e) testing, run:
+## Generated API client
 
-```bash
-ng e2e
+The source of truth is [Backend OpenAPI](../server/contracts/backend-openapi.json).
+Do not duplicate its DTOs or edit generated output. From repository root, export the
+running Backend contract as described in [verification](../README.md#verification).
+Then, from this workspace:
+
+```powershell
+npm run generate:api
+npm run verify
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Generation uses the pinned standard Docker OpenAPI Generator and
+[generator configuration](openapi-generator-config.json), followed by the configured
+formatter. Review the specification and generated diff together. For Linux UID/GID
+handling and no-drift checks, use the root guide.
 
-## Additional Resources
+## Verification
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+| Command                               | Responsibility                                         |
+| ------------------------------------- | ------------------------------------------------------ |
+| `npm run lint`                        | Strict TypeScript/template/tooling lint, zero warnings |
+| `npm run typecheck`                   | Angular template and tooling compilation checks        |
+| `npm test`                            | CLI unit-test builder / Vitest, without watch mode     |
+| `npm run build`                       | Production build and configured bundle/style budgets   |
+| `npm run verify`                      | All four checks above in order                         |
+| `npm run test:browser -- --workers=1` | Playwright against a running production stack          |
+
+Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
+[playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured
+`ng e2e` target. Supply the accounts, source key and trusted CA process settings from
+the [root browser instructions](../README.md#verification).
+
+Playwright defaults to `https://localhost:4300`; override `FIELD_EVENTS_CLIENT_URL`
+when your deployed port differs. Building alone does not start a production server;
+rebuild/serve the production client through the root Compose workflow.
+
+## Production browser behavior
+
+The development server is for editing; production hosting is needed to check the
+actual service worker, Nginx fallback/headers and deployment updates.
+
+```mermaid
+flowchart TD
+    Build[Production Angular build] --> Host[Nginx HTTPS hosting]
+    Host --> Worker[Versioned app shell and service worker]
+    Worker --> Version{New complete version ready?}
+    Version -->|Yes| Prompt[Offer user reload]
+    Version -->|No| Current[Continue current version]
+    Prompt --> Reload[Reload into coherent new build]
+```
+
+`dataGroups` is empty: private API and identity responses are not worker-cached.
+Browser tokens remain in memory; only OIDC redirect correlation uses session storage.
+The offline app shell does not provide offline domain synchronization.
+
+Enable push through an explicit user gesture and keep provider checks separate from
+deterministic browser tests. A live inbox ACK can suppress push fallback; a provider
+receipt does not prove an OS toast. Follow the [push procedure](../README.md#browser-push-and-presence)
+for OS permission and physical-click checks.
+
+## Diagnosing common problems
+
+| Symptom                   | First check                                               |
+| ------------------------- | --------------------------------------------------------- |
+| HTTPS error               | Certificate hostname, expiry and current-user CA trust    |
+| Login redirect/CORS error | Exact selected origin in Backend and OIDC registration    |
+| Old UI after deployment   | Reload prompt, worker manifest and no-store headers       |
+| Old event data            | Network errors, authorized snapshot and reconnect state   |
+| No push while app open    | Whether an eligible tab ACKed the inbox notice            |
+| Generated type mismatch   | Exported OpenAPI, pinned generator and clean regeneration |
+
+Use native tooling and fix the owning source/configuration; do not suppress lint,
+bypass TLS or manually patch generated code to hide a failure.

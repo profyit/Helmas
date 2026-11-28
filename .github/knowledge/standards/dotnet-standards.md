@@ -4,6 +4,8 @@ Apply [clean-code standards](clean-code-standards.md). Framework versions,
 persistence choices and service topology belong to the application's design;
 use only APIs supported by the pinned SDK and installed dependencies.
 
+## Native tooling, types and configuration
+
 - Prefer SDK conventions: project files, `Directory.Build.props`,
   `Directory.Packages.props`, `.editorconfig`, `appsettings.{Environment}.json`
   and standard MSBuild items. Use ordinary xUnit facts/theories, traits,
@@ -21,6 +23,9 @@ use only APIs supported by the pinned SDK and installed dependencies.
   C# `required` and enum deserialization do not establish runtime validity.
 - Bind related deployment values to feature-scoped typed options and validate
   required settings at startup. Keep secrets outside committed configuration.
+
+## Lifetimes, concurrency and persistence
+
 - Keep I/O asynchronous through its call chain and propagate cancellation where
   supported. Avoid `.Result`, `.Wait()`, `async void`, unobserved tasks, unbounded
   parallelism and `Task.Run` wrappers around network/database calls. Respect
@@ -40,6 +45,9 @@ use only APIs supported by the pinned SDK and installed dependencies.
   leave interrupted durable work recoverable and never acknowledge prematurely.
 - Use asynchronous coordination for awaited work and suitable locks/atomic
   operations for synchronous shared state. Do not await under a synchronous lock.
+
+## Errors, migrations and contracts
+
 - Use structured logs and correlation IDs without secrets/private payloads.
   Handle exceptions at their owning boundary and return consistent ProblemDetails
   for HTTP failures. Prefer typed results when implementing Minimal APIs.
@@ -81,6 +89,68 @@ each project build, with no auxiliary lint runner or test-code generation.
 Use SDK-shipped analyzers rather than
 adding a redundant analyzer package without a concrete need.
 
+## Following an operation through the host
+
+```mermaid
+flowchart LR
+    Input[HTTP, message or scheduled work] --> Boundary[Authenticate and validate input]
+    Boundary --> Scope[Create operation scope]
+    Scope --> Policy[Check resource access and business policy]
+    Policy --> Persist[Short provider transaction]
+    Persist --> Result[Committed result or durable work intent]
+    Result --> External[External I/O outside the transaction]
+```
+
+| Concern                | Owner                                | Review question                                                 |
+| ---------------------- | ------------------------------------ | --------------------------------------------------------------- |
+| Request representation | Transport DTO / validator            | Are unknown enums, nulls and size/range violations rejected?    |
+| Business invariant     | Domain or application policy         | Can another entry point bypass it?                              |
+| Resource authorization | Application boundary                 | Is current ownership rechecked before the mutation?             |
+| Persistence lifetime   | Operation scope                      | Can two tasks use the same context concurrently?                |
+| Retry                  | Narrow delivery/provider owner       | Can retries multiply or repeat non-idempotent effects?          |
+| Error translation      | Responsible API/worker boundary      | Are failure categories stable without exposing private details? |
+| Operator setting       | Typed options and startup validation | Are units, bounds and related settings validated?               |
+
+### Durable mutation and uncertain outcomes
+
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant Service
+    participant DB as Relational database
+    Caller->>Service: Stable operation identity and expected version
+    Service->>DB: Check current access and prior result
+    alt Existing matching result
+        DB-->>Service: Stored safe result
+    else New operation
+        Service->>DB: Begin provider-managed transaction
+        Service->>DB: Apply invariant and concurrency checks
+        Service->>DB: Persist state, receipt and durable external-work intent
+        Service->>DB: Commit
+    end
+    Service-->>Caller: Result
+    Note over Caller,DB: Lost response requires resolving the original operation, not a new identity
+```
+
+This is a review model for operations that need durable replay, not a requirement
+to add receipts/outboxes to every endpoint. Use the application's documented contract.
+A retry strategy must encompass the correct transaction unit. Allocate stable IDs
+before retry, and reconcile an ambiguous commit before repeating external effects.
+
+### Verification by failure mechanism
+
+| Change                                       | Appropriate evidence                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| Pure transition or validation rule           | Domain/validator tests, including rejected inputs                          |
+| EF query, index, FK, migration or rowversion | Tests against the actual relational provider                               |
+| Serialization or OpenAPI                     | Emitted host contract and real consumer compilation                        |
+| Cancellation or lease recovery               | Interrupted/expired work remains recoverable; stale completion is rejected |
+| Authentication or TLS routing                | Real middleware and network trust checks at the affected boundary          |
+
+`.runsettings` is VSTest's supported XML settings file. Use it for test execution
+settings and non-secret endpoints; use process environment/secure stores for
+credentials. It is not an application configuration loader or a custom test runner.
+
 ## Official documentation and best-practice references
 
 Read the relevant topic before introducing or changing its behavior. Microsoft
@@ -88,22 +158,22 @@ Learn may default to a newer framework release: select the version matching the
 pinned SDK/runtime and verify package APIs locally. These references support the
 standards; they do not authorize framework upgrades or additional architecture.
 
-| Topic | Official reference / when to use |
-|---|---|
-| C# readability and consistency | [Common C# code conventions](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions): naming, layout and clear language usage |
-| ASP.NET Core performance and reliability | [ASP.NET Core best practices](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices): blocking calls, hot paths, allocations and bounded data access |
-| Dependency injection and resource ownership | [Dependency injection guidelines](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection-guidelines): service lifetimes, disposal and scope boundaries |
-| Typed configuration | [Options pattern](https://learn.microsoft.com/en-us/dotnet/core/extensions/options): binding, validation and startup checks |
-| Exceptions and recovery | [Best practices for exceptions](https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions): appropriate handling, cleanup and preserving diagnostic context |
-| Security | [ASP.NET Core security topics](https://learn.microsoft.com/en-us/aspnet/core/security/): authentication, authorization, data protection and transport security |
-| Efficient persistence reads | [EF Core efficient querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying): indexes, projections, bounded results and loading strategies |
-| Database retry correctness | [EF Core connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency): execution strategies, explicit transactions and uncertain commits |
-| Maintainable unit tests | [Unit testing best practices](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices): readable, isolated and resilient behavioral tests |
-| Test configuration | [VSTest runsettings](https://learn.microsoft.com/en-us/visualstudio/test/configure-unit-tests-by-using-a-dot-runsettings-file): standard endpoint/environment settings |
-| Test lifetimes | [xUnit shared context](https://xunit.net/docs/shared-context): constructor cleanup and class/collection fixtures |
-| Automated code quality | [.NET code analysis](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview): compiler/platform analyzers and diagnostic configuration |
-| Analyzer enforcement | [Code analysis configuration](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-options): analysis modes and per-rule severity |
+| Topic                                       | Official reference / when to use                                                                                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C# readability and consistency              | [Common C# code conventions](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions): naming, layout and clear language usage                          |
+| ASP.NET Core performance and reliability    | [ASP.NET Core best practices](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices): blocking calls, hot paths, allocations and bounded data access                     |
+| Dependency injection and resource ownership | [Dependency injection guidelines](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection-guidelines): service lifetimes, disposal and scope boundaries                |
+| Typed configuration                         | [Options pattern](https://learn.microsoft.com/en-us/dotnet/core/extensions/options): binding, validation and startup checks                                                                  |
+| Exceptions and recovery                     | [Best practices for exceptions](https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions): appropriate handling, cleanup and preserving diagnostic context |
+| Security                                    | [ASP.NET Core security topics](https://learn.microsoft.com/en-us/aspnet/core/security/): authentication, authorization, data protection and transport security                               |
+| Efficient persistence reads                 | [EF Core efficient querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying): indexes, projections, bounded results and loading strategies                         |
+| Database retry correctness                  | [EF Core connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency): execution strategies, explicit transactions and uncertain commits            |
+| Maintainable unit tests                     | [Unit testing best practices](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices): readable, isolated and resilient behavioral tests                          |
+| Test configuration                          | [VSTest runsettings](https://learn.microsoft.com/en-us/visualstudio/test/configure-unit-tests-by-using-a-dot-runsettings-file): standard endpoint/environment settings                       |
+| Test lifetimes                              | [xUnit shared context](https://xunit.net/docs/shared-context): constructor cleanup and class/collection fixtures                                                                             |
+| Automated code quality                      | [.NET code analysis](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview): compiler/platform analyzers and diagnostic configuration                                 |
+| Analyzer enforcement                        | [Code analysis configuration](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-options): analysis modes and per-rule severity                               |
 
-References checked against official documentation on 26 November 2026. Recheck
-version-specific recommendations when dependencies change; do not infer that
-sample code has been tested in this repository.
+When dependencies change, recheck version-specific recommendations against the
+pinned SDK and packages. Official samples explain supported APIs; local checks
+establish whether an integration works in this repository.

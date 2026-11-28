@@ -27,12 +27,12 @@
 
 Classify literals by meaning:
 
-| Kind | Appropriate owner |
-|---|---|
-| Environment URLs, origins, paths, credentials and operator-tunable limits/timeouts | Validated typed configuration; secrets supplied securely |
-| Stable internal identifier, repeated budget or non-obvious invariant | Descriptive named constant at the narrowest owning boundary |
-| Finite business classification | Explicit domain type/enum, boundary validation and appropriate persistence constraints |
-| Wire token, route, JSON name, contextual display text or ordinary arithmetic | Its contract/UI/algorithm owner; centralize only when meaning is shared |
+| Kind                                                                               | Appropriate owner                                                                      |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Environment URLs, origins, paths, credentials and operator-tunable limits/timeouts | Validated typed configuration; secrets supplied securely                               |
+| Stable internal identifier, repeated budget or non-obvious invariant               | Descriptive named constant at the narrowest owning boundary                            |
+| Finite business classification                                                     | Explicit domain type/enum, boundary validation and appropriate persistence constraints |
+| Wire token, route, JSON name, contextual display text or ordinary arithmetic       | Its contract/UI/algorithm owner; centralize only when meaning is shared                |
 
 Do not hardcode environment-specific settings or hide missing required
 configuration behind fallback literals. Document intentional safe defaults.
@@ -58,3 +58,53 @@ exceptions/provider codes for error classification instead of message matching.
 - Test observable behavior, important failure paths and invariants. Use actual
   providers where query, migration, transaction or concurrency behavior matters.
   Keep checks deterministic and proportional to the change's risk.
+
+## Choosing a responsibility boundary
+
+Start with the behavior and the reason it changes. A class can coordinate several
+steps when they form one cohesive operation; it becomes a god object when unrelated
+policies, lifetimes or workflows accumulate under one owner.
+
+| Principle             | Question to ask                                     | Useful correction                                                |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| Single responsibility | Do these members change for the same reason?        | Separate independently changing policy or resource ownership     |
+| Open/closed           | Is a real variation forcing repeated edits?         | Introduce one narrow extension boundary where variation exists   |
+| Substitution          | Can callers rely on the same behavior and failures? | Preserve the contract instead of surprising callers              |
+| Interface segregation | Does a consumer depend on unrelated operations?     | Expose the smallest meaningful capability                        |
+| Dependency inversion  | Is policy coupled to an external mechanism?         | Isolate that mechanism where it improves testing or replacement  |
+| DRY                   | Are two places deciding the same business rule?     | Give the rule one owner; similar syntax alone is not duplication |
+| KISS / YAGNI          | What current requirement needs this layer?          | Remove speculative infrastructure and use native tooling         |
+
+```mermaid
+flowchart TD
+    Need[Concrete requested behavior] --> Owner{Existing cohesive owner?}
+    Owner -->|Yes| Extend[Extend that owner]
+    Owner -->|No| Native{Framework already provides the mechanism?}
+    Native -->|Yes| Use[Use the supported framework capability]
+    Native -->|No| Narrow[Add the narrowest justified boundary]
+    Extend --> Check[Check dependencies, failure paths and observable behavior]
+    Use --> Check
+    Narrow --> Check
+```
+
+### Recognizing meaningful literals
+
+A configurable timeout and a domain priority are different kinds of knowledge.
+The first belongs to validated options; the second belongs to a domain type. A
+route is already owned by its HTTP contract and ordinary contextual label text can
+stay with its view. Extract shared meaning rather than every visible character.
+
+Before extracting a constant, explain its unit, owner and reason to change. Avoid
+one global constants file containing unrelated limits, transport tokens and UI text.
+
+## Change and review workflow
+
+1. Trace the input through validation, authorization, state changes and side effects.
+2. Identify the single owner for each policy and the lifetime of each resource.
+3. Make the smallest cohesive change; keep dependencies explicit and acyclic.
+4. Exercise relevant success, conflict and failure behavior with proportionate checks.
+5. Review the diff for hidden duplication, new configuration and accidental scope.
+
+A refactor should improve comprehensibility without changing business semantics.
+If behavior changes intentionally, describe the new contract and verify that change
+rather than presenting it as a purely mechanical cleanup.
