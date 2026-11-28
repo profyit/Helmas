@@ -14,14 +14,18 @@ public sealed class PushEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/push").WithTags("Push").RequireAuthorization(AuthPolicies.Human);
+        var group = app.MapGroup("/api/v1/push").WithTags("Push").RequireAuthorization(AuthPolicies.Human)
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapGet("/configuration", (IOptions<PushOptions> options) => TypedResults.Ok(new PushConfiguration(options.Value.Enabled,
             options.Value.Enabled ? options.Value.PublicKey : ""))).WithName("GetPushConfiguration");
         group.MapGet("/subscriptions", ListAsync).WithName("ListPushSubscriptions");
-        group.MapPost("/subscriptions", EnrollAsync).WithName("EnrollPushSubscription");
+        group.MapPost("/subscriptions", EnrollAsync).WithName("EnrollPushSubscription")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapDelete("/subscriptions/{id:guid}", RevokeAsync).WithName("RevokePushSubscription");
-        app.MapPost("/api/v1/notifications/{id:guid}/ack", AckAsync).WithTags("Notifications").WithName("AcknowledgeNotification").RequireAuthorization(AuthPolicies.Human);
-        app.MapPost("/api/v1/notifications/{id:guid}/read", ReadAsync).WithTags("Notifications").WithName("MarkNotificationRead").RequireAuthorization(AuthPolicies.Human);
+        app.MapPost("/api/v1/notifications/{id:guid}/ack", AckAsync).WithTags("Notifications").WithName("AcknowledgeNotification").RequireAuthorization(AuthPolicies.Human)
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        app.MapPost("/api/v1/notifications/{id:guid}/read", ReadAsync).WithTags("Notifications").WithName("MarkNotificationRead").RequireAuthorization(AuthPolicies.Human)
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound);
     }
     private static async Task<Ok<PushSubscriptionView[]>> ListAsync(HttpContext context, AppDbContext database, CancellationToken cancellationToken)
     {

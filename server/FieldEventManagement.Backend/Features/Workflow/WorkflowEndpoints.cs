@@ -10,7 +10,7 @@ public sealed class WorkflowEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app) => app.MapPost("/api/v1/events/{id:guid}/commands", ExecuteAsync)
         .WithName("SubmitEventCommand").WithTags("Workflow").RequireAuthorization(AuthPolicies.Human)
-        .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
     private static async Task<Results<Ok<CommandResponse>, ProblemHttpResult>> ExecuteAsync(Guid id, EventCommand command,

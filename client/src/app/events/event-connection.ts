@@ -1,8 +1,9 @@
 import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@app/authentication/auth.service';
 import { environment } from '@environments/environment';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
-import { Subject } from 'rxjs';
+import { fromEvent, Subject } from 'rxjs';
 
 @Injectable()
 export class EventConnection {
@@ -26,6 +27,11 @@ export class EventConnection {
   readonly status = this.state.asReadonly();
 
   constructor() {
+    fromEvent(window, 'focus')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (!this.stopped && this.auth.status() === 'authenticated') this.changed.next();
+      });
     effect(() => {
       if (this.auth.status() !== 'authenticated') {
         this.stopped = true;
@@ -35,7 +41,9 @@ export class EventConnection {
         void this.connection.stop();
       }
     });
-    this.connection.on('PresenceChanged', () => { this.changed.next(); });
+    this.connection.on('PresenceChanged', () => {
+      this.changed.next();
+    });
     this.connection.on('EventInvalidated', () => {
       this.changed.next();
     });

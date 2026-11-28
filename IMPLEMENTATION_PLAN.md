@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.3 (Phase 6 code implemented; manual push acceptance pending) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.5 (Phase 7 implemented and acceptance passed) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–5 are complete; Phase 6 code and scoped verification are recorded in section 6.10. Dispatcher Windows receipt and physical notification-click routing are user-confirmed; technician assignment/reassignment push acceptance remains pending. Phases 7–8 remain planned. Sections 6.2–6.10 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–7 are complete; section 6.10 records Phase 6 automated/manual push evidence and section 6.11 records Phase 7 frontend integration acceptance. Phase 8 remains planned. Sections 6.2–6.11 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -49,7 +49,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
 | ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
 | ✅ | Dispatcher/technician business workflows | Phase 5; verification in section 6.9 |
-| ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; dispatcher Windows receipt/click ✅; technician manual push acceptance ❌ |
+| ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; dispatcher and technician Windows receipt/click ✅ |
 | ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
 
 ### Review fixes and owning phases
@@ -287,7 +287,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Gate: ✅ passed — 27 November 2026; evidence in section 6.9.** two roles and at least two technicians participate in real assignment -> work -> wait/resume -> comment -> reassign -> close; old tech cannot access after reassignment; assignment to a disconnected technician succeeds; request approval race yields one winner; history and UI update without manual reload, including changes with no personal notification recipients and removal from other technicians' available lists. Include cancel, priority and request reject/withdraw tests, mutation lost-response/uncertain-commit recovery, operation-key conflict and aggregates across multiple pages/filters. Actual presence reporting and disconnected-user push acceptance are Phase 6.
 
-### ❌ Phase 6 — Notification delivery, presence and Web Push (P1)
+### ✅ Phase 6 — Notification delivery, presence and Web Push (P1)
 
 1. ✅ Extend the Phase 4–5 inbox/outbox delivery pipeline with ACK/push scheduling and per-subscription delivery rows for independent retries. Preserve notification IDs unique per business operation/recipient, leases, attempts and `NextAttemptAt`. Fan-out and initial work remain in the business transaction. Verify the existing separate durable LiveInvalidation work for every relevant operation (even if no personal inbox recipient); target authorized groups/users without ACK or push. Do not send external side effects from state machine or transaction.
 2. ✅ Presence tracks connection IDs per authenticated user, handles multiple tabs, connect/disconnect/timeouts, publishes changes to dispatchers; single instance only. SignalR automatic reconnect + initial connect retry, close on auth expiration, resubscribe server groups, fetch snapshot on reconnect. Presence is not proof of delivery.
@@ -295,19 +295,19 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 4. ✅ Push subscription UI requires explicit user gesture and permission; Angular `SwPush` and generated subscription endpoints register endpoint/p256dh/auth for current user + device. Uniqueness prevents same subscription bound to two users; transfer/revoke only with authenticated ownership checks; unregister/logout and handle changes/expiration. Validate endpoint HTTPS, restrict trusted push provider hosts/config, block private/internal addresses and redirects (SSRF), do not log endpoints/keys. Store keys securely, VAPID configured from secret, persist across restarts. Use mature sender with cancellation/timeout.
 5. ✅ Angular service worker is registered on the separate SPA origin, uses app-shell asset cache only, excludes cross-origin API, token/login and authenticated data; configure `notification.data.onActionClick.default` with supported open/focus action and same-origin deep link to inbox/event. Notification generic title/body; never include sensitive event details. On click, login if needed then re-authorize detail, show inbox if reassigned. No open redirect. Use supported secure-context browser for demo. Push 404/410 disables subscription; 429/5xx retry independently; invalid config/permission handled without blocking workflow. No subscription -> inbox remains available.
 6. ✅ Implement the architecture's PushSessionBindings lifecycle using the validated identity established in Phase 2: bind enrollment to a server-validated session, revoke its binding during local logout even when browser unsubscribe fails, preserve other active devices/sessions and recheck binding eligibility at send time. Handle expired/revoked sessions and safe new-user browser re-enrollment without endpoint reassignment by device ID. Report offline logout's unconfirmed remote revocation; never imply unsent logout can instantly revoke server state.
-7. ❌ **Automated suites, real-provider receipt/routed login and user-confirmed dispatcher Windows notification receipt/click pass; technician assignment/reassignment push acceptance remains manual (section 6.10).** Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
+7. ✅ **Automated suites, real-provider receipt/routed login and user-confirmed dispatcher/technician Windows notification receipt/click pass, including technician assignment/reassignment and old-owner access denial (section 6.10).** Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
 
-**Gate: ❌ technician assignment/reassignment manual push acceptance pending; dispatcher Windows receipt and physical click routing ✅ (section 6.10).** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
+**Gate: ✅ passed on 28 November 2026; automated/provider and manual dispatcher/technician acceptance in section 6.10.** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
 
-### ❌ Phase 7 — Frontend quality and integration (P1)
+### ✅ Phase 7 — Frontend quality and integration (P1)
 
-1. ❌ Extend and verify the Phase 4 OpenAPI/client-generation pipeline for all Phase 5–6 contracts with stable operation IDs, typed schemas, enums, errors and OperationId fields. Pin generator version and configuration, use Angular 22 setting, commit generated code/spec or regenerate deterministically in CI; no manual edits. Generated SDK uses configured absolute API base URL; SignalR uses configured API hub URL and current JWT. OIDC endpoints handled by auth library, gRPC not exposed to Angular. Verify generator release compatibility; use supported stable alternative if needed, document decision.
-2. ❌ Standalone components, inject(), signal input/output, @if/@for/@switch, zoneless, OnPush where suitable; use signal/computed for UI state, RxJS for cancelable HTTP and SignalR streams (`takeUntilDestroyed`). No effect-based propagation loops; no NgRx. Use feature stores with private writable signals and readonly view; HTTP request state explicit. Use Signal Forms for compatible controls and typed Reactive Forms for unsupported controls.
-3. ❌ Configure Material themes/tokens and AG Grid Community theme light/dark, user theme preference (non-sensitive local storage), Bootstrap grid/spacing only (avoid global reset/component JS conflicts). Use Community modules only; no paid grid features. Dispatcher desktop/tablet and technician mobile layout. Keyboard navigation, focus, labels, visible status not color-only, contrast, empty/loading/error/retry states.
-4. ❌ Realtime store strategy: connect/register listeners before snapshot; buffer messages during snapshot, reconcile by IDs and version; event notifications as invalidations rather than full unauthorized payloads; re-fetch authoritative data; dedupe notification IDs; stale results cannot overwrite newer data. Refresh on reconnect, focus and relevant mutation; clear per-user state on logout. Server-side filter/sort/page used with Community grid, external pager if needed.
-5. ❌ Add Vitest for stores, reconnect, filters, error handling, token lifecycle; Playwright for responsive layout, keyboard basics, theme and workflows. Verify actual production service worker build, not just ng serve.
+1. ✅ Extend and verify the Phase 4 OpenAPI/client-generation pipeline for all Phase 5–6 contracts with stable operation IDs, typed schemas, enums, errors and OperationId fields. Pin generator version and configuration, use Angular 22 setting, commit generated code/spec or regenerate deterministically in CI; no manual edits. Generated SDK uses configured absolute API base URL; SignalR uses configured API hub URL and current JWT. OIDC endpoints handled by auth library, gRPC not exposed to Angular. Verify generator release compatibility; use supported stable alternative if needed, document decision.
+2. ✅ Standalone components, inject(), signal input/output, @if/@for/@switch, zoneless, OnPush where suitable; use signal/computed for UI state, RxJS for cancelable HTTP and SignalR streams (`takeUntilDestroyed`). No effect-based propagation loops; no NgRx. Use feature stores with private writable signals and readonly view; HTTP request state explicit. Use Signal Forms for compatible controls and typed Reactive Forms for unsupported controls.
+3. ✅ Configure Material themes/tokens and AG Grid Community theme light/dark, user theme preference (non-sensitive local storage), Bootstrap grid/spacing only (avoid global reset/component JS conflicts). Use Community modules only; no paid grid features. Dispatcher desktop/tablet and technician mobile layout. Keyboard navigation, focus, labels, visible status not color-only, contrast, empty/loading/error/retry states.
+4. ✅ Realtime store strategy: connect/register listeners before snapshot; buffer messages during snapshot, reconcile by IDs and version; event notifications as invalidations rather than full unauthorized payloads; re-fetch authoritative data; dedupe notification IDs; stale results cannot overwrite newer data. Refresh on reconnect, focus and relevant mutation; clear per-user state on logout. Server-side filter/sort/page used with Community grid, external pager if needed.
+5. ✅ Add Vitest for stores, reconnect, filters, error handling, token lifecycle; Playwright for responsive layout, keyboard basics, theme and workflows. Verify actual production service worker build, not just ng serve.
 
-**Gate: ❌ pending full acceptance** from `client/`, `npm ci`, build, typecheck/lint/test pass; generated client reproducible; no paid components, no manual API DTO drift, no critical accessibility/console errors in tested screens.
+**Gate: ✅ passed on 28 November 2026; evidence in section 6.11.** from `client/`, `npm ci`, build, typecheck/lint/test pass; generated client reproducible; no paid components, no manual API DTO drift, no critical accessibility/console errors in tested screens.
 
 ### ❌ Phase 8 — Failure verification, documentation and demo (P2)
 
@@ -331,17 +331,17 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A07 | ✅ Passed Phase 3 | Permanent failure, retry exhaustion, operator replay | Dead letter persisted; same ID on replay; restricted operation audited |
 | A08 | ✅ Passed Phases 2–4 | Invalid source credential, spoofed source ID, unauthorized Agent | Reject before acceptance; no event created |
 | A09 | ❌ Pending | JWT expiry, refresh rotation/reuse, logout | Library-defined secure lifecycle, invalid JWT denied; no silent reuse of old token |
-| A10 | ✅ Phase 5 REST/hub access; ❌ Phase 6 push | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
+| A10 | ✅ Phases 5/6 REST/hub/push access boundaries | Technician queries other event or notification, old assignee after reassign | No private data leak through REST, hub or push payload |
 | A11 | ✅ Passed Phase 5 | Assign disconnected tech, start/wait/resume, comments, priority, reassign, close/cancel | Correct allowed triggers, role checks, audit history and live updates |
 | A12 | ✅ Passed Phase 5 | Concurrent assignment/status update or claim approval | One winner, conflict returned; no inconsistent history/outbox |
 | A13 | ✅ Passed Phases 4–5 | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
-| A14 | ✅ Phase 4 fenced work/client dedup; ❌ Phase 6 ACK stages | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
+| A14 | ✅ Phases 4/6 fenced work, ACK crash recovery and client dedup | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
 | A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
 | A16 | ✅ Phases 4/6 | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
 | A17 | ✅ Phase 6 deterministic checks | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
 | A18 | ✅ real provider, user-confirmed closed-tab Windows receipt/physical click and automated target login; fully exited browser not verified | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
 | A19 | ❌ Pending | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
-| A20 | ❌ Pending | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
+| A20 | ✅ Phase 7 scoped production checks | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
 | A21 | ❌ Pending | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
 | A22 | ❌ Pending | Invalid transition matrix | Every state × trigger checked; terminal states immutable |
 | A23 | ✅ Passed Phase 5 | Business command commits but response/commit acknowledgement is lost; identical concurrent retry; changed payload; caller subsequently loses access | One command/history/notification outcome and original authorized result on identical replay; changed-input key reuse conflicts; receipt never bypasses current access; stable IDs and committed-receipt verification |
@@ -369,7 +369,7 @@ All gates below started **pending / not executed**; section 6.2 records current 
 |---|---|---|---|
 | V00 — Dependency compatibility | ✅ Phase 0 passed | Phase 0; A30 | Clean-checkout locked restore/build for .NET and Angular; resolve all versions and licenses. Execute Carter endpoint with valid/invalid FluentValidation input, real TLS unary gRPC request, Stateless transition/graph test and OpenIddict discovery/token-validation spike. Compile and interact with chosen Material form controls, Community grid, generated Angular client and production service-worker registration. Unsupported Signal Forms control uses the documented typed Reactive Forms fallback with equivalent validation tests. Record actual public APIs; spikes are not application acceptance. |
 | V01 — Certificates and network boundaries | ✅ Phase 0; ❌ later feature checks | Phase 0 infrastructure, repeated against real surfaces in Phases 2/4/6; A31 | Exercise browser-to-SPA/API, source-to-Agent, Agent-to-issuer/API REST and gRPC, and API-to-SQL in native and Compose profiles. Verify hostname/SAN, trusted chain, validity, fixed issuer identity and explicit public/internal endpoint routing, ALPN HTTP/2, SQL `Encrypt=True` and `TrustServerCertificate=False` (or equivalent strict mode). Negative tests substitute untrusted, expired and wrong-host certificates; connection must fail without validation bypass. Browser tests distinguish CORS response visibility from server authentication: allowed origin works, foreign origin has no readable authorized response; actual hub upgrade rejects foreign Origin in Phase 4. Direct deep links return SPA shell. |
-| V02 — Configuration and fail-fast behavior | ✅ Phases 0/3; ❌ Phase 6 settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
+| V02 — Configuration and fail-fast behavior | ✅ Phases 0/3 and Phase 6 push validators; full startup matrix retained for handoff | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
 | V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
 | V05 — Session, keys and machine lifecycle | ✅ Phases 2/4/6 scoped consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
@@ -930,11 +930,12 @@ Next after this historical Phase 5 checkpoint: Phase 6; see current section 6.10
 
 ## 6.10 Phase 6 notifications, presence and push — 28 November 2026
 
-**Status: ✅ implementation, automated/provider verification and user-confirmed
-Windows dispatcher notification receipt/physical click routing.** Technician
-assignment/reassignment manual push acceptance remains ❌; fully exited browser
-behavior is unverified and no universal guarantee is claimed. The delivery/security
-contract is owned by [architecture section 8](ARCHITECTURE.md#8-notification-architecture).
+**Status: ✅ Phase 6 implemented and acceptance passed.** Automated/provider
+verification and user-confirmed Windows dispatcher/technician notification
+receipt/physical-click routing passed, including technician assignment/reassignment
+and old-owner access denial. Fully exited browser behavior remains unverified;
+no universal guarantee is claimed. The delivery/security contract is owned by
+[architecture section 8](ARCHITECTURE.md#8-notification-architecture).
 
 Implemented durable ACK eligibility/deadline before SignalR, nonblocking fallback,
 fenced worker completion and unique independent per-subscription work. ACK and
@@ -971,7 +972,9 @@ or secret-bearing source/configuration was introduced.
 | Real external provider | ✅ `npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1`: **1 test**, Microsoft Edge on Windows, isolated persistent profile, real Windows push provider, valid VAPID, permission granted; all app tabs closed, blank tab keeps browser running; actual encrypted notification read via native service-worker notification API; actual payload target then login opens inbox; no fake push or injected push event |
 | Windows notification receipt, regular Edge | ✅ User confirmed receipt on 28 November 2026 after enabling push in their regular Edge profile, closing the application tabs and keeping Edge open on a new tab. A fresh source event returned HTTP 202; SQL showed no inbox ACK, five subscription deliveries and five provider acceptances without errors. Confirmation is manual user evidence of Windows presentation, distinct from automated browser receipt |
 | Physical Windows notification click, dispatcher | ✅ User clicked the actual notification and reported final URL `https://localhost:4300/dispatcher/events` on 28 November 2026. The fresh source event returned HTTP 202; all five delivery rows were provider-accepted and the inbox was subsequently ACKed. This is user-confirmed physical click/navigation, separate from automated target/login coverage; no new manual login challenge was established |
-| Remaining manual scope | ❌ Technician assignment/reassignment push presentation and click/access behavior remain unconfirmed. Fully terminated browser delivery was not tested and remains dependent on browser/OS settings. Missing `node_repl` prevents desktop click automation, but does not invalidate the user-performed dispatcher test |
+| Technician assignment, Windows receipt/click | ✅ Dedicated source fixture returned HTTP 202; dispatcher assignment returned HTTP 200 with Assign → Assigned history. One subscription delivery was provider-accepted without error. User clicked the Windows notification and confirmed they could see/open the assigned event |
+| Technician reassignment and authorization | ✅ Dispatcher reassigned the fixture to technician 2 (HTTP 200). Separate real sign-ins proved technician 1 direct detail GET returns HTTP 404 with assignment link absent, while technician 2 can open detail. Dispatcher then waited for technician 1's authoritative Offline presence and reassigned it back (HTTP 200); one new push delivery was provider-accepted without error. User confirmed opening the reassignment notification and event again. The fixture currently belongs to technician 1 intentionally |
+| Environment limitations | Fully terminated browser delivery was not tested and remains browser/OS dependent. Physical clicks were performed and confirmed by the user in regular Edge; `node_repl` was unavailable for desktop automation. These limitations do not negate the passed closed-tab/manual scenarios |
 
 Local ignored evidence is in `artifacts/phase6-*.log` and normal per-project TRX
 outputs. Runtime profile: Windows host, SQL Server 2022/Linux Compose, .NET SDK
@@ -994,8 +997,76 @@ ordering findings were fixed through native `dotnet format`; no checks weakened.
 Hosted CI and independent human review remain unclaimed. Local services retain
 **gRPC** transport. Git staging/commit/tag/publication remains user-controlled.
 
-Next implementation scope: **❌ Phase 7**; technician manual push acceptance
-above remains open independently. Dispatcher physical-click routing is passed.
+Next after this Phase 6 checkpoint: Phase 7; current completion evidence is in
+section 6.11. Phase 6 acceptance remains passed in the recorded environment.
+
+## 6.11 Phase 7 frontend quality and integration — 28 November 2026
+
+**Status: ✅ implemented and Phase 7 acceptance passed.** Existing Phase 4–6 behavior and the user-confirmed Phase 6 Windows
+notification checks remain separate evidence.
+
+The pinned Generator 7.27.0/Angular 22.3 configuration and normal CI generation/diff
+steps are retained. Native ASP.NET endpoint metadata now documents shared auth,
+read, workflow, push enrollment and ACK/read ProblemDetails responses. A host test
+checks unique/nonempty business operation IDs, stable command/enrollment IDs,
+UUID operation IDs, command enums, inbox ACK booleans and typed error content.
+The actual host OpenAPI snapshot was exported and its SDK regenerated without
+manual output edits; a second generation is byte-identical across 52 files.
+
+`ThemePreference` owns light/dark user preference only. It applies Material's
+supported color-scheme tokens and AG Grid's native `data-ag-theme-mode`, follows
+system preference until explicitly chosen and tolerates blocked localStorage.
+The only stored value is non-sensitive `field-events-theme`; credentials and
+private queues remain unpersisted. Material surface/text/outline tokens replace
+fixed feature colors. Existing Bootstrap grid-only import and Community grid
+modules remain; no paid grid modules, global Bootstrap reset or JavaScript added.
+
+Native skip-link focus, routed workspace focus, active navigation semantics,
+wrapping toolbars/cards and bounded grid/table layout support keyboard/mobile/
+tablet use. Real browser checks found that an assignment trigger remained disabled
+when Material restored focus after cancellation; the native `beforeClosed` event
+now releases preparation state before closing finishes. The error/retry check
+blocks workers in its test context so native Playwright routing receives the
+injected fault. Separate production-worker/update/provider suites still verify
+the actual Angular service worker; this is not mocked worker acceptance.
+
+`EventConnection` refreshes authorized snapshots on window focus and tears down
+its listener with the workspace. Its unit suite covers initial failure/retry,
+listener registration before start, reconnect reconciliation, malformed hints,
+logout and retry cancellation. Existing switchMap snapshots cancel stale requests
+when live invalidations arrive during a fetch; no private entity payload buffer or
+second policy store was introduced. A new store regression proves invalidation
+cancels the older snapshot and logout cancels its replacement. Inbox UUID merge,
+ACK/read separation and server-side paging/filtering remain unchanged. Auth status
+and message signals now expose readonly views with private writable owners.
+
+Available-title search uses the pinned stable Signal Forms `FormField`/`FormRoot`
+and schema-owned maximum length; DOM submission/invalid-input coverage verifies
+native navigation prevention, filtering and bounds. Existing typed Reactive Forms
+retain coherent command, authentication and Material selection behavior; no
+unrelated form rewrite or custom directive/submit wrapper was introduced.
+
+| Gate | Evidence |
+|---|---|
+| Clean client restore | ✅ `npm ci --prefix client` with unchanged package/lock pins |
+| Client verification | ✅ `npm run verify --prefix client`: zero-warning lint, strict application/tooling types, **40 unit/component tests**, production build under existing budgets |
+| .NET / contract regression | ✅ `dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --no-restore --logger trx`: **314 passed** (Agent 97, Backend 217), no skips; standard build has zero warnings/errors |
+| Generated API | ✅ Export from actual updated Backend, native host path/schema equality and targeted contract test; `npm run generate:api --prefix client` repeated with hashes identical across **52 files**; unchanged pinned CI regeneration/diff steps |
+| Formatting / models | ✅ Native `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore`; both EF contexts report no pending model changes |
+| New frontend browser checks | ✅ **3 tests** against production output: 390px mobile and 768px tablet; body text contrast at least 4.5:1 in both themes, persisted theme, live AG Grid color change, skip link, Enter-to-detail, route focus, dialog Escape/focus return, injected API 503/retry, native search and focus-triggered refresh; no page exceptions observed in authenticated checks |
+| Broader browser regression / provider | ✅ `npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1`: **19 passed**, including all prior auth/SW/cache/restart/SQL-outage/workflow/presence/inbox scenarios. Separate `notifications.spec.ts --grep '@provider' --workers=1`: **1 passed**, real provider receipt with app tabs closed plus actual target/login/inbox navigation |
+
+Local evidence: ignored `artifacts/phase7-*.log`, per-project TRX outputs and the
+normal Playwright test-results directory. Environment and TLS remain the same as
+section 6.10. A local test restart was initially rejected as deployment; read-only
+inspection proved existing services bind to loopback only, and approval review
+then accepted the reversible refresh of those Backend/client test containers.
+No volume/data reset, SDK installation, dependency upgrade, new runner/config
+schema, stage, commit, remote deployment or hosted-CI execution is claimed.
+Accessibility checks cover the recorded paths and body contrast, not an exhaustive
+screen-reader/WCAG certification. Fully exited browser push remains unverified.
+
+Next implementation scope: **❌ Phase 8 — final failure matrix, documentation and demo**.
 
 ## 7. Definition of done and handoff
 

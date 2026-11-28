@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
@@ -22,6 +30,7 @@ export class EventActions {
   readonly detail = input.required<EventDetail>();
   protected readonly commands = inject(EventCommands);
   private readonly dialogs = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly preparing = signal(false);
   protected readonly error = signal('');
   protected readonly comment = new FormControl('', {
@@ -43,14 +52,18 @@ export class EventActions {
         title: reassign ? 'Reassign event' : 'Assign event',
         confirmation: 'Confirm assignment',
       };
-      const chosen = await firstValueFrom(
-        this.dialogs
-          .open<AssignmentDialog, AssignmentDialogData, TechnicianSummary>(
-            AssignmentDialog,
-            configuration,
-          )
-          .afterClosed(),
+      const dialog = this.dialogs.open<AssignmentDialog, AssignmentDialogData, TechnicianSummary>(
+        AssignmentDialog,
+        configuration,
       );
+      // Enable the trigger before Material restores focus at the end of closing.
+      dialog
+        .beforeClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          this.preparing.set(false);
+        });
+      const chosen = await firstValueFrom(dialog.afterClosed());
       if (chosen)
         await this.commands.execute(this.detail().event.id, {
           expectedVersion: this.detail().event.version,

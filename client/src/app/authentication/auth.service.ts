@@ -25,8 +25,12 @@ export class AuthService {
   private refreshing: Promise<string> | undefined;
   private generation = 0;
   private initialization: Promise<void> | undefined;
-  readonly status = signal<'loading' | 'signed-out' | 'authenticated' | 'error'>('signed-out');
-  readonly message = signal('Sign in to access your workspace.');
+  private readonly statusState = signal<'loading' | 'signed-out' | 'authenticated' | 'error'>(
+    'signed-out',
+  );
+  readonly status = this.statusState.asReadonly();
+  private readonly messageState = signal('Sign in to access your workspace.');
+  readonly message = this.messageState.asReadonly();
   readonly displayName = computed(() => this.session()?.name ?? '');
   readonly roles = computed(() => this.session()?.roles ?? []);
 
@@ -51,7 +55,7 @@ export class AuthService {
       .subscribe(() => {
         void this.renew().catch(() => undefined);
       });
-    this.status.set('loading');
+    this.statusState.set('loading');
     try {
       if (location.pathname === '/auth/callback')
         await this.client.loadDiscoveryDocumentAndTryLogin();
@@ -62,13 +66,15 @@ export class AuthService {
             this.http.get<HumanSession>(`${environment.apiBaseUrl}/api/v1/auth/session`),
           ),
         );
-        this.status.set('authenticated');
-        this.message.set('Signed in.');
-      } else this.status.set('signed-out');
+        this.statusState.set('authenticated');
+        this.messageState.set('Signed in.');
+      } else this.statusState.set('signed-out');
     } catch {
       this.clear();
-      this.status.set('error');
-      this.message.set('Sign-in is unavailable or the sign-in response was rejected. Try again.');
+      this.statusState.set('error');
+      this.messageState.set(
+        'Sign-in is unavailable or the sign-in response was rejected. Try again.',
+      );
     } finally {
       // The Angular login page is an intermediate navigation in the same PKCE flow.
       if (location.pathname !== '/sign-in') {
@@ -79,13 +85,13 @@ export class AuthService {
   }
 
   async login(): Promise<void> {
-    this.status.set('loading');
+    this.statusState.set('loading');
     try {
       await this.client.loadDiscoveryDocument();
       this.client.initCodeFlow(location.pathname === '/notifications' ? '/notifications' : '');
     } catch {
-      this.status.set('error');
-      this.message.set('The sign-in service is unavailable. Try again.');
+      this.statusState.set('error');
+      this.messageState.set('The sign-in service is unavailable. Try again.');
     }
   }
 
@@ -132,8 +138,8 @@ export class AuthService {
       .catch(() => {
         if (generation !== this.generation) throw new Error('The session ended during renewal.');
         this.clear();
-        this.status.set('error');
-        this.message.set('Your session could not be renewed. Sign in again.');
+        this.statusState.set('error');
+        this.messageState.set('Your session could not be renewed. Sign in again.');
         throw new Error('Authentication renewal failed.');
       })
       .finally(() => {
@@ -146,7 +152,7 @@ export class AuthService {
     const cleanup = this.browserPush.captureCleanup(this.userId());
     this.generation++;
     this.session.set(null);
-    this.status.set('loading');
+    this.statusState.set('loading');
     let revoked = false;
     try {
       const response = await firstValueFrom(
@@ -160,20 +166,20 @@ export class AuthService {
         try {
           await cleanup();
         } catch {
-          this.message.set(
+          this.messageState.set(
             'The server session was revoked; browser push cleanup could not be confirmed.',
           );
         }
       }
     } catch {
-      this.message.set(
+      this.messageState.set(
         'Signed out locally. Remote session and push revocation are unconfirmed; reconnect to the identity service to finish sign-out.',
       );
     }
     this.browserPush.clearOwner();
-    this.status.set('signed-out');
+    this.statusState.set('signed-out');
     if (revoked)
-      this.message.set(
+      this.messageState.set(
         'The server session and push bindings were revoked. Confirm identity sign-out.',
       );
     this.client.logOut(!revoked);

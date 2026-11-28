@@ -2,8 +2,59 @@
 @use 'bootstrap/scss/bootstrap-grid';
 
 html {
-  @include mat.theme((color: (primary: mat.$cyan-palette, tertiary: mat.$blue-palette), typography: Arial, density: 0));
-  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$cyan-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Arial,
+      density: 0,
+    )
+  );
+  color-scheme: light dark;
 }
-body { margin: 0; font-family: Arial, sans-serif; font-size: 1rem; color: #172f39; background: #f4f7fa; }
-* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  font-size: 1rem;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
+* {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: 3px;
+}
+a {
+  color: var(--mat-sys-primary);
+}
+input,
+select,
+textarea {
+  color: inherit;
+  background-color: var(--mat-sys-surface-container);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+input,
+select {
+  max-width: 100%;
+}
+article,
+section,
+nav,
+li,
+td {
+  overflow-wrap: anywhere;
+}
+th,
+td {
+  padding: 0.5rem;
+  text-align: start;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}

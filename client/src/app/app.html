@@ -4,8 +4,17 @@
   <span>Field Event Management</span>
   <span class="toolbar-spacer"></span>
   <span class="workspace-label">Operations workspace</span>
+  <button
+    mat-button
+    type="button"
+    (click)="theme.toggle()"
+    [attr.aria-pressed]="theme.mode() === 'dark'"
+    aria-label="Dark theme"
+  >
+    Dark theme
+  </button>
 </mat-toolbar>
-<main id="main-content" class="container py-5">
+<main id="main-content" tabindex="-1" class="container py-5">
   @if (updates.available()) {
     <section class="update-notice" role="status" aria-live="polite" aria-label="Application update">
       <p>{{ updates.message() }}</p>
@@ -24,7 +33,14 @@
       }
     </mat-card-content>
     <mat-card-actions>
-      <button mat-stroked-button type="button" (click)="connection.check()" [disabled]="connection.loading()">Check connection</button>
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="connection.check()"
+        [disabled]="connection.loading()"
+      >
+        Check connection
+      </button>
     </mat-card-actions>
   </mat-card>
   <router-outlet />

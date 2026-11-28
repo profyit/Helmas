@@ -48,6 +48,34 @@ public sealed class HostSmokeTests
         Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(actual["components"], exported["components"]), "Exported OpenAPI schemas differ from the running host.");
     }
 
+    [Fact]
+    public async Task WorkflowAndPushContractsHaveStableIdsAndTypedOperationsAndErrors()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", CancellationToken.None));
+        var paths = document.RootElement.GetProperty("paths");
+        var identifiers = new HashSet<string>(StringComparer.Ordinal);
+        string[] businessPrefixes = ["/api/v1/events", "/api/v1/push", "/api/v1/notifications", "/api/v1/available-events", "/api/v1/assignment-requests", "/api/v1/technicians"];
+        foreach (var path in paths.EnumerateObject().Where(path => businessPrefixes.Any(prefix => path.Name.StartsWith(prefix, StringComparison.Ordinal))))
+            foreach (var operation in path.Value.EnumerateObject().Where(operation => operation.Name is "get" or "post" or "delete"))
+            {
+                var identifier = operation.Value.GetProperty("operationId").GetString();
+                Assert.False(string.IsNullOrWhiteSpace(identifier));
+                Assert.True(identifiers.Add(identifier), "Operation IDs must be unique across the generated SDK.");
+            }
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.Equal("uuid", schemas.GetProperty("EventCommand").GetProperty("properties").GetProperty("operationId").GetProperty("format").GetString());
+        Assert.Equal("boolean", schemas.GetProperty("InboxItem").GetProperty("properties").GetProperty("acknowledgementEligible").GetProperty("type").GetString());
+        Assert.NotEmpty(schemas.GetProperty("EventCommandKind").GetProperty("enum").EnumerateArray());
+        var commands = paths.GetProperty("/api/v1/events/{id}/commands").GetProperty("post");
+        Assert.Equal("SubmitEventCommand", commands.GetProperty("operationId").GetString());
+        Assert.True(commands.GetProperty("responses").GetProperty("409").GetProperty("content").TryGetProperty("application/problem+json", out _));
+        var enrollment = paths.GetProperty("/api/v1/push/subscriptions").GetProperty("post");
+        Assert.Equal("EnrollPushSubscription", enrollment.GetProperty("operationId").GetString());
+        Assert.True(enrollment.GetProperty("responses").GetProperty("503").GetProperty("content").TryGetProperty("application/problem+json", out _));
+    }
+
     private static WebApplicationFactory<Program> CreateFactory() => new TestBackendFactory();
 
     private sealed class TestBackendFactory : WebApplicationFactory<Program>

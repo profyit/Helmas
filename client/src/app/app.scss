@@ -1,13 +1,78 @@
-.toolbar-spacer { flex: 1; }
-.update-notice { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
-.update-notice p { margin: 0; }
-.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; margin-right: 0.75rem; border-radius: 0.5rem; background: #125e57; color: white; }
-.workspace-label { font-size: 0.875rem; font-weight: 400; }
-.eyebrow { color: #125e57; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.12em; }
-h1 { max-width: 45rem; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
-.intro { margin-bottom: 2.5rem; color: #475569; font-size: 1.125rem; }
-.connection-card { max-width: 36rem; }
-mat-card-content { padding-top: 1rem; }
-.skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 10; padding: 1rem; background: white; }
-.skip-link:focus { top: 1rem; }
-@media (max-width: 40rem) { .workspace-label { display: none; } }
+.toolbar-spacer {
+  flex: 1;
+}
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.update-notice p {
+  margin: 0;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+.workspace-label {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.eyebrow {
+  color: var(--mat-sys-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+h1 {
+  max-width: 45rem;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.intro {
+  margin-bottom: 2.5rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 1.125rem;
+}
+.connection-card {
+  max-width: 36rem;
+}
+mat-card-content {
+  padding-top: 1rem;
+}
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  z-index: 10;
+  padding: 1rem;
+  background: var(--mat-sys-surface);
+}
+.skip-link:focus {
+  top: 1rem;
+}
+@media (max-width: 40rem) {
+  .workspace-label {
+    display: none;
+  }
+}
+
+mat-toolbar {
+  gap: 0.25rem;
+}
+@media (max-width: 30rem) {
+  mat-toolbar {
+    height: auto;
+    min-height: 4rem;
+    flex-wrap: wrap;
+    padding-block: 0.5rem;
+  }
+}

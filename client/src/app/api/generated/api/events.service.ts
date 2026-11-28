@@ -23,6 +23,7 @@ import { EventPage } from '../model/eventPage';
 // @ts-ignore
 import { HistoryPage } from '../model/historyPage';
 // @ts-ignore
+// @ts-ignore
 import { SummaryCounts } from '../model/summaryCounts';
 
 // @ts-ignore
@@ -94,7 +95,7 @@ export class EventsService extends BaseService {
     observe?: 'body',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -104,7 +105,7 @@ export class EventsService extends BaseService {
     observe?: 'response',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -114,7 +115,7 @@ export class EventsService extends BaseService {
     observe?: 'events',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -124,7 +125,7 @@ export class EventsService extends BaseService {
     observe: any = 'body',
     reportProgress: boolean = false,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -137,7 +138,8 @@ export class EventsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json', 'application/json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }
@@ -182,7 +184,7 @@ export class EventsService extends BaseService {
     observe?: 'body',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -192,7 +194,7 @@ export class EventsService extends BaseService {
     observe?: 'response',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -202,7 +204,7 @@ export class EventsService extends BaseService {
     observe?: 'events',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -212,7 +214,7 @@ export class EventsService extends BaseService {
     observe: any = 'body',
     reportProgress: boolean = false,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -245,7 +247,8 @@ export class EventsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json', 'application/json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }
@@ -291,7 +294,7 @@ export class EventsService extends BaseService {
     observe?: 'body',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -301,7 +304,7 @@ export class EventsService extends BaseService {
     observe?: 'response',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -311,7 +314,7 @@ export class EventsService extends BaseService {
     observe?: 'events',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -321,7 +324,7 @@ export class EventsService extends BaseService {
     observe: any = 'body',
     reportProgress: boolean = false,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -354,7 +357,8 @@ export class EventsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json', 'application/json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }
@@ -400,7 +404,7 @@ export class EventsService extends BaseService {
     observe?: 'body',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -410,7 +414,7 @@ export class EventsService extends BaseService {
     observe?: 'response',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -420,7 +424,7 @@ export class EventsService extends BaseService {
     observe?: 'events',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -430,7 +434,7 @@ export class EventsService extends BaseService {
     observe: any = 'body',
     reportProgress: boolean = false,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -522,7 +526,8 @@ export class EventsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json', 'application/json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }
@@ -568,7 +573,7 @@ export class EventsService extends BaseService {
     observe?: 'body',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -578,7 +583,7 @@ export class EventsService extends BaseService {
     observe?: 'response',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -588,7 +593,7 @@ export class EventsService extends BaseService {
     observe?: 'events',
     reportProgress?: boolean,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -598,7 +603,7 @@ export class EventsService extends BaseService {
     observe: any = 'body',
     reportProgress: boolean = false,
     options?: {
-      httpHeaderAccept?: 'application/json';
+      httpHeaderAccept?: 'application/problem+json' | 'application/json';
       context?: HttpContext;
       transferCache?: boolean;
     },
@@ -690,7 +695,8 @@ export class EventsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept(['application/json']);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json', 'application/json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }

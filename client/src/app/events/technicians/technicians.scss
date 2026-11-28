@@ -6,7 +6,7 @@ select {
   margin: 0.4rem;
 }
 article {
-  border: 1px solid #ddd;
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.5rem;
   padding: 1rem;
   margin-block: 0.75rem;
@@ -17,3 +17,5 @@ nav {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+table { width: 100%; table-layout: fixed; }

@@ -648,14 +648,54 @@ then clicked a fresh Windows notification and confirmed final route
 `https://localhost:4300/dispatcher/events`; dispatcher physical-click routing is
 passed. An open app had previously ACKed an event and correctly suppressed push.
 
-Remaining manual acceptance: in a trusted production Edge window enable push
-as technician, disconnect/close their app tabs, and assign/reassign an event
-to the technician. Click the actual OS notification,
-complete login if requested, and verify the authorized inbox/detail (old assignee
-cannot open reassigned detail). Record browser/OS versions, permissions, background
-settings and whether only tabs or the entire process were closed. Fully exited
-push depends on browser/OS/provider settings and is not universally guaranteed.
+Technician assignment/reassignment receipt and physical-click acceptance also
+passed on 28 November 2026: the user opened the assigned event from its Windows
+notification. Reassignment to technician 2 denied technician 1's real authenticated
+detail request (404), removed the assignment link and allowed technician 2 detail
+access. After technician 1 went Offline, reassignment back produced another
+provider-accepted push; the user confirmed clicking it and opening the event again.
+The dedicated test fixture intentionally remains assigned to technician 1.
+
+For reproduction, enable push in regular Edge, close all app tabs while keeping
+Edge running, then assign/reassign the event and click the actual OS notification.
+Complete login if requested and verify current authorized inbox/detail. Record the
+browser/OS and whether tabs or the entire process were closed. Fully exited push
+was not tested and is not universally guaranteed.
 See [Phase 6 evidence](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
+
+## Frontend theme, focus and integration checks
+
+The toolbar's **Dark theme** toggle switches Material and the Community grid
+through their native theme APIs. It initially follows the system and saves only
+`field-events-theme` (`light` or `dark`) in localStorage; blocked storage leaves
+the toggle usable. Feature text, surfaces and borders use Material tokens.
+Bootstrap remains layout/grid-only. No Enterprise grid features are used.
+
+Keyboard users can activate **Skip to content**, open a focused grid cell with
+Enter and cancel assignment with Escape, returning focus to the trigger. Workspace
+navigation focuses its routed content; active links identify the current page.
+Technician cards and controls wrap on mobile, while the dispatcher grid handles
+its own horizontal scroll. Focus/reconnect/live changes re-fetch authorized
+snapshots, cancel stale reads and clear private state on logout. Available-title
+search uses native stable Signal Forms submission and schema validation; command/
+authentication/selection forms keep typed Reactive Forms.
+
+Run the normal `npm ci --prefix client` and `npm run verify --prefix client` gates.
+For the focused production browser suite, populate the same demo environment as
+other browser checks and run:
+
+```powershell
+npm run test:browser --prefix client -- frontend-quality.spec.ts --workers=1
+```
+
+The API-outage scenario uses Playwright's supported worker-blocking option so page
+routing can inject the failure. Existing service-worker/update/provider suites
+separately test the actual production worker. Tests cover light/dark persistence,
+body-text contrast, mobile/tablet overflow, keyboard/focus, errors/retry and focus
+refresh; they do not claim exhaustive assistive-technology certification.
+Native .NET host tests verify exported OpenAPI and typed Phase 5–6 contracts;
+normal CI regenerates the pinned SDK and fails on drift. See
+[Phase 7 evidence](IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026).
 
 ## AI assistance
 
@@ -666,5 +706,5 @@ lint findings were fixed without suppressions. Container startup, production
 frontend build and SQL TLS connectivity were verified separately from business
 acceptance. Authentication and the initial event business flow have passing
 evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
-separately from user-confirmed dispatcher Windows receipt/click and pending
-technician manual push acceptance.
+separately from user-confirmed dispatcher and technician Windows receipt/click
+acceptance. Phase 6 is passed in the documented browser-running environment.

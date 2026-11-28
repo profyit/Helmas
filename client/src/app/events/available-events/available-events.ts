@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { AvailableEvent } from '@app/api/generated/model/availableEvent';
@@ -11,7 +11,7 @@ import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-available-events',
-  imports: [MatButtonModule, ReactiveFormsModule],
+  imports: [MatButtonModule, FormField, FormRoot],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './available-events.html',
   styleUrl: './available-events.scss',
@@ -27,9 +27,21 @@ export class AvailableEvents {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly pageSize = 25;
-  protected readonly searchForm = new FormGroup({
-    title: new FormControl('', { nonNullable: true }),
-  });
+  private readonly searchModel = signal({ title: '' });
+  protected readonly searchForm = form(
+    this.searchModel,
+    (schema) => {
+      maxLength(schema.title, 200);
+    },
+    {
+      submission: {
+        action: () => {
+          this.filter();
+          return Promise.resolve(undefined);
+        },
+      },
+    },
+  );
   private search = '';
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -73,7 +85,7 @@ export class AvailableEvents {
     this.refresh();
   }
   protected filter(): void {
-    this.search = this.searchForm.controls.title.value;
+    this.search = this.searchModel().title;
     this.page(0);
   }
   protected refresh(): void {

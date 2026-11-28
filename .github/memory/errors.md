@@ -24,6 +24,17 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Disabled dialog trigger prevents focus restoration — 2026-11-28
+
+- Subjects: Angular Material 22, keyboard focus; path: event-actions assignment.
+- Cause/impact: preparation state disabled the trigger until afterClosed, while
+  Material attempted to return focus before that callback; Escape lost the
+  expected keyboard position despite a successful dialog cancellation.
+- Prevention: release preparation state through the native beforeClosed lifecycle
+  so the trigger is enabled before focus restoration; retain command/HTTP guards.
+- Evidence: the tablet production-browser regression failed on trigger focus,
+  then passed after the lifecycle fix. See plan section 6.11.
+
 ### OIDC additional state remains URL-encoded in the pinned client — 2026-11-28
 
 - Subjects: angular-oauth2-oidc 22.0.2, notification return navigation; path:

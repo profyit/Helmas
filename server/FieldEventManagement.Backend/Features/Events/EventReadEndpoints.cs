@@ -12,12 +12,13 @@ public sealed class EventReadEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/events").WithTags("Events").RequireAuthorization(AuthPolicies.Human);
-        group.MapGet("", ListAsync).WithName("ListEvents");
+        var group = app.MapGroup("/api/v1/events").WithTags("Events").RequireAuthorization(AuthPolicies.Human)
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
+        group.MapGet("", ListAsync).WithName("ListEvents").ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/summary", SummaryAsync).WithName("GetEventSummary").RequireAuthorization(AuthPolicies.Dispatcher);
-        group.MapGet("/{id:guid}", DetailAsync).WithName("GetEvent");
-        group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetEventHistory");
-        group.MapGet("/{id:guid}/comments", CommentsAsync).WithName("GetEventComments");
+        group.MapGet("/{id:guid}", DetailAsync).WithName("GetEvent").ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetEventHistory").ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/{id:guid}/comments", CommentsAsync).WithName("GetEventComments").ProducesProblem(StatusCodes.Status404NotFound);
         app.MapGet("/api/v1/notifications", InboxAsync).WithTags("Notifications").WithName("ListNotifications")
             .RequireAuthorization(AuthPolicies.Human);
     }

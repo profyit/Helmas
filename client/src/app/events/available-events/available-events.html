@@ -1,7 +1,9 @@
 <h2>Available events</h2>
-<form [formGroup]="searchForm" (ngSubmit)="filter()">
-  <label>Search available titles<input formControlName="title" maxlength="200" /></label
-  ><button mat-button type="submit">Search available events</button>
+<form [formRoot]="searchForm">
+  <label>Search available titles<input [formField]="searchForm.title" /></label
+  ><button mat-button type="submit" [disabled]="searchForm().invalid()">
+    Search available events
+  </button>
 </form>
 <p>
   Request an unassigned event. A dispatcher reviews requests before assignment. Private event

@@ -5,9 +5,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideApi } from '@app/api/generated/provide-api';
 import { AuthService } from '@app/authentication/auth.service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Subject } from 'rxjs';
+import { EventConnection } from './event-connection';
 import { EventStore } from './event-store';
 
 describe('role-aware event state', () => {
+  const changes = new Subject<void>();
+  const ended = new Subject<void>();
   let http: HttpTestingController;
   let store: EventStore;
   beforeEach(() => {
@@ -17,6 +21,7 @@ describe('role-aware event state', () => {
         provideHttpClientTesting(),
         provideApi('https://api.tests.localhost'),
         EventStore,
+        { provide: EventConnection, useValue: { changes, ended } },
         { provide: AuthService, useValue: { roles: signal(['Dispatcher']) } },
       ],
     });
@@ -63,6 +68,20 @@ describe('role-aware event state', () => {
     expect(store.rows()).toEqual([]);
     expect(store.summary()).toBeNull();
     expect(store.loading()).toBe(false);
+  });
+  it('reconciles live invalidations during a snapshot and cancels outstanding reads on logout', () => {
+    store.refresh();
+    const snapshot = http.match(() => true);
+    changes.next();
+    expect(snapshot.every((request) => request.cancelled)).toBe(true);
+    flush(42);
+    expect(store.total()).toBe(42);
+    changes.next();
+    const reconnect = http.match(() => true);
+    ended.next();
+    expect(reconnect.every((request) => request.cancelled)).toBe(true);
+    expect(store.total()).toBe(0);
+    expect(store.rows()).toEqual([]);
   });
   it('reports failures and retries without allowing stale responses', () => {
     store.refresh();

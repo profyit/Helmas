@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceConnection } from '@app/infrastructure/http/workspace-connection';
+import { ThemePreference } from '@app/infrastructure/theme/theme-preference';
 import { AppUpdateService } from '@app/infrastructure/updates/app-update.service';
 
 @Component({
@@ -15,6 +16,7 @@ import { AppUpdateService } from '@app/infrastructure/updates/app-update.service
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly theme = inject(ThemePreference);
   protected readonly connection = inject(WorkspaceConnection);
   protected readonly updates = inject(AppUpdateService);
 }

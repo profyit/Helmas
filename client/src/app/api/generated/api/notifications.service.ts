@@ -16,6 +16,7 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
 import { InboxPage } from '../model/inboxPage';
+// @ts-ignore
 
 // @ts-ignore
 import { BaseService } from '../api.base.service';
@@ -58,25 +59,41 @@ export class NotificationsService extends BaseService {
     requestParameters: AcknowledgeNotificationRequestParams,
     observe?: 'body',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<any>;
   public acknowledgeNotification(
     requestParameters: AcknowledgeNotificationRequestParams,
     observe?: 'response',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<HttpResponse<any>>;
   public acknowledgeNotification(
     requestParameters: AcknowledgeNotificationRequestParams,
     observe?: 'events',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<HttpEvent<any>>;
   public acknowledgeNotification(
     requestParameters: AcknowledgeNotificationRequestParams,
     observe: any = 'body',
     reportProgress: boolean = false,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<any> {
     const id = requestParameters?.id;
     if (id === null || id === undefined) {
@@ -88,7 +105,8 @@ export class NotificationsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([]);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }
@@ -237,25 +255,41 @@ export class NotificationsService extends BaseService {
     requestParameters: MarkNotificationReadRequestParams,
     observe?: 'body',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<any>;
   public markNotificationRead(
     requestParameters: MarkNotificationReadRequestParams,
     observe?: 'response',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<HttpResponse<any>>;
   public markNotificationRead(
     requestParameters: MarkNotificationReadRequestParams,
     observe?: 'events',
     reportProgress?: boolean,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<HttpEvent<any>>;
   public markNotificationRead(
     requestParameters: MarkNotificationReadRequestParams,
     observe: any = 'body',
     reportProgress: boolean = false,
-    options?: { httpHeaderAccept?: undefined; context?: HttpContext; transferCache?: boolean },
+    options?: {
+      httpHeaderAccept?: 'application/problem+json';
+      context?: HttpContext;
+      transferCache?: boolean;
+    },
   ): Observable<any> {
     const id = requestParameters?.id;
     if (id === null || id === undefined) {
@@ -267,7 +301,8 @@ export class NotificationsService extends BaseService {
     let localVarHeaders = this.defaultHeaders;
 
     const localVarHttpHeaderAcceptSelected: string | undefined =
-      options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([]);
+      options?.httpHeaderAccept ??
+      this.configuration.selectHeaderAccept(['application/problem+json']);
     if (localVarHttpHeaderAcceptSelected !== undefined) {
       localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
     }

@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -28,12 +29,20 @@ import { InboxStore } from '@app/events/inbox-store';
   styleUrl: './event-workspace.scss',
 })
 export class EventWorkspace {
+  private readonly routeContent = viewChild<ElementRef<HTMLElement>>('routeContent');
+  protected focusView(): void {
+    this.routeContent()?.nativeElement.focus();
+  }
   protected readonly live = inject(EventConnection);
   protected readonly commands = inject(EventCommands);
   protected readonly inbox = inject(InboxStore);
   protected readonly auth = inject(AuthService);
   constructor() {
-    inject(BrowserPush).messages.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => { this.live.invalidate(); });
+    inject(BrowserPush)
+      .messages.pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => {
+        this.live.invalidate();
+      });
     this.live.start();
   }
 }

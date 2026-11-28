@@ -1,8 +1,8 @@
 # Field Event Management System — architecture and design
 
-**Version:** 2.2 — Phase 5 role workflows and durable business commands
+**Version:** 2.4 — Phase 7 frontend quality and integration
 
-**Date:** 27 November 2026
+**Date:** 28 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 
 ## 1. Executive summary and scope
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–5 and Phase 6 notification code are implemented. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher Windows notification receipt and physical-click routing. Technician manual push acceptance remains pending; fully exited browser behavior is unverified. Phases 7–8 remain pending. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
+**Status:** Phases 0–7 are implemented and their recorded acceptance gates passed. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher and technician assignment/reassignment Windows notification receipt and physical-click routing, with old-owner denial and new-owner access verified; fully exited browser behavior is unverified. Phase 7 frontend quality/integration acceptance is recorded in plan section 6.11. Phase 8 remains pending. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
 
 ## 2. System context and deployment
 
@@ -656,6 +656,25 @@ If another user signs into the same browser, do not transfer an existing endpoin
 
 Angular 22 standalone, English UI, role-based lazy loading. Root `client/` owns its package manifest, Angular CLI configuration, assets, generated API SDK and tests. The SDK uses a configured absolute Backend API URL; SignalR and OIDC use their configured Backend URLs. Service worker and notification deep links belong to the SPA origin, not the API origin. Feature stores use private writable signals, readonly signals and computed derivations; RxJS for cancellable requests and SignalR streams. Use functional interceptors/guards, inject(), signal inputs, output(), built-in template flow, zoneless change detection. Use stable Signal Forms for supported Material controls; typed Reactive Forms fallback for control compatibility; do not mix form paradigms in one form without explicit adapter. Generated Angular HttpClient SDK from versioned OpenAPI spec, pin generator and verify reproducibility; feature-facing services/stores wrap generated calls, no edits to generated files. Use consistent errors, refresh/version conflict handling, debounced filters and stable IDs. No global NgRx or excessive abstractions. Browser JWT handled by OAuth client, not global persisted tokens.
 
+### Implemented Phase 7 frontend integration
+
+The existing generated SDK/absolute API origin and current-JWT SignalR wiring
+remain authoritative. Standard endpoint error metadata and host tests extend the
+contract drift gate; generator/version/configuration and CI are retained. Material
+color-scheme tokens and AG Grid theme modes share one readonly theme-preference
+owner; only a non-sensitive light/dark preference is stored. Feature colors use
+Material tokens. Native Signal Forms own available-title search; existing typed
+Reactive Forms remain for command/authentication/selection workflows.
+
+The workspace owns routed-content focus and window-focus refresh; native RxJS
+lifetime cleanup removes listeners. Snapshot cancellation reconciles in-flight
+invalidations instead of applying untrusted private entity hints. Mobile cards,
+table/grid bounds, keyboard navigation, dialog focus restoration and explicit
+loading/error/retry states are verified against production output in plan section
+6.11. Native skip targets and current-page semantics support keyboard use without
+new routing or accessibility frameworks. See [Material theming](https://material.angular.dev/guide/theming)
+and [AG Grid theme modes](https://www.ag-grid.com/javascript-data-grid/theming-colors/).
+
 ### Application version updates and cache boundaries
 
 Public client configuration is selected at build time from
@@ -774,4 +793,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–6 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, technician manual push acceptance, fully exited browser delivery and independent human review are not claimed. Dispatcher Windows receipt/physical-click routing was manually confirmed by the user. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–7 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, fully exited browser delivery and independent human review are not claimed. Dispatcher and technician assignment/reassignment Windows receipt/physical-click routing were manually confirmed by the user; real authenticated access checks verified reassignment boundaries. The candidate must review and understand all code and decisions before submission.
