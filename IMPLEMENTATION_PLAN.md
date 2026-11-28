@@ -872,7 +872,7 @@ Phase 4 handoff target was Phase 5; completion is recorded in section 6.9.
 ## 6.9 Phase 5 role workflows and verification — 27 November 2026
 
 **Status: ✅ implemented and gate passed.** Canonical behavior and the updated
-HTTP surface are in [architecture](ARCHITECTURE.md#implemented-phase-5-workflow-contract).
+HTTP surface are in [architecture](ARCHITECTURE.md#workflow-command-contract).
 
 Completed role-filtered reads, bounded search/sort/paging, server dashboard
 aggregates, readable audit/comment authors, enabled technician workloads,
