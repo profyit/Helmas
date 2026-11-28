@@ -2,7 +2,7 @@
 
 **Version:** 2.3 (Phase 6 code implemented; manual push acceptance pending) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–5 are complete; Phase 6 code and scoped verification are recorded in section 6.10. Physical OS notification-click acceptance remains pending; Phases 7–8 remain planned. Sections 6.2–6.10 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–5 are complete; Phase 6 code and scoped verification are recorded in section 6.10. Dispatcher Windows receipt and physical notification-click routing are user-confirmed; technician assignment/reassignment push acceptance remains pending. Phases 7–8 remain planned. Sections 6.2–6.10 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -49,7 +49,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
 | ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
 | ✅ | Dispatcher/technician business workflows | Phase 5; verification in section 6.9 |
-| ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; physical OS notification click remains ❌ |
+| ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; dispatcher Windows receipt/click ✅; technician manual push acceptance ❌ |
 | ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
 
 ### Review fixes and owning phases
@@ -295,9 +295,9 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 4. ✅ Push subscription UI requires explicit user gesture and permission; Angular `SwPush` and generated subscription endpoints register endpoint/p256dh/auth for current user + device. Uniqueness prevents same subscription bound to two users; transfer/revoke only with authenticated ownership checks; unregister/logout and handle changes/expiration. Validate endpoint HTTPS, restrict trusted push provider hosts/config, block private/internal addresses and redirects (SSRF), do not log endpoints/keys. Store keys securely, VAPID configured from secret, persist across restarts. Use mature sender with cancellation/timeout.
 5. ✅ Angular service worker is registered on the separate SPA origin, uses app-shell asset cache only, excludes cross-origin API, token/login and authenticated data; configure `notification.data.onActionClick.default` with supported open/focus action and same-origin deep link to inbox/event. Notification generic title/body; never include sensitive event details. On click, login if needed then re-authorize detail, show inbox if reassigned. No open redirect. Use supported secure-context browser for demo. Push 404/410 disables subscription; 429/5xx retry independently; invalid config/permission handled without blocking workflow. No subscription -> inbox remains available.
 6. ✅ Implement the architecture's PushSessionBindings lifecycle using the validated identity established in Phase 2: bind enrollment to a server-validated session, revoke its binding during local logout even when browser unsubscribe fails, preserve other active devices/sessions and recheck binding eligibility at send time. Handle expired/revoked sessions and safe new-user browser re-enrollment without endpoint reassignment by device ID. Report offline logout's unconfirmed remote revocation; never imply unsent logout can instantly revoke server state.
-7. ❌ **Automated suites and real-provider receipt/routed login pass; physical OS click remains manual (section 6.10).** Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
+7. ❌ **Automated suites, real-provider receipt/routed login and user-confirmed dispatcher Windows notification receipt/click pass; technician assignment/reassignment push acceptance remains manual (section 6.10).** Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
 
-**Gate: ❌ physical OS notification-click acceptance pending; code and scoped automated/provider checks implemented (section 6.10).** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
+**Gate: ❌ technician assignment/reassignment manual push acceptance pending; dispatcher Windows receipt and physical click routing ✅ (section 6.10).** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
 
 ### ❌ Phase 7 — Frontend quality and integration (P1)
 
@@ -339,7 +339,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
 | A16 | ✅ Phases 4/6 | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
 | A17 | ✅ Phase 6 deterministic checks | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
-| A18 | ✅ real provider receipt and target login; ❌ physical OS click/exit | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
+| A18 | ✅ real provider, user-confirmed closed-tab Windows receipt/physical click and automated target login; fully exited browser not verified | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
 | A19 | ❌ Pending | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
 | A20 | ❌ Pending | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
 | A21 | ❌ Pending | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
@@ -930,9 +930,10 @@ Next after this historical Phase 5 checkpoint: Phase 6; see current section 6.10
 
 ## 6.10 Phase 6 notifications, presence and push — 28 November 2026
 
-**Status: ✅ implementation and scoped automated/provider verification; ❌ physical
-OS notification-click acceptance remains manual.** Phase 6 retains its whole-gate
-red X until this required acceptance is recorded. The implementation/security
+**Status: ✅ implementation, automated/provider verification and user-confirmed
+Windows dispatcher notification receipt/physical click routing.** Technician
+assignment/reassignment manual push acceptance remains ❌; fully exited browser
+behavior is unverified and no universal guarantee is claimed. The delivery/security
 contract is owned by [architecture section 8](ARCHITECTURE.md#8-notification-architecture).
 
 Implemented durable ACK eligibility/deadline before SignalR, nonblocking fallback,
@@ -968,7 +969,9 @@ or secret-bearing source/configuration was introduced.
 | Deterministic notification checks | ✅ ACK before SignalR returns; crashes before send/after send before bookkeeping; no subscription; connected no ACK; two independent device retries/Retry-After; 404/410; stale leases; late ACK suppression; SSRF/DNS rebinding; standard library encryption/status handling; own-user ACK/read; session expiration/revocation/other session preservation; explicit permission, failed unsubscribe, offline logout and stale asynchronous completion |
 | Production browser regression | ✅ `npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1`: **16 tests**, trusted Edge/HTTPS, gRPC Agent, real auth/SW/cache/restarts/SQL-outage/workflows plus multi-session presence and ACK/read separation |
 | Real external provider | ✅ `npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1`: **1 test**, Microsoft Edge on Windows, isolated persistent profile, real Windows push provider, valid VAPID, permission granted; all app tabs closed, blank tab keeps browser running; actual encrypted notification read via native service-worker notification API; actual payload target then login opens inbox; no fake push or injected push event |
-| Physical OS click / fully exited browser | ❌ No actual Windows toast click was automated; no fully terminated browser claim. The computer-use skill requires `node_repl`, absent from available tools. Complete the manual dispatcher/technician assignment/reassignment and OS-click procedure in README, recording exact browser/OS/background conditions |
+| Windows notification receipt, regular Edge | ✅ User confirmed receipt on 28 November 2026 after enabling push in their regular Edge profile, closing the application tabs and keeping Edge open on a new tab. A fresh source event returned HTTP 202; SQL showed no inbox ACK, five subscription deliveries and five provider acceptances without errors. Confirmation is manual user evidence of Windows presentation, distinct from automated browser receipt |
+| Physical Windows notification click, dispatcher | ✅ User clicked the actual notification and reported final URL `https://localhost:4300/dispatcher/events` on 28 November 2026. The fresh source event returned HTTP 202; all five delivery rows were provider-accepted and the inbox was subsequently ACKed. This is user-confirmed physical click/navigation, separate from automated target/login coverage; no new manual login challenge was established |
+| Remaining manual scope | ❌ Technician assignment/reassignment push presentation and click/access behavior remain unconfirmed. Fully terminated browser delivery was not tested and remains dependent on browser/OS settings. Missing `node_repl` prevents desktop click automation, but does not invalidate the user-performed dispatcher test |
 
 Local ignored evidence is in `artifacts/phase6-*.log` and normal per-project TRX
 outputs. Runtime profile: Windows host, SQL Server 2022/Linux Compose, .NET SDK
@@ -991,8 +994,8 @@ ordering findings were fixed through native `dotnet format`; no checks weakened.
 Hosted CI and independent human review remain unclaimed. Local services retain
 **gRPC** transport. Git staging/commit/tag/publication remains user-controlled.
 
-Next implementation scope: **❌ Phase 7**; the physical-click gate above remains
-open independently.
+Next implementation scope: **❌ Phase 7**; technician manual push acceptance
+above remains open independently. Dispatcher physical-click routing is passed.
 
 ## 7. Definition of done and handoff
 

@@ -642,9 +642,15 @@ or perform a physical Windows notification click. Keep provider checks separate
 from deterministic CI. Run browser outage/restart tests separately from .NET SQL
 integration tests because they deliberately interrupt the shared local database.
 
-Manual acceptance still required: in a trusted production Edge window enable push
-as dispatcher and technician, disconnect/close their app tabs, submit a source
-event and assign/reassign one to the technician. Click the actual OS notification,
+Windows notification receipt was manually confirmed by the user in regular Edge
+on 28 November 2026, with app tabs closed and Edge running on a new tab. The user
+then clicked a fresh Windows notification and confirmed final route
+`https://localhost:4300/dispatcher/events`; dispatcher physical-click routing is
+passed. An open app had previously ACKed an event and correctly suppressed push.
+
+Remaining manual acceptance: in a trusted production Edge window enable push
+as technician, disconnect/close their app tabs, and assign/reassign an event
+to the technician. Click the actual OS notification,
 complete login if requested, and verify the authorized inbox/detail (old assignee
 cannot open reassigned detail). Record browser/OS versions, permissions, background
 settings and whether only tabs or the entire process were closed. Fully exited
@@ -660,4 +666,5 @@ lint findings were fixed without suppressions. Container startup, production
 frontend build and SQL TLS connectivity were verified separately from business
 acceptance. Authentication and the initial event business flow have passing
 evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
-separately from pending physical OS notification-click acceptance.
+separately from user-confirmed dispatcher Windows receipt/click and pending
+technician manual push acceptance.
