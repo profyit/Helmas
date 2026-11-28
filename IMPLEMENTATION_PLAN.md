@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.6 (Phase 8 implementation and local handoff; hosted CI pending) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.7 (Phases 0–8 complete; hosted CI optional later) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–7 are complete; section 6.10 records Phase 6 automated/manual push evidence and section 6.11 records Phase 7 frontend integration acceptance. Phase 8 implementation and local verification are recorded in section 6.12; hosted CI remains pending because no Git remote is configured. Sections 6.2–6.12 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–8 are complete; section 6.10 records Phase 6 automated/manual push evidence and section 6.11 records Phase 7 frontend integration acceptance. Phase 8 implementation and local verification are recorded in section 6.12; hosted GitHub CI is an optional later follow-up by user decision, and has not been run. Sections 6.2–6.12 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -30,7 +30,7 @@ Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew
 ### Implementation status
 
 **Legend:** ✅ implemented and checked in the stated scope; ❌ pending or only
-partially implemented. A whole phase/gate stays ❌ until every required part
+partially implemented; ◇ optional/deferred follow-up, not a completion blocker. A whole phase/gate stays ❌ until every required part
 passes. Selected design decisions below are targets, not completion evidence.
 
 | Status | Capability | Evidence / remaining scope |
@@ -50,7 +50,8 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
 | ✅ | Dispatcher/technician business workflows | Phase 5; verification in section 6.9 |
 | ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; dispatcher and technician Windows receipt/click ✅ |
-| ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
+| ✅ | Complete feature UI, failure matrix and final handoff | Phases 7–8 complete; scoped production, clean-checkout, failure and handoff evidence in sections 6.11–6.12 |
+| ◇ | Hosted GitHub CI execution | Optional later by user decision; workflow validated locally, no remote configured, no hosted execution claimed |
 
 ### Review fixes and owning phases
 
@@ -309,14 +310,14 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 **Gate: ✅ passed on 28 November 2026; evidence in section 6.11.** from `client/`, `npm ci`, build, typecheck/lint/test pass; generated client reproducible; no paid components, no manual API DTO drift, no critical accessibility/console errors in tested screens.
 
-### ❌ Phase 8 — Failure verification, documentation and demo (P2)
+### ✅ Phase 8 — Failure verification, documentation and demo (P2)
 
-1. ❌ **Local full matrix passed and hosted workflow validated; remote execution pending (section 6.12).** Run full CI and real integration matrix (below). Record actual commands, test counts, results and environmental limitations. Use SQL Server Testcontainers or supplied external SQL Server when Docker unavailable; gRPC test with real HTTP/2 Kestrel when in-memory server not sufficient. SQLite file tests with actual process/restart or reopen. Test restart behavior with named volumes.
+1. ✅ **Local full matrix passed and hosted workflow validated; ◇ hosted execution is optional later by user decision (section 6.12).** Run the full local CI-equivalent and real integration matrix (below). Record actual commands, test counts, results and environmental limitations. Use SQL Server Testcontainers or supplied external SQL Server when Docker unavailable; gRPC test with real HTTP/2 Kestrel when in-memory server not sufficient. SQLite file tests with actual process/restart or reopen. Test restart behavior with named volumes.
 2. ✅ Implement `README.md` prerequisites, cert/secret setup, one-command Compose startup, separate .NET and `client/` native run/build commands, origins/CORS/OIDC configuration, demo identities (generated or environment provided), native debug, migration commands, transport switch, tests, troubleshooting, demo reset explicitly destructive, and optional broker profile. Provide safe PowerShell and shell equivalents where appropriate.
 3. ✅ Produce final architecture document and diagrams, ADRs for decisions and alternatives, exact package versions, scope mapping and offline bonus. Reconcile actual implemented code with design; remove outdated claims and include known limitations. Include AI assistance disclosure and human critical review log; candidate must be able to defend every decision.
 4. ✅ Record demo sequence and sample fixtures: new event live; disconnect backend then accept queued source event; restart and recover; switch transport and verify duplicate; assign disconnected tech; sign in and see inbox; work and reassign; old access denied; close; closed-browser push click on supported setup. Keep screenshots optional and free of credentials.
 
-**Gate: ❌ hosted GitHub CI run pending; local clean-checkout, both transport matrices and handoff checks passed (section 6.12).** clean clone runs by documented steps, both transports verified, all selected workflows pass, unit/integration/E2E evidence available, remaining stubs explicit, manual Web Push result honest. No claim of production readiness or untested guarantees.
+**Gate: ✅ passed for the user-approved scope: local clean-checkout, both transport matrices and handoff checks (section 6.12). Hosted GitHub CI is ◇ optional later.** clean clone runs by documented steps, both transports verified, all selected workflows pass, unit/integration/E2E evidence available, remaining stubs explicit, manual Web Push result honest. No claim of production readiness or untested guarantees.
 
 ## 6. Acceptance test matrix
 
@@ -373,7 +374,7 @@ All gates below started **pending / not executed**; section 6.2 records current 
 | V03 — Human protocol and authorization | ✅ Phases 2/4/5/8 real protocol and business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
 | V05 — Session, keys and machine lifecycle | ✅ Phases 2/4/6 scoped consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
-| V06 — Regression and handoff | ✅ local evidence/handoff; ❌ hosted CI run (no remote) | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
+| V06 — Regression and handoff | ✅ complete local evidence/handoff; ◇ optional hosted CI | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
 
@@ -1071,13 +1072,14 @@ hosted-CI status are recorded in section 6.12.
 
 ## 6.12 Phase 8 failure matrix, handoff and demo — 28 November 2026
 
-**Status: ✅ implementation, local clean-checkout/transport checks and handoff;
-❌ hosted GitHub Actions execution pending.** `git remote` returns no configured
-remotes. No commit, push, external repository creation or workflow dispatch was
-authorized/performed. Phase 8's whole gate stays red until the required hosted run
-is recorded; source/tests/docs are prepared for review. Fully exited browser push
-and independent candidate certification remain explicitly unclaimed limitations,
-not substitutes for the user-confirmed supported-browser scenarios.
+**Status: ✅ Phase 8 complete for the user-approved scope.** Local clean-checkout,
+transport, failure and handoff checks passed. **◇ Hosted GitHub Actions execution
+is optional later**, explicitly deferred by the user on 28 November 2026; it is
+not a required Phase 8 gate. `git remote` returns no configured remotes and no
+hosted run is claimed. No commit, push, external repository creation or workflow
+dispatch was performed. Fully exited browser push and independent candidate
+certification remain explicitly unclaimed limitations, not substitutes for the
+user-confirmed supported-browser scenarios.
 
 Changes: the existing GitHub workflow retains fast .NET/Angular gates and adds
 isolated Grpc/Rest integration jobs. Each generates and masks runner-only secrets,
@@ -1117,7 +1119,7 @@ trust setup or a hosted runner execution. Logs are ignored local evidence.
 | REST selection and full matrix | ✅ **324 .NET tests passed** again with REST selected; **19 production browser tests passed** in REST mode as well |
 | Cross-transport identity | ✅ The saved source fixture accepted in gRPC mode returned the identical original source receipt after Agent was recreated with REST; the renewed-machine integration separately exercises the same envelope across actual Backend REST/gRPC |
 | Format/model and final service checks | ✅ Native format gate passes; both EF contexts report no pending model changes. Agent restored to **Grpc**, Backend/Agent readiness and client respond HTTP 200; the stable cross-transport fixture has exactly **one SQL event** |
-| CI definition | ✅ Existing workflow plus Grpc/Rest jobs passed actionlint/ShellCheck; hosted execution ❌ because no remote is configured |
+| CI definition | ✅ Existing workflow plus Grpc/Rest jobs passed actionlint/ShellCheck; ◇ hosted execution optional later by user decision; no remote configured or hosted run claimed |
 | Requirements/docs/review | ✅ README setup, native/Compose/migrations, shell equivalents, troubleshooting, explicit destructive-reset procedure (not run), demo sequence, package/decision references and human/AI review record reconciled; architecture keeps broker/offline limitations explicit |
 
 The final local .NET/browser matrix runs sequentially around database outages.
@@ -1125,7 +1127,7 @@ No credentials/private keys were copied into the fresh checkout, logs, sources o
 reports. Runtime/software/profile versions remain those in section 6.10. Exact
 run outputs are in `artifacts/phase8-*.log`, native TRX and standard Playwright
 results; this record distinguishes implementation review, local commands, real
-provider receipt and user-performed Windows clicks. Hosted CI cannot be marked
+provider receipt and user-performed Windows clicks. Hosted CI remains optional and unexecuted; it cannot be marked
 passed from those local results. No repository data/volume reset was performed.
 
 ## 7. Definition of done and handoff

@@ -1,6 +1,6 @@
 # Field Event Management System — architecture and design
 
-**Version:** 2.5 — Final implementation and verification handoff
+**Version:** 2.6 — Completed implementation and optional hosted CI follow-up
 
 **Date:** 28 November 2026
 **Companion:** [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–7 are implemented and their recorded acceptance gates passed. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher and technician assignment/reassignment Windows notification receipt and physical-click routing, with old-owner denial and new-owner access verified; fully exited browser behavior is unverified. Phase 7 frontend quality/integration acceptance is recorded in plan section 6.11. Phase 8 implementation/local handoff is recorded in plan section 6.12; hosted CI remains pending because no remote is configured. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
+**Status:** Phases 0–8 are implemented and their user-approved acceptance gates passed. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; the user confirmed dispatcher and technician assignment/reassignment Windows notification receipt and physical-click routing, with old-owner denial and new-owner access verified; fully exited browser behavior is unverified. Phase 7 frontend quality/integration acceptance is recorded in plan section 6.11. Phase 8 completion/local handoff is recorded in plan section 6.12; ◇ hosted GitHub CI is optional later by explicit user decision, with no hosted run claimed. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
 
 ## 2. System context and deployment
 
@@ -793,7 +793,8 @@ Grpc/Rest full-stack jobs using generated runner-only credentials/certificates,
 real SQL/SQLite/TLS and sequential .NET/browser failure suites. External provider
 and physical Windows clicks stay separately recorded. Local reproduction and
 fresh-checkout evidence are in plan section 6.12; workflow validation is distinct
-from a hosted run. The review/AI-assistance record and executable demo procedure
+from a hosted run. Hosted execution is an optional later follow-up, not a
+Phase 8 completion requirement, by user decision on 28 November 2026. The review/AI-assistance record and executable demo procedure
 are in README. Independent candidate understanding/review remains a submission
 responsibility rather than a certification supplied by automation.
 

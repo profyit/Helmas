@@ -7,8 +7,9 @@ and acceptance: [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Current implementation
 
-Phases 0–7 are implemented. Phase 8 code, local verification and handoff are
-prepared; its hosted CI gate remains pending because no Git remote is configured.
+Phases 0–8 are implemented and complete for the user-approved scope. Phase 8
+local verification and handoff passed. ◇ Hosted GitHub CI is an optional later
+follow-up; no Git remote is configured and no hosted run is claimed.
 Scoped verification is recorded in implementation plan sections 6.4–6.12. Hosted GitHub
 Actions execution is not claimed.
 
@@ -812,5 +813,5 @@ evidence; Phase 5 workflows and Phase 6 automated/provider verification are reco
 separately from user-confirmed dispatcher and technician Windows receipt/click
 acceptance. Phase 6 is passed in the documented browser-running environment.
 Phase 8 records final clean-checkout, transport, CI-configuration and handoff
-evidence separately; hosted GitHub execution and independent human certification
-are not inferred from local checks.
+evidence separately; hosted GitHub execution is optional later, and independent
+human certification is not inferred from local checks.
