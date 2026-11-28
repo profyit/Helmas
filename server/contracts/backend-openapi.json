@@ -91,6 +91,63 @@
         }
       }
     },
+    "/api/v1/notifications/{id}/ack": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "AcknowledgeNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/v1/ingestion/events": {
       "post": {
         "tags": [
@@ -538,6 +595,111 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/push/configuration": {
+      "get": {
+        "tags": [
+          "Push"
+        ],
+        "operationId": "GetPushConfiguration",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushConfiguration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/subscriptions": {
+      "get": {
+        "tags": [
+          "Push"
+        ],
+        "operationId": "ListPushSubscriptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushSubscriptionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Push"
+        ],
+        "operationId": "EnrollPushSubscription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushEnrollment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/subscriptions/{id}": {
+      "delete": {
+        "tags": [
+          "Push"
+        ],
+        "operationId": "RevokePushSubscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushRevocation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -1466,6 +1628,20 @@
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "readAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledgedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledgementEligible": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1536,6 +1712,79 @@
           "instance": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "PushConfiguration": {
+        "required": [
+          "enabled",
+          "publicKey"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicKey": {
+            "type": "string"
+          }
+        }
+      },
+      "PushEnrollment": {
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth",
+          "deviceId"
+        ],
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "p256dh": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          }
+        }
+      },
+      "PushRevocation": {
+        "required": [
+          "unsubscribeAllowed"
+        ],
+        "type": "object",
+        "properties": {
+          "unsubscribeAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PushSubscriptionView": {
+        "required": [
+          "id",
+          "deviceId",
+          "endpointHash",
+          "boundToCurrentSession"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "endpointHash": {
+            "type": "string"
+          },
+          "boundToCurrentSession": {
+            "type": "boolean"
           }
         }
       },
@@ -1759,6 +2008,9 @@
       "name": "Workflow"
     },
     {
+      "name": "Notifications"
+    },
+    {
       "name": "Ingestion"
     },
     {
@@ -1768,13 +2020,13 @@
       "name": "Assignments"
     },
     {
-      "name": "Notifications"
-    },
-    {
       "name": "AccountEndpoints"
     },
     {
       "name": "IdentityEndpoints"
+    },
+    {
+      "name": "Push"
     },
     {
       "name": "Events"

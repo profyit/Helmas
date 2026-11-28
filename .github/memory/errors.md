@@ -24,6 +24,19 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### OIDC additional state remains URL-encoded in the pinned client — 2026-11-28
+
+- Subjects: angular-oauth2-oidc 22.0.2, notification return navigation; path:
+  `client/src/app/authentication/auth-callback/`.
+- Cause/impact: `initCodeFlow` encodes additional state, and the installed
+  library exposes it without decoding. Comparing `/notifications` directly
+  left a real push recipient on the callback instead of opening the inbox.
+- Prevention: compare the exact encoded allowlisted route only after authenticated
+  initialization; never route arbitrary returned state or weaken nonce checks.
+- Evidence: component regressions cover authenticated/unauthenticated/foreign
+  state; real provider receipt followed by actual payload-target login opens
+  the authorized inbox. See implementation plan section 6.10.
+
 ### Match notification deduplication to command actor scope — 2026-11-27
 
 - Subjects: SQL Server, command receipts, notification uniqueness; paths: Backend

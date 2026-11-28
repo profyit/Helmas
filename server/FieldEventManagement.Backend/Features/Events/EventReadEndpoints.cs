@@ -106,7 +106,8 @@ public sealed class EventReadEndpoints : ICarterModule
         var items = await query.OrderByDescending(value => value.CreatedAtUtc).ThenByDescending(value => value.Id)
             .Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize).Select(value => new InboxItem(value.Id,
                 context.User.IsInRole("Dispatcher") || database.Events.Any(item => item.Id == value.EventId && item.AssignedTechnicianId == user) ? value.EventId : null, value.Kind.ToString(),
-                value.Title, value.Message, value.CreatedAtUtc)).ToArrayAsync(cancellationToken);
+                value.Title, value.Message, value.CreatedAtUtc, value.ReadAtUtc, value.AcknowledgedAtUtc,
+                database.OutboxMessages.Any(work => work.NotificationId == value.Id && work.AcknowledgementEligibleAtUtc != null))).ToArrayAsync(cancellationToken);
         return TypedResults.Ok(new InboxPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
     }
 }

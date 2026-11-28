@@ -57,4 +57,54 @@ describe('authorized notification inbox', () => {
     expect(notice).not.toHaveBeenCalled();
     expect(store.loading()).toBe(false);
   });
+  it('ACKs only authorized merged items, retries failed ACKs and deduplicates successful receipts', () => {
+    const item = {
+      id: 'ack-one',
+      message: 'Authorized update',
+      acknowledgementEligible: true,
+      acknowledgedAtUtc: null,
+    };
+    store.refresh();
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [item], total: 1 });
+    expect(store.items()).toEqual([item]);
+    http
+      .expectOne((request) => request.url.endsWith('/ack-one/ack'))
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    changes.next();
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [item], total: 1 });
+    http
+      .expectOne((request) => request.url.endsWith('/ack-one/ack'))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    changes.next();
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [item], total: 1 });
+    http.expectNone((request) => request.url.endsWith('/ack-one/ack'));
+    notifications.next('unfetched');
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [], total: 0 });
+    http.expectNone((request) => request.url.endsWith('/unfetched/ack'));
+  });
+  it('cancels ACKs on logout and keeps read markers independent', () => {
+    store.refresh();
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [{ id: 'pending', acknowledgementEligible: true }], total: 1 });
+    const receipt = http.expectOne((request) => request.url.endsWith('/pending/ack'));
+    ended.next();
+    expect(receipt.cancelled).toBe(true);
+    store.markRead('read-only');
+    http
+      .expectOne((request) => request.url.endsWith('/read-only/read'))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http
+      .expectOne((request) => request.url.endsWith('/notifications'))
+      .flush({ items: [], total: 0 });
+    http.expectNone((request) => request.url.endsWith('/read-only/ack'));
+  });
 });

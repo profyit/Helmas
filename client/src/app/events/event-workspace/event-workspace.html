@@ -34,6 +34,7 @@
       Retry previous action
     </button>
   }
+  <app-push-preferences />
   <router-outlet />
   <section aria-labelledby="inbox-heading">
     <h3 id="inbox-heading">Notification inbox</h3>
@@ -56,7 +57,8 @@
               >Open event</a
             >
           }
-          <time>{{ item.createdAtUtc | date: 'short' }}</time>
+          @if (!item.readAtUtc) { <button mat-button type="button" (click)="inbox.markRead(item.id)">Mark read</button> } @else { <span>Read</span> }
+        <time>{{ item.createdAtUtc | date: 'short' }}</time>
         </li>
       } @empty {
         <li>No notifications yet.</li>

@@ -15,4 +15,7 @@ export interface InboxItem {
   title: string;
   message: string;
   createdAtUtc: string;
+  readAtUtc?: string | null;
+  acknowledgedAtUtc?: string | null;
+  acknowledgementEligible?: boolean;
 }

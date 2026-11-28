@@ -1,6 +1,7 @@
 using Carter;
 using FieldEventManagement.Backend.Authentication;
 using FieldEventManagement.Backend.Domain.Events;
+using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -40,7 +41,7 @@ public sealed class AssignmentReadEndpoints : ICarterModule
             Convert.ToBase64String(value.RowVersion), value.Pending ? [] : ["CreateRequest"])).ToArray();
         return TypedResults.Ok(new AvailablePage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
     }
-    private static async Task<Results<Ok<TechnicianPage>, BadRequest>> TechniciansAsync(AppDbContext database, int? skip, int? take, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<TechnicianPage>, BadRequest>> TechniciansAsync(AppDbContext database, PresencePublisher presence, int? skip, int? take, CancellationToken cancellationToken)
     {
         if (!EventQueries.ValidPage(skip, take)) return TypedResults.BadRequest();
         var query = (from user in database.Users.AsNoTracking()
@@ -48,9 +49,11 @@ public sealed class AssignmentReadEndpoints : ICarterModule
                      join role in database.Roles on membership.RoleId equals role.Id
                      where user.IsEnabled && role.NormalizedName == "TECHNICIAN"
                      select user).Distinct();
-        var items = await query.OrderBy(user => user.UserName).ThenBy(user => user.Id).Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize)
+        var rows = await query.OrderBy(user => user.UserName).ThenBy(user => user.Id).Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize)
             .Select(user => new TechnicianSummary(user.Id, user.UserName!, database.Events.LongCount(value => value.AssignedTechnicianId == user.Id
-                && value.Status != EventStatus.Closed && value.Status != EventStatus.Cancelled), "Unavailable")).ToArrayAsync(cancellationToken);
+                && value.Status != EventStatus.Closed && value.Status != EventStatus.Cancelled), "Offline")).ToArrayAsync(cancellationToken);
+        var onlineUsers = await presence.OnlineUsersAsync(cancellationToken);
+        var items = rows.Select(value => value with { Presence = onlineUsers.Contains(value.Id) ? "Online" : "Offline" }).ToArray();
         return TypedResults.Ok(new TechnicianPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
     }
     private static async Task<Results<Ok<RequestPage>, BadRequest>> RequestsAsync(HttpContext context, AppDbContext database,

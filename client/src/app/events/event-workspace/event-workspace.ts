@@ -1,8 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BrowserPush } from '@app/notifications/browser-push';
+import { PushPreferences } from '@app/notifications/push-preferences/push-preferences';
 import { AuthService } from '@app/authentication/auth.service';
 import { EventCommands } from '@app/events/event-commands';
 import { EventConnection } from '@app/events/event-connection';
@@ -17,6 +20,7 @@ import { InboxStore } from '@app/events/inbox-store';
     MatButtonModule,
     MatSnackBarModule,
     DatePipe,
+    PushPreferences,
   ],
   providers: [EventConnection, EventCommands, InboxStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +33,7 @@ export class EventWorkspace {
   protected readonly inbox = inject(InboxStore);
   protected readonly auth = inject(AuthService);
   constructor() {
+    inject(BrowserPush).messages.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => { this.live.invalidate(); });
     this.live.start();
   }
 }

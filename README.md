@@ -597,6 +597,60 @@ For an ignored local browser report, run
 `PLAYWRIGHT_HTML_OPEN=never`; Playwright uses its normal `client/playwright-report/`
 directory. These generated reports are local evidence, not repository sources.
 
+## Browser push and presence
+
+Phase 6 implements authenticated multi-tab Online/Offline presence, durable
+inbox ACK fallback and independent Web Push retries. Enable push explicitly in
+the workspace; denied permission or absent subscriptions never prevents inbox use.
+ACK confirms an authorized inbox merge; **Mark read** remains a separate action.
+
+Push defaults to disabled. Supply persistent P-256 VAPID values through the
+existing ignored `.env` fields shown in `.env.example`: `PUSH_ENABLED=true`,
+`PUSH_SUBJECT` (operator mailto/HTTPS contact), `PUSH_PUBLIC_KEY` and
+`PUSH_PRIVATE_KEY`. Use the native .NET P-256 ECDsa key exporter or your secret
+manager: public key is the Base64URL uncompressed point (0x04 + 32-byte X +
+32-byte Y); private key is the Base64URL 32-byte D. Generate once, retain securely,
+and reuse across normal restarts. Never place private material in Angular or
+source. Native hosting maps these to standard `Push__...` environment overrides.
+Compose already maps them. Recreate the Backend after changing environment values;
+preserve SQL and Data Protection volumes. Defaults/allowlisted provider domains,
+timeout, TTL and subscription cap are owned by Backend `appsettings.json`.
+The sender uses [Lib.Net.Http.WebPush](https://github.com/tpeczek/Lib.Net.Http.WebPush).
+
+**Disable push on this browser** removes its bindings; other devices remain active.
+Sign-out revokes the current server session even if native unsubscribe fails,
+preserving other eligible sessions. Offline sign-out reports that remote
+revocation could not be confirmed. Signing in as another user cannot take over an
+existing endpoint; explicit enable obtains a fresh browser subscription.
+
+Run deterministic notification tests with the normal .NET/Angular commands above.
+For production-browser checks, populate the documented demo account/source process
+environment, `FIELD_EVENTS_AGENT_URL=https://localhost:5002` and trusted Node CA
+settings, then run:
+
+```powershell
+npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1
+npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1
+```
+
+The provider test uses Playwright's isolated persistent Edge profile and enables
+background networking. It enrolls against a real provider, closes all app tabs,
+receives an encrypted generic notification through Angular's service worker,
+opens the actual payload target, signs in and verifies the inbox. A blank tab
+keeps the browser running. It does not establish fully terminated browser support
+or perform a physical Windows notification click. Keep provider checks separate
+from deterministic CI. Run browser outage/restart tests separately from .NET SQL
+integration tests because they deliberately interrupt the shared local database.
+
+Manual acceptance still required: in a trusted production Edge window enable push
+as dispatcher and technician, disconnect/close their app tabs, submit a source
+event and assign/reassign one to the technician. Click the actual OS notification,
+complete login if requested, and verify the authorized inbox/detail (old assignee
+cannot open reassigned detail). Record browser/OS versions, permissions, background
+settings and whether only tabs or the entire process were closed. Fully exited
+push depends on browser/OS/provider settings and is not universally guaranteed.
+See [Phase 6 evidence](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
+
 ## AI assistance
 
 Codex assisted with planning, scaffolding, package compatibility checks and test
@@ -605,5 +659,5 @@ constraints; the protobuf pin was corrected after a reported downgrade. Strict
 lint findings were fixed without suppressions. Container startup, production
 frontend build and SQL TLS connectivity were verified separately from business
 acceptance. Authentication and the initial event business flow have passing
-evidence; Phase 5 workflow verification is recorded separately from the pending
-Phase 6 push acceptance.
+evidence; Phase 5 workflows and Phase 6 automated/provider verification are recorded
+separately from pending physical OS notification-click acceptance.

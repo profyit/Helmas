@@ -35,6 +35,7 @@ export class EventConnection {
         void this.connection.stop();
       }
     });
+    this.connection.on('PresenceChanged', () => { this.changed.next(); });
     this.connection.on('EventInvalidated', () => {
       this.changed.next();
     });

@@ -2,6 +2,7 @@ namespace FieldEventManagement.Backend.Features.Realtime;
 
 public sealed class OutboxOptions
 {
+    public TimeSpan AcknowledgementTimeout { get; set; }
     public TimeSpan ScanInterval { get; set; }
     public TimeSpan SendTimeout { get; set; }
     public TimeSpan LeaseDuration { get; set; }

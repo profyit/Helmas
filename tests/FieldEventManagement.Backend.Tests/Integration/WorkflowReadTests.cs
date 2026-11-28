@@ -77,7 +77,7 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         var requests = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
         Assert.Equal("Rejected", Assert.Single(requests!.Items).Status);
         var workloads = await dispatcher.GetFromJsonAsync<TechnicianPage>("/api/v1/technicians", CancellationToken.None);
-        Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && item.Presence == "Unavailable");
+        Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && item.Presence == "Offline");
     }
     private FieldEvent NewEvent(string type, EventPriority priority) => FieldEvent.Create(
         new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString(), new string('a', 64), fixture.Database.Demo.AgentClientId),

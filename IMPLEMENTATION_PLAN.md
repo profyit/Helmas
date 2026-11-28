@@ -1,8 +1,8 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.2 (Phase 4 mandatory live flow complete) | **Date:** 27 November 2026 | **Audience:** implementers and AI coding agents
+**Version:** 2.3 (Phase 6 code implemented; manual push acceptance pending) | **Date:** 28 November 2026 | **Audience:** implementers and AI coding agents
 
-Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–4 are complete; sections 6.2–6.8 distinguish historical and current evidence. Phases 5–8 remain planned implementation and acceptance. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
+Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew home assignment, “Field Event Management System”. Phases 0–5 are complete; Phase 6 code and scoped verification are recorded in section 6.10. Physical OS notification-click acceptance remains pending; Phases 7–8 remain planned. Sections 6.2–6.10 distinguish historical and current evidence. The assignment's required flow is the first business delivery gate; the user additionally requested working dispatcher and technician workflows.
 
 ## 1. Scope, decisions and guardrails
 
@@ -49,7 +49,7 @@ passes. Selected design decisions below are targets, not completion evidence.
 | ✅ | Durable Agent ingestion, retries and delivery | Phase 3; scoped evidence in section 6.7 |
 | ✅ | Backend ingestion and required live event flow | Phase 4; scoped evidence in section 6.8 |
 | ✅ | Dispatcher/technician business workflows | Phase 5; verification in section 6.9 |
-| ❌ | Complete ACK/push delivery and presence | Phase 6; initial inbox/outbox and dispatcher live delivery implemented in Phase 4 |
+| ✅ | Durable ACK/push delivery and multi-tab presence code | Phase 6 implementation and scoped verification in section 6.10; physical OS notification click remains ❌ |
 | ❌ | Complete feature UI, failure matrix and final handoff | Phases 7–8; bootstrap UI/testing exists, full workflows do not |
 
 ### Review fixes and owning phases
@@ -289,15 +289,15 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 
 ### ❌ Phase 6 — Notification delivery, presence and Web Push (P1)
 
-1. ❌ Extend the Phase 4–5 inbox/outbox delivery pipeline with ACK/push scheduling and per-subscription delivery rows for independent retries. Preserve notification IDs unique per business operation/recipient, leases, attempts and `NextAttemptAt`. Fan-out and initial work remain in the business transaction. Verify the existing separate durable LiveInvalidation work for every relevant operation (even if no personal inbox recipient); target authorized groups/users without ACK or push. Do not send external side effects from state machine or transaction.
-2. ❌ Presence tracks connection IDs per authenticated user, handles multiple tabs, connect/disconnect/timeouts, publishes changes to dispatchers; single instance only. SignalR automatic reconnect + initial connect retry, close on auth expiration, resubscribe server groups, fetch snapshot on reconnect. Presence is not proof of delivery.
-3. ❌ Before attempting SignalR, commit durable ACK-eligible state and its deadline (default 5s); then send outside the transaction without blocking the worker until ACK. Accept authenticated ACK by user+notification ID regardless of whether send-completion bookkeeping has run. Use fenced conditional completion updates that never overwrite an existing ACK or regress a completed stage. Client ACK after merging inbox/UI or authoritative fetch; repeated ACK is idempotent. If no connection, schedule push immediately; if connected but no ACK, schedule after deadline. Check durable ACK before starting push; race may still yield duplicate, use notification ID/tag and idempotent client merge. ACK differs from read marker. Push provider acceptance is not a human receipt. Test ACK arriving before send returns, crash after eligibility commit/before send, and crash after send/before bookkeeping.
-4. ❌ Push subscription UI requires explicit user gesture and permission; Angular `SwPush` and generated subscription endpoints register endpoint/p256dh/auth for current user + device. Uniqueness prevents same subscription bound to two users; transfer/revoke only with authenticated ownership checks; unregister/logout and handle changes/expiration. Validate endpoint HTTPS, restrict trusted push provider hosts/config, block private/internal addresses and redirects (SSRF), do not log endpoints/keys. Store keys securely, VAPID configured from secret, persist across restarts. Use mature sender with cancellation/timeout.
-5. ❌ Angular service worker is registered on the separate SPA origin, uses app-shell asset cache only, excludes cross-origin API, token/login and authenticated data; configure `notification.data.onActionClick.default` with supported open/focus action and same-origin deep link to inbox/event. Notification generic title/body; never include sensitive event details. On click, login if needed then re-authorize detail, show inbox if reassigned. No open redirect. Use supported secure-context browser for demo. Push 404/410 disables subscription; 429/5xx retry independently; invalid config/permission handled without blocking workflow. No subscription -> inbox remains available.
-6. ❌ Implement the architecture's PushSessionBindings lifecycle using the validated identity established in Phase 2: bind enrollment to a server-validated session, revoke its binding during local logout even when browser unsubscribe fails, preserve other active devices/sessions and recheck binding eligibility at send time. Handle expired/revoked sessions and safe new-user browser re-enrollment without endpoint reassignment by device ID. Report offline logout's unconfirmed remote revocation; never imply unsent logout can instantly revoke server state.
-7. ❌ Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
+1. ✅ Extend the Phase 4–5 inbox/outbox delivery pipeline with ACK/push scheduling and per-subscription delivery rows for independent retries. Preserve notification IDs unique per business operation/recipient, leases, attempts and `NextAttemptAt`. Fan-out and initial work remain in the business transaction. Verify the existing separate durable LiveInvalidation work for every relevant operation (even if no personal inbox recipient); target authorized groups/users without ACK or push. Do not send external side effects from state machine or transaction.
+2. ✅ Presence tracks connection IDs per authenticated user, handles multiple tabs, connect/disconnect/timeouts, publishes changes to dispatchers; single instance only. SignalR automatic reconnect + initial connect retry, close on auth expiration, resubscribe server groups, fetch snapshot on reconnect. Presence is not proof of delivery.
+3. ✅ Before attempting SignalR, commit durable ACK-eligible state and its deadline (default 5s); then send outside the transaction without blocking the worker until ACK. Accept authenticated ACK by user+notification ID regardless of whether send-completion bookkeeping has run. Use fenced conditional completion updates that never overwrite an existing ACK or regress a completed stage. Client ACK after merging inbox/UI or authoritative fetch; repeated ACK is idempotent. If no connection, schedule push immediately; if connected but no ACK, schedule after deadline. Check durable ACK before starting push; race may still yield duplicate, use notification ID/tag and idempotent client merge. ACK differs from read marker. Push provider acceptance is not a human receipt. Test ACK arriving before send returns, crash after eligibility commit/before send, and crash after send/before bookkeeping.
+4. ✅ Push subscription UI requires explicit user gesture and permission; Angular `SwPush` and generated subscription endpoints register endpoint/p256dh/auth for current user + device. Uniqueness prevents same subscription bound to two users; transfer/revoke only with authenticated ownership checks; unregister/logout and handle changes/expiration. Validate endpoint HTTPS, restrict trusted push provider hosts/config, block private/internal addresses and redirects (SSRF), do not log endpoints/keys. Store keys securely, VAPID configured from secret, persist across restarts. Use mature sender with cancellation/timeout.
+5. ✅ Angular service worker is registered on the separate SPA origin, uses app-shell asset cache only, excludes cross-origin API, token/login and authenticated data; configure `notification.data.onActionClick.default` with supported open/focus action and same-origin deep link to inbox/event. Notification generic title/body; never include sensitive event details. On click, login if needed then re-authorize detail, show inbox if reassigned. No open redirect. Use supported secure-context browser for demo. Push 404/410 disables subscription; 429/5xx retry independently; invalid config/permission handled without blocking workflow. No subscription -> inbox remains available.
+6. ✅ Implement the architecture's PushSessionBindings lifecycle using the validated identity established in Phase 2: bind enrollment to a server-validated session, revoke its binding during local logout even when browser unsubscribe fails, preserve other active devices/sessions and recheck binding eligibility at send time. Handle expired/revoked sessions and safe new-user browser re-enrollment without endpoint reassignment by device ID. Report offline logout's unconfirmed remote revocation; never imply unsent logout can instantly revoke server state.
+7. ❌ **Automated suites and real-provider receipt/routed login pass; physical OS click remains manual (section 6.10).** Tests with fake sender for deterministic fallback and real VAPID push manual acceptance on supported OS/browser; test two tabs, no ACK, ACK before deadline/send bookkeeping, reconnect, crashes around send/record, dead subscription, no subscription, provider failure, expired session, one-device logout, failed unsubscribe, offline logout and a different user signing into the same browser. Record real test environment and browser limitations.
 
-**Gate: ❌ pending full acceptance** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
+**Gate: ❌ physical OS notification-click acceptance pending; code and scoped automated/provider checks implemented (section 6.10).** dispatcher new-event push when disconnected; technician assignment/reassignment push when disconnected; connected user receives SignalR and ACK suppresses planned push; missing ACK leads to fallback; inbox survives restarts; notification click opens authorized route. Full browser-exit delivery depends on OS/browser and push service; do not claim universal guarantees. Real browser test may be blocked by external network/permissions; report explicitly.
 
 ### ❌ Phase 7 — Frontend quality and integration (P1)
 
@@ -337,9 +337,9 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A13 | ✅ Passed Phases 4–5 | DB transaction fails before commit | No partial event/history/notification/outbox; retry safe |
 | A14 | ✅ Phase 4 fenced work/client dedup; ❌ Phase 6 ACK stages | Outbox restart after send-before-record | At-least-once delivery; client ID dedupe; inbox durable |
 | A15 | ❌ Pending | Connected with ACK / no ACK / disconnected | Suppress planned push / fallback / immediate push attempt, respectively |
-| A16 | ✅ Phase 4 reconnect; ❌ Phase 6 presence | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
-| A17 | ❌ Pending | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
-| A18 | ❌ Pending | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
+| A16 | ✅ Phases 4/6 | Two browser tabs, disconnect/reconnect | Presence accurate within timeout, reconnect snapshot catches missed updates |
+| A17 | ✅ Phase 6 deterministic checks | Push denied/expired/invalid/unreachable | Inbox works; subscription removal/retry correct; no retry forever |
+| A18 | ✅ real provider receipt and target login; ❌ physical OS click/exit | Real supported browser closed-tab/exit + click | OS notification and authenticated deep link, documented exact browser conditions |
 | A19 | ❌ Pending | Clean setup, migration applied twice, schema evolution | Both DBs initialize without reset; data preserved |
 | A20 | ❌ Pending | UI build, dark/light, mobile, auth guards, generated client | Strict build/tests pass; server still enforces policies |
 | A21 | ❌ Pending | MQTT/AMQP skeleton enabled unexpectedly | Clear unsupported error; no false ingestion/ACK; default disabled |
@@ -348,7 +348,7 @@ Default `Database:ApplyMigrationsOnStartup=false`; enable only demo/development 
 | A24 | ❌ Pending | ACK arrives before SignalR send returns/bookkeeping; worker crashes before send or after send | Eligibility already durable; early ACK preserved; fenced bookkeeping cannot regress completion; restart recovers and does not schedule push after committed ACK |
 | A25 | ✅ Passed Phase 3 contracts | Canonical vectors through REST and protobuf, including omission/null, Unicode, case and time/coordinate precision | Equal accepted business payloads hash equally; defined differences conflict; unsupported schema/precision rejected; edited event state does not change original fingerprint |
 | A26 | ✅ Passed Phase 5 | Multiple technician available lists open; assignment, approved claim, cancellation and shareable summary update | Every affected available list refreshes without reload or private event-data exposure; no personal push solely for list invalidation |
-| A27 | ❌ Pending | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
+| A27 | ✅ Phase 6 scoped server/client checks | Single-session logout, failed browser unsubscribe, expiration/revocation, offline logout, other device active, new user in same browser | Server-confirmed logout revokes that binding; other sessions remain eligible; expired/revoked bindings cannot send; no endpoint transfer/leak; offline remote revocation reported honestly |
 | A28 | ✅ Passed Phase 5 | More matching events than one page; change page/filter while mutations arrive | Server totals cover complete authorized filtered set independent of paging; asOfUtc/snapshot limits explicit; stale responses cannot overwrite current filter results |
 | A29 | ✅ Passed Phase 3 | Concurrent new ingress at row/byte limits; storage watermark/write failure; duplicates while full; cleanup then duplicate; replay existing work | Atomic admission never exceeds logical limits; failed commit never yields 202; matching duplicate returns original receipt, conflict remains 409; outstanding work preserved; tombstone prevents re-ingestion after payload cleanup |
 | A30 | ✅ Implemented | Clean locked restore and minimal real integration of selected package combinations | Exact SDK/package/tool/image versions and licenses recorded; API/Agent and production Angular build pass; Carter/validation, gRPC, Stateless, OpenIddict, forms/UI and generated-client checks use released APIs |
@@ -372,7 +372,7 @@ All gates below started **pending / not executed**; section 6.2 records current 
 | V02 — Configuration and fail-fast behavior | ✅ Phases 0/3; ❌ Phase 6 settings | Phase 0 binding; repeat Phase 1/3/6 feature settings; A32/A29 | Parameterized options tests cover missing required values, malformed URLs, invalid transport enum, wrong units, zero/negative/overflow limits, body budget exceeding queue-byte budget, and a delivery deadline not shorter than lease unless tested renewal is configured. Process-start tests confirm invalid configuration prevents serving/starting workers, diagnostics name fields without values/secrets, and valid environment overrides bind correctly. Check exact origins/redirects, public environment config secret exclusion, queue/retention values and later VAPID/key requirements. Missing unused optional-broker secrets must not block the default profile. |
 | V03 — Human protocol and authorization | ✅ identity/probes; ❌ business consumers | Phase 2 real issuer + protected probes; Phase 4/5 real endpoints; A33/A08/A10 | Browser completes code+PKCE and calls a real protected endpoint. Test missing/wrong verifier, single-use authorization code, unregistered redirect, state/nonce mismatch, unsigned/tampered/expired token and wrong issuer/audience. Test denied human/machine/role/resource combinations, cookie login/logout CSRF and bearer attachment limited to the configured API origin. Apply endpoint rejection tests to REST/hub/business routes when they exist. No forged valid principal or mocked token endpoint establishes this gate. |
 | V04 — Token rotation and absolute session lifetime | ✅ Phase 2 passed | Phase 2; A34/A09 | Real issuer integration tests rotate refresh tokens, retry a consumed token outside any configured overlap/grace, attempt parallel redemption, and verify the library's documented rejection/revocation outcome. Client tests prove one renewal in flight and defined recovery from issuer outage/reuse. Anchor absolute expiry to the authenticated sign-in session; repeated refresh or silent reauthorization must not reset it without the chosen fresh-authentication policy. Advance an actually supported clock or use bounded short-lived test settings and condition-based waits; no multi-day sleeps or fabricated issuer responses. Inspect browser storage after login/refresh/reload/logout: no access/refresh token in local/session storage, IndexedDB or caches. |
-| V05 — Session, keys and machine lifecycle | ✅ Phases 2/4 scoped consumers; ❌ Phase 6 push | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
+| V05 — Session, keys and machine lifecycle | ✅ Phases 2/4/6 scoped consumers | Phase 2 foundation; Phases 4/6 consumers; A35/A36/A27 | Real Identity/OpenIddict stores prove validated session identity remains correctly mapped across refresh/reload and rejects caller-supplied session spoofing. Separate-device sessions demonstrate scoped revocation and documented residual access-token lifetime. Restart API with persisted signing/encryption/Data Protection keys and database: expected tokens/hosted login session still validate within policy, revoked state stays revoked. Agent concurrency tests prove one token fetch and recovery after expiry/outage, with no human credentials/refresh token. Phase 4 adds both real ingestion transports and hub expiration/reconnect; Phase 6 adds push-binding eligibility/logout tests. Do not mark consumer portions passed from foundation probes. |
 | V06 — Regression and handoff | ❌ Pending full gate | Every affected phase; Phase 8 final | Run the owning automated suites and the phase gate; rerun affected compatibility/security checks after package, certificate, origin, issuer or auth-policy changes. Final clean setup passes A01–A38 and the documented native/Compose run paths, with real push A18 evidence recorded separately. Builds, mock delivery tests and browser push acceptance retain separate outcomes. |
 
 **Test placement and runners:** keep pure canonicalization, state, options and client-renewal logic tests in the normal unit suites; put actual SQL/SQLite, Kestrel/TLS, issuer/token/session, transaction and restart tests in integration suites with explicit fixtures and isolated keys/data. Put real redirects, storage inspection, CORS, SPA deep links and SignalR reconnection in Playwright. Establish named suite/filter commands during Phase 0 in `.NET` test traits and `client/package.json`; document the exact commands in README and run them in CI at the owning phase. Use the existing `dotnet build`, `dotnet test`, `npm ci`, build/lint/typecheck/unit and Playwright runners; do not list an uncreated script as executed. Deterministic fake push tests run in CI; supported-browser provider delivery remains a separately recorded real test.
@@ -926,7 +926,73 @@ credential output, TLS bypass, data/volume reset, staging, commit or publication
 Local services are restored with **gRPC** selected. These are local Windows/SQL/
 Linux-container/Edge results; hosted CI and independent human review are not claimed.
 
-Next: **❌ Phase 6 — notification ACK, presence and Web Push**.
+Next after this historical Phase 5 checkpoint: Phase 6; see current section 6.10.
+
+## 6.10 Phase 6 notifications, presence and push — 28 November 2026
+
+**Status: ✅ implementation and scoped automated/provider verification; ❌ physical
+OS notification-click acceptance remains manual.** Phase 6 retains its whole-gate
+red X until this required acceptance is recorded. The implementation/security
+contract is owned by [architecture section 8](ARCHITECTURE.md#8-notification-architecture).
+
+Implemented durable ACK eligibility/deadline before SignalR, nonblocking fallback,
+fenced worker completion and unique independent per-subscription work. ACK and
+read are separate owned endpoints; late/duplicate ACK cannot regress completion.
+Multi-tab presence rechecks real session/user/token eligibility. Push enrollment
+uses explicit SwPush permission, authenticated real authorization bindings,
+protected endpoint/key storage, public-DNS/provider allowlisting and TLS socket
+pinning. Native library VAPID/AES128GCM handles encoding. Logout revokes its server
+binding independently of browser cleanup; other sessions remain eligible. Offline
+logout reports unconfirmed revocation; account changes cannot transfer endpoints.
+
+Angular has named external-template/style push preferences and public notification
+landing components, cancellable private stores and generated APIs. The actual
+received notification has only generic text, UUID tag and `/notifications` target;
+validated OIDC state returns that allowed target to the role inbox. A real-provider
+navigation check exposed URL-encoded additional state from the pinned OIDC library;
+the callback now compares its encoded known target, with authenticated/denied/
+foreign-state regression coverage. No arbitrary redirect is accepted.
+
+The normal EF migration adds nullable durable ACK fields and widens columns for
+Data Protection ciphertext. Existing SQL migration/repeat-initialization tests
+continue to verify preservation. Normal startup retains VAPID and persisted key
+state; no data resets, SDK installation, analyzer suppression, custom test runner
+or secret-bearing source/configuration was introduced.
+
+| Gate | Result / exact scope |
+|---|---|
+| .NET | ✅ `dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --no-restore --logger trx`: **313 tests** (Agent 97, Backend 216), no skips; real SQL/SQLite/authentication/TLS integration plus deterministic provider boundary tests |
+| Angular | ✅ `npm run verify --prefix client`: strict zero-warning lint, application/tooling types, **33 unit tests**, production build |
+| Native style/analyzers | ✅ Normal Release build enforces Roslyn; `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` passes |
+| SQL models and generated contract | ✅ Both contexts' `dotnet ef migrations has-pending-model-changes --configuration Release --no-build` report no changes; pinned `npm run generate:api --prefix client` is byte-identical across **52 files**; host OpenAPI tests match exported contract |
+| Deterministic notification checks | ✅ ACK before SignalR returns; crashes before send/after send before bookkeeping; no subscription; connected no ACK; two independent device retries/Retry-After; 404/410; stale leases; late ACK suppression; SSRF/DNS rebinding; standard library encryption/status handling; own-user ACK/read; session expiration/revocation/other session preservation; explicit permission, failed unsubscribe, offline logout and stale asynchronous completion |
+| Production browser regression | ✅ `npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1`: **16 tests**, trusted Edge/HTTPS, gRPC Agent, real auth/SW/cache/restarts/SQL-outage/workflows plus multi-session presence and ACK/read separation |
+| Real external provider | ✅ `npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1`: **1 test**, Microsoft Edge on Windows, isolated persistent profile, real Windows push provider, valid VAPID, permission granted; all app tabs closed, blank tab keeps browser running; actual encrypted notification read via native service-worker notification API; actual payload target then login opens inbox; no fake push or injected push event |
+| Physical OS click / fully exited browser | ❌ No actual Windows toast click was automated; no fully terminated browser claim. The computer-use skill requires `node_repl`, absent from available tools. Complete the manual dispatcher/technician assignment/reassignment and OS-click procedure in README, recording exact browser/OS/background conditions |
+
+Local ignored evidence is in `artifacts/phase6-*.log` and normal per-project TRX
+outputs. Runtime profile: Windows host, SQL Server 2022/Linux Compose, .NET SDK
+10.0.404 / EF 10.0.15, Angular 22.3, Playwright 1.65.1 Edge channel; client
+`https://localhost:4300`, Backend `https://localhost:5001`, Agent
+`https://localhost:5002`; system-trusted CA with certificate checks enabled.
+Observed browser/OS: Edge **158.0.4370.45**, Windows NT **10.0.26300.0**;
+Playwright persistent context uses the configured default headless mode with
+background networking enabled. Real provider enrollment returned HTTP 200 against
+a `notify.windows.com` host.
+No endpoint capability, key, credential or token is retained in this document.
+
+Verification sequencing correction: a .NET rerun initially overlapped the browser
+SQL-outage scenario and failed on intentionally closed shared SQL connections.
+The final SQL test run executes after browser outage/restart scenarios. The
+expanded browser suite also reached the real per-IP login limit; its new login
+helper retries only HTTP 429 within a bounded window and fails other login errors,
+without changing server limits. Two import
+ordering findings were fixed through native `dotnet format`; no checks weakened.
+Hosted CI and independent human review remain unclaimed. Local services retain
+**gRPC** transport. Git staging/commit/tag/publication remains user-controlled.
+
+Next implementation scope: **❌ Phase 7**; the physical-click gate above remains
+open independently.
 
 ## 7. Definition of done and handoff
 

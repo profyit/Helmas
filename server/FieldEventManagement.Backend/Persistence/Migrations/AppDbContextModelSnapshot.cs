@@ -499,6 +499,14 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("AcknowledgementDeadlineUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset?>("AcknowledgementEligibleAtUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("int");
 
@@ -604,8 +612,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.Property<string>("Auth")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasPrecision(7)
@@ -618,8 +626,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.Property<string>("Endpoint")
                         .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("nvarchar(2048)");
+                        .HasMaxLength(8192)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("EndpointHash")
                         .IsRequired()
@@ -633,8 +641,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.Property<string>("P256dh")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasPrecision(7)

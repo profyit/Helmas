@@ -5,6 +5,7 @@ export * from './fieldEventManagementBackend.service';
 export * from './identityEndpoints.service';
 export * from './ingestion.service';
 export * from './notifications.service';
+export * from './push.service';
 export * from './workflow.service';
 import { AccountEndpointsService } from './accountEndpoints.service';
 import { AssignmentsService } from './assignments.service';
@@ -13,6 +14,7 @@ import { FieldEventManagementBackendService } from './fieldEventManagementBacken
 import { IdentityEndpointsService } from './identityEndpoints.service';
 import { IngestionService } from './ingestion.service';
 import { NotificationsService } from './notifications.service';
+import { PushService } from './push.service';
 import { WorkflowService } from './workflow.service';
 export const APIS = [
   AccountEndpointsService,
@@ -22,5 +24,6 @@ export const APIS = [
   IdentityEndpointsService,
   IngestionService,
   NotificationsService,
+  PushService,
   WorkflowService,
 ];

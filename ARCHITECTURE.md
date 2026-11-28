@@ -11,7 +11,7 @@ The system coordinates small field events originating in sensors, external syste
 
 The central Backend is a single-instance modular monolith with Vertical Slice Architecture, implemented in its own executable .NET project. Agent is a separate executable .NET project and independently deployable ingestion gateway. Angular is a standalone SPA in repository-root `client/`, built and hosted independently of .NET. SQL Server is the authoritative business store; Agent SQLite is a durable store-and-forward queue. Asynchronous I/O, idempotency and transactional outbox are used where justified. No generic Core assembly, MediatR, general repository, custom migration engine, unnecessary service splitting or broker dependency on the working path.
 
-**Status:** Phases 0–4 are implemented, including durable Agent intake and both real internal transport paths into one Backend SQL ingestion transaction. Dispatchers receive SignalR invalidations, authoritative generated-client grid/detail/history reads, persistent inbox and snackbar without reload. Source retries/conflicts, connection/session boundaries, server/Agent restart and SQL outage recovery are verified. Full workflow mutations, ACK/presence/push and remaining UI/handoff stay in Phases 5–8. Plan sections 6.4–6.8 separate current and historical evidence; diagrams describe the intended final system.
+**Status:** Phases 0–5 and Phase 6 notification code are implemented. Durable ACK-before-send scheduling, independent protected Web Push deliveries, session binding revocation and authenticated multi-tab presence are operational. Phase 6 automated and real-provider evidence is recorded in plan section 6.10; physical Windows notification clicks and fully exited browser behavior remain manual acceptance. Phases 7–8 remain pending. Diagrams describe the selected system; optional broker and offline paths remain design/skeleton.
 
 ## 2. System context and deployment
 
@@ -151,10 +151,11 @@ Use CancellationToken, TimeProvider, async SQL/HTTP/gRPC I/O, BackgroundService,
 | `POST /api/v1/events/{id}/commands` | Human + command/resource authorization | Assign/reassign, transition, priority, comment, request/create/approve/reject/withdraw; operation ID and expected versions required |
 | `GET /api/v1/available-events` | Technician | Minimal unassigned summaries and request availability only |
 | `GET /api/v1/assignment-requests` | Human | Dispatcher all or own requests; bounded status/event filters |
-| `GET /api/v1/technicians` | Dispatcher | Enabled technicians, active workload and explicit unavailable presence |
+| `GET /api/v1/technicians` | Dispatcher | Enabled technicians, active workload and authenticated Online/Offline presence |
 | `GET /api/v1/notifications` | Human | Own inbox |
 | `POST /api/v1/notifications/{id}/ack`, `/read` | Owner | Device receipt (user-level) and user read state separately |
-| `POST /api/v1/push/subscriptions`, `DELETE .../{id}` | Human + ownership | Device subscription management |
+| `GET /api/v1/push/configuration`, `GET /api/v1/push/subscriptions` | Human | Enabled/public VAPID key and own protected-subscription metadata |
+| `POST /api/v1/push/subscriptions`, `DELETE .../{id}` | Human + ownership/session | Enroll browser/current session; disable owned browser bindings |
 | `/hubs/events` | Human | SignalR notifications and invalidations |
 | OIDC discovery/authorize/token/logout | Registered clients | Standard identity flows; use library endpoints |
 
@@ -207,9 +208,9 @@ versioned commands, confirmation dialogs, paged named-technician selection for a
 comments, explicit read failures and retries, and conflict refresh. An unconfirmed
 command blocks new commands and retries the original operation ID/input. No private
 business data or pending command is persisted locally. Reassignment clears the old
-technician's detail after the authoritative access check. Presence remains explicitly
-unavailable; assignment to a disconnected technician is supported. Phase 6 owns
-ACK, presence and push. Verification is recorded in plan section 6.9.
+technician's detail after the authoritative access check. Assignment to a disconnected technician is supported. Phase 6 now publishes
+authenticated Online/Offline presence; its verification is separate in plan
+section 6.10. Workflow verification is recorded in section 6.9.
 
 ### Implemented Phase 4 ingestion and dispatcher flow
 
@@ -233,7 +234,8 @@ ACK, presence and push. Verification is recorded in plan section 6.9.
 - Minimal SQL outbox delivery uses bounded claims, rowversion/owner/expiry fences,
   expired-lease recovery, send deadlines and finite retries with retained dead
   letters. Phase 4 completes a SignalR attempt and preserves inbox state; ACK
-  eligibility/fallback/push stages remain Phase 6 and are not inferred from sends.
+  eligibility/fallback/push stages are implemented in Phase 6, with verification
+  recorded separately from SignalR sends.
 - Dispatcher list/detail/history APIs use server authorization, stable order,
   no-tracking reads, bounded offset paging and opaque Base64 rowversion. Inbox
   reads select the authenticated human only. Rows and counts may observe concurrent
@@ -459,8 +461,8 @@ Identity/OpenIddict tables omitted from simplified ERD. Assignee nullable; audit
 | EventComments | Id, EventId, AuthorUserId, Text (bounded), CreatedAt; append-only, index (EventId, CreatedAt) |
 | AssignmentRequests | Id, EventId, TechnicianId, Status, RequestedAt, DecidedAt/By, RowVersion; filtered unique pending (EventId, TechnicianId), index (Status, RequestedAt) |
 | UserNotifications | Id, recipient UserId, EventId nullable, Kind, safe title/message, business operation ID, nullable CommandReceiptId, CreatedAt, AcknowledgedAt, ReadAt; unique (CommandReceiptId, UserId, Kind) for commands and (OperationId, UserId, Kind) for ingestion/legacy rows using complementary filtered indexes; inbox index (UserId, CreatedAt) |
-| OutboxMessages | Id, WorkKind (NotificationDelivery or LiveInvalidation), nullable NotificationId FK (unique when non-null), OperationId, safe invalidation payload/audience for live work, stage, Attempts, NextAttemptAt, lease owner/expiry, last error, processed timestamp, concurrency token; due work index |
-| PushSubscriptions | Id, UserId, device ID, endpoint URI, endpoint hash unique, p256dh/auth, enabled, created/updated timestamp; protect capability URL and keys, index UserId |
+| OutboxMessages | Id, WorkKind (NotificationDelivery or LiveInvalidation), nullable NotificationId FK (unique when non-null), OperationId, safe invalidation payload/audience for live work, stage, AcknowledgementEligibleAtUtc, AcknowledgementDeadlineUtc, Attempts, NextAttemptAt, lease owner/expiry, last error, processed timestamp, concurrency token; due work index |
+| PushSubscriptions | Id, UserId, device ID, Data Protection encrypted endpoint URI and p256dh/auth, endpoint hash unique, enabled, created/updated timestamp; protect capability URL and keys, index UserId |
 | NotificationDeliveries | Id, NotificationId, SubscriptionId, stage, attempt count, next attempt, last error, provider acceptance timestamp, lease; unique (NotificationId, SubscriptionId) |
 | CommandReceipts | ActorUserId + OperationId primary key, Id alternate key for notification FKs, command kind/target, canonical request hash, safe result/created IDs, CompletedAt; committed with the command and retained for demo lifetime |
 | PushSessionBindings | SubscriptionId + server-validated SessionId unique, UserId, active/revoked timestamps; FK to subscription and indexed by session; session identity derived from authentication, never an arbitrary device ID |
@@ -572,10 +574,10 @@ Server validates recipients at dispatch time where sensitive access could have c
 ```mermaid
 flowchart TD
   X[Committed inbox and outbox] --> P{Any active connection?}
-  P -->|Yes| S[SignalR notification with ID]
+  P -->|Yes| E[Persist ACK eligibility and deadline]
   P -->|No| W[Schedule Web Push]
-  S --> T[Persist ACK deadline, do not block worker]
-  T --> A{Authenticated ACK by deadline?}
+  E --> S[SignalR notification outside transaction]
+  S --> A{Authenticated ACK by deadline?}
   A -->|Yes| C[Complete planned delivery]
   A -->|No| W
   W --> R{ACK received before send?}
@@ -591,6 +593,56 @@ Presence registry is concurrent mapping userId→connectionIds; online iff one l
 ### 8.3 Web Push
 
 Angular Service Worker `SwPush` requests permission from explicit user gesture; VAPID public key client, private key server; persistent endpoint/p256dh/auth and device ID mapped to authenticated user. Reconcile on subscription change, logout and new login; no shared browser subscription reassigned without authenticated ownership/revocation. Push endpoint 404/410 disables; 429/5xx transient backoff; per-subscription independent retry and final state. Provider acceptance not proof of visible notification. Notification content generic, `tag` from notification ID, default click action in `notification.data.onActionClick` opens/focuses same-origin route (inbox or event detail). When closed, service worker receives provider push and handles click, unlike SignalR; browser/OS may suppress closed-process push depending on settings. On click, authorize and login if needed, fall back to inbox if event access removed. Service worker caches app shell only, never private API responses/identity/token pages. No custom cryptography or push protocol implementation. Manual real push test uses a supported secure browser with network permission, reports browser/OS/actual closed-tab vs fully exited conditions; deterministic automated tests use fake push transport and verify fallback scheduling/deep link. No universal fully-terminated browser guarantee.
+
+### Implemented Phase 6 delivery and security boundaries
+
+`OutboxStore` commits ACK eligibility and the configured five-second deadline
+before SignalR. Disconnected recipients enter PushPending immediately. ACK is
+own-user/idempotent, completes planned notification work and never marks read;
+read is a separate endpoint. Rowversion/lease-owner/lease-expiry conditions fence
+worker updates. Recovery after either send crash window preserves the deadline.
+`PushFallback` atomically completes its fenced outbox work and creates unique
+per-notification/subscription rows; no network runs in these transactions.
+`PushDeliveryWorker` leases independent rows and rechecks ACK and real session
+eligibility before the bounded external send. Accepted means provider acceptance;
+404/410 disable, 429/5xx retry, Retry-After is a lower bound. In-flight sends may
+race later ACK/logout and cannot be recalled; generic payloads and UUID tags limit
+impact. No exactly-once or visible-toast guarantee is claimed.
+
+`Lib.Net.Http.WebPush` 3.3.1 (MIT, pinned centrally) owns standard VAPID/AES128GCM encoding. Persist VAPID
+secrets externally and retain the existing Data Protection key volume. Typed
+HttpClient disables redirects, proxies and endpoint-bearing HTTP loggers. Enrolled
+URLs require trusted provider DNS names, HTTPS/443 and valid subscription keys.
+DNS is revalidated at actual socket connection and pinned to a public address;
+private, loopback, mapped-private and transition/documentation ranges are denied.
+Normal TLS validation remains enabled. The public configuration endpoint exposes
+only enabled/public-key fields; own-subscription lists expose hashes and binding
+status, never endpoint capabilities or encrypted keys.
+
+`PresenceMonitor` rechecks valid sessions, enabled users and token expiry every
+five seconds; normal SignalR disconnect/heartbeat handling covers physical loss.
+Dispatchers receive presence invalidations and refetch technician reads. Multiple
+connections count once per user; the last eligible disconnect reports Offline.
+This is a single-instance registry, not a distributed presence service.
+
+The generated SDK owns push configuration/enrollment/delete, notification ACK and
+read calls. `SwPush` prompts only on explicit enable. Session changes cancel stale
+reads/enrollment completions; provider subscription changes retire the obsolete
+binding and ask for explicit enable. DELETE disables this browser's bindings;
+logout revokes only its actual authorization/session and preserves others.
+Logout returns `X-Push-Unsubscribe-Allowed` so native cleanup cannot cancel another
+eligible session. Offline logout clears local credentials and explicitly reports
+unconfirmed remote revocation. Endpoint conflicts never transfer ownership by a
+caller-supplied device label; explicit enable replaces the browser subscription.
+
+Notifications contain only generic title/body, UUID tag and a fixed same-origin
+`/notifications` target. Validated OIDC additional state returns this one allowed
+route to the role workspace/inbox; event links always reauthorize. Service-worker
+asset caching remains app-shell-only with empty private API dataGroups. The EF
+migration `20261127210711_AddNotificationAcknowledgementAndProtectedPushStorage`
+adds nullable deadline fields and widens protected-secret columns without deleting
+rows. Its Down migration narrows columns and can reject larger protected values;
+prefer reviewed forward correction rather than deleting enrollment data.
 
 ### Push subscription session lifecycle
 
@@ -722,4 +774,4 @@ Official documentation consulted during planning (26 November 2026; verify pinne
 - Angular [v22 release](https://angular.dev/events/v22), [Signal Forms](https://angular.dev/guide/forms/signals/overview), [SwPush](https://angular.dev/api/service-worker/SwPush), [service worker configuration](https://angular.dev/ecosystem/service-workers/config); [AG Grid compatibility](https://www.ag-grid.com/angular-data-grid/compatibility/).
 - [Angular OAuth2/OIDC library](https://github.com/manfredsteyer/angular-oauth2-oidc), [OpenAPI Generator Angular client](https://openapi-generator.tech/docs/generators/typescript-angular/).
 
-**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–5 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, Phase 6 push acceptance and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.
+**AI assistance (implementation record, not final candidate certification):** ChatGPT assisted with design review and Phases 0–6 implementation. Adopted framework tooling, standard configuration, real package/TLS tests and explicit readiness limits; removed custom setup/lint runners and environment wrappers, rejected an incompatible alternate SDK generator and corrected non-root volume permissions. Local Windows/Linux builds, tests and browser checks are recorded in IMPLEMENTATION_PLAN.md; remote CI, physical OS notification-click acceptance, fully exited browser delivery and independent human review are not claimed. The candidate must review and understand all code and decisions before submission.

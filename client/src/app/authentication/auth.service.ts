@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BrowserPush } from '@app/notifications/browser-push';
+import { environment } from '@environments/environment';
 import type { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { filter, firstValueFrom } from 'rxjs';
-import { environment } from '@environments/environment';
 
 interface HumanSession {
   userId: string;
@@ -16,6 +17,8 @@ interface HumanSession {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private oauth: OAuthService | undefined;
+  private readonly browserPush = inject(BrowserPush);
+  readonly userId = computed(() => this.session()?.userId ?? '');
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = signal<HumanSession | null>(null);
@@ -40,14 +43,25 @@ export class AuthService {
   private async initializeSession(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
     if (this.oauth) return;
     this.oauth = oauth;
-    oauth.events.pipe(filter(event => event.type === 'token_expires'), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => { void this.renew().catch(() => undefined); });
+    oauth.events
+      .pipe(
+        filter((event) => event.type === 'token_expires'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        void this.renew().catch(() => undefined);
+      });
     this.status.set('loading');
     try {
-      if (location.pathname === '/auth/callback') await this.client.loadDiscoveryDocumentAndTryLogin();
+      if (location.pathname === '/auth/callback')
+        await this.client.loadDiscoveryDocumentAndTryLogin();
       else await this.client.loadDiscoveryDocument();
       if (this.client.hasValidAccessToken()) {
-        this.session.set(await firstValueFrom(this.http.get<HumanSession>(`${environment.apiBaseUrl}/api/v1/auth/session`)));
+        this.session.set(
+          await firstValueFrom(
+            this.http.get<HumanSession>(`${environment.apiBaseUrl}/api/v1/auth/session`),
+          ),
+        );
         this.status.set('authenticated');
         this.message.set('Signed in.');
       } else this.status.set('signed-out');
@@ -68,7 +82,7 @@ export class AuthService {
     this.status.set('loading');
     try {
       await this.client.loadDiscoveryDocument();
-      this.client.initCodeFlow();
+      this.client.initCodeFlow(location.pathname === '/notifications' ? '/notifications' : '');
     } catch {
       this.status.set('error');
       this.message.set('The sign-in service is unavailable. Try again.');
@@ -76,15 +90,24 @@ export class AuthService {
   }
 
   async csrfToken(): Promise<string> {
-    const result = await firstValueFrom(this.http.get<{ requestToken: string }>(
-      `${environment.apiBaseUrl}/api/v1/account/antiforgery`, { withCredentials: true }));
+    const result = await firstValueFrom(
+      this.http.get<{ requestToken: string }>(
+        `${environment.apiBaseUrl}/api/v1/account/antiforgery`,
+        { withCredentials: true },
+      ),
+    );
     return result.requestToken;
   }
 
   async submitCredentials(email: string, password: string): Promise<void> {
     const token = await this.csrfToken();
-    await firstValueFrom(this.http.post(`${environment.apiBaseUrl}/api/v1/account/login`, { email, password },
-      { withCredentials: true, headers: { 'X-CSRF-TOKEN': token } }));
+    await firstValueFrom(
+      this.http.post(
+        `${environment.apiBaseUrl}/api/v1/account/login`,
+        { email, password },
+        { withCredentials: true, headers: { 'X-CSRF-TOKEN': token } },
+      ),
+    );
   }
 
   token(): Promise<string> {
@@ -97,30 +120,67 @@ export class AuthService {
   renew(): Promise<string> {
     if (this.refreshing) return this.refreshing;
     const generation = this.generation;
-    this.refreshing = this.client.refreshToken().then(() => {
-      if (generation !== this.generation) {
-        this.client.logOut(true);
-        throw new Error('The session ended during renewal.');
-      }
-      return this.client.getAccessToken();
-    }).catch(() => {
-      this.clear();
-      this.status.set('error');
-      this.message.set('Your session could not be renewed. Sign in again.');
-      throw new Error('Authentication renewal failed.');
-    }).finally(() => { this.refreshing = undefined; });
+    this.refreshing = this.client
+      .refreshToken()
+      .then(() => {
+        if (generation !== this.generation) {
+          this.client.logOut(true);
+          throw new Error('The session ended during renewal.');
+        }
+        return this.client.getAccessToken();
+      })
+      .catch(() => {
+        if (generation !== this.generation) throw new Error('The session ended during renewal.');
+        this.clear();
+        this.status.set('error');
+        this.message.set('Your session could not be renewed. Sign in again.');
+        throw new Error('Authentication renewal failed.');
+      })
+      .finally(() => {
+        this.refreshing = undefined;
+      });
     return this.refreshing;
   }
 
-  logout(): void {
+  async logout(): Promise<void> {
+    const cleanup = this.browserPush.captureCleanup(this.userId());
     this.generation++;
     this.session.set(null);
+    this.status.set('loading');
+    let revoked = false;
+    try {
+      const response = await firstValueFrom(
+        this.http.post<unknown>(`${environment.apiBaseUrl}/api/v1/auth/logout`, null, {
+          observe: 'response',
+          timeout: 5000,
+        }),
+      );
+      revoked = true;
+      if (response.headers.get('X-Push-Unsubscribe-Allowed') === 'true') {
+        try {
+          await cleanup();
+        } catch {
+          this.message.set(
+            'The server session was revoked; browser push cleanup could not be confirmed.',
+          );
+        }
+      }
+    } catch {
+      this.message.set(
+        'Signed out locally. Remote session and push revocation are unconfirmed; reconnect to the identity service to finish sign-out.',
+      );
+    }
+    this.browserPush.clearOwner();
     this.status.set('signed-out');
-    this.message.set('Signed out of this workspace. Confirm sign-out with the identity service.');
-    this.client.logOut();
+    if (revoked)
+      this.message.set(
+        'The server session and push bindings were revoked. Confirm identity sign-out.',
+      );
+    this.client.logOut(!revoked);
   }
 
   private clear(): void {
+    this.browserPush.clearOwner();
     this.generation++;
     this.session.set(null);
     this.client.logOut(true);

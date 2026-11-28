@@ -28,6 +28,13 @@ public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations
         var id = principal.GetAuthorizationId();
         var subject = principal.GetClaim(Claims.Subject);
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(subject)) return null;
+        return await FindEligibleAsync(id, subject, cancellationToken);
+    }
+
+    public async Task<HumanSession?> FindEligibleAsync(string id, string subject, CancellationToken cancellationToken)
+    {
+        if (!await database.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>().AnyAsync(value =>
+            value.Id == id && value.Subject == subject && value.Status == Statuses.Valid, cancellationToken)) return null;
         var authorization = await authorizations.FindByIdAsync(id, cancellationToken);
         if (authorization is null || !await authorizations.HasStatusAsync(authorization, Statuses.Valid, cancellationToken)
             || !string.Equals(subject, await authorizations.GetSubjectAsync(authorization, cancellationToken), StringComparison.Ordinal)) return null;
@@ -44,7 +51,9 @@ public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations
         var authorization = await authorizations.FindByIdAsync(id, cancellationToken);
         if (authorization is null || !string.Equals(principal.GetClaim(Claims.Subject),
             await authorizations.GetSubjectAsync(authorization, cancellationToken), StringComparison.Ordinal)) return;
-        if (!await authorizations.TryRevokeAsync(authorization, cancellationToken))
+        if (!await authorizations.TryRevokeAsync(authorization, cancellationToken)
+            || !await database.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>().AnyAsync(value =>
+                value.Id == id && value.Status == Statuses.Revoked, cancellationToken))
             throw new InvalidOperationException("Session revocation could not be persisted.");
         var now = clock.GetUtcNow();
         await database.PushSessionBindings.Where(binding => binding.SessionId == id && binding.RevokedAtUtc == null)

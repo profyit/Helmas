@@ -12,7 +12,8 @@ public sealed class OutboxStore(AppDbContext database, IOptions<OutboxOptions> o
         var now = clock.GetUtcNow();
         var row = await database.OutboxMessages.AsNoTracking().Where(value =>
             value.Stage == OutboxStage.Pending && value.NextAttemptAtUtc <= now
-            || value.Stage == OutboxStage.Processing && value.LeaseExpiresAtUtc <= now)
+            || value.Stage == OutboxStage.Processing && value.LeaseExpiresAtUtc <= now
+            || (value.Stage == OutboxStage.AwaitingAcknowledgement || value.Stage == OutboxStage.PushPending) && value.NextAttemptAtUtc <= now)
             .OrderBy(value => value.NextAttemptAtUtc).ThenBy(value => value.Id).FirstOrDefaultAsync(cancellationToken);
         if (row is null) return null;
         if (row.Attempts >= options.Value.MaxAttempts)
@@ -32,6 +33,31 @@ public sealed class OutboxStore(AppDbContext database, IOptions<OutboxOptions> o
         if (updated == 0) return null;
         row.LeaseOwner = owner; row.LeaseExpiresAtUtc = expiry; row.Attempts++;
         return row;
+    }
+
+    public async Task<bool> PrepareAcknowledgementAsync(OutboxMessage row, bool connected, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var due = connected ? now + options.Value.AcknowledgementTimeout : now;
+        var stage = connected ? OutboxStage.AwaitingAcknowledgement : OutboxStage.PushPending;
+        var updated = await database.OutboxMessages.Where(value => value.Id == row.Id && value.Stage == OutboxStage.Processing
+            && value.LeaseOwner == row.LeaseOwner && value.LeaseExpiresAtUtc > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.Stage, stage)
+                .SetProperty(value => value.AcknowledgementEligibleAtUtc, now).SetProperty(value => value.AcknowledgementDeadlineUtc, due)
+                .SetProperty(value => value.NextAttemptAtUtc, due), cancellationToken);
+        return updated != 0;
+    }
+
+    public Task<bool> HasAcknowledgementEligibilityAsync(Guid id, CancellationToken cancellationToken) =>
+        database.OutboxMessages.AnyAsync(value => value.Id == id && value.AcknowledgementEligibleAtUtc != null, cancellationToken);
+
+    public async Task RecordSignalAttemptAsync(OutboxMessage row, string? errorCode, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        await database.OutboxMessages.Where(value => value.Id == row.Id && value.Stage == OutboxStage.AwaitingAcknowledgement
+            && value.LeaseOwner == row.LeaseOwner && value.LeaseExpiresAtUtc > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.LastErrorCode, errorCode)
+                .SetProperty(value => value.LeaseOwner, (string?)null).SetProperty(value => value.LeaseExpiresAtUtc, (DateTimeOffset?)null), cancellationToken);
     }
 
     public async Task<bool> CompleteAsync(OutboxMessage row, string? errorCode, CancellationToken cancellationToken)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Carter;
 using FieldEventManagement.Backend.Authentication;
 using FieldEventManagement.Backend.Features.Ingestion;
+using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
@@ -41,7 +42,7 @@ builder.Services.AddLiveEventFlow();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     var settings = builder.Configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();
-    policy.WithOrigins(settings?.AllowedOrigins ?? []).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+    policy.WithOrigins(settings?.AllowedOrigins ?? []).AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithExposedHeaders(PushSubscriptions.UnsubscribeAllowedHeader);
 }));
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
@@ -72,7 +73,7 @@ app.Use(async (context, next) =>
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account")
-        || context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events"))
+        || context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events") || context.Request.Path.StartsWithSegments("/api/v1/push"))
     {
         var maximum = (context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events"))
             ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes

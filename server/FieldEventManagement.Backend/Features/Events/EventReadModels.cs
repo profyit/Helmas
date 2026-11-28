@@ -12,7 +12,7 @@ public sealed record HistoryEntry(Guid Id, string Action, string? OldStatus, str
     string ActorType, string ActorId, DateTimeOffset CreatedAtUtc, string? OldTechnicianId = null,
     string? NewTechnicianId = null, string? OldPriority = null, string? NewPriority = null, string? Reason = null, string? ActorName = null);
 public sealed record HistoryPage(HistoryEntry[] Items, int Skip, int Take, long Total);
-public sealed record InboxItem(Guid Id, Guid? EventId, string Kind, string Title, string Message, DateTimeOffset CreatedAtUtc);
+public sealed record InboxItem(Guid Id, Guid? EventId, string Kind, string Title, string Message, DateTimeOffset CreatedAtUtc, DateTimeOffset? ReadAtUtc = null, DateTimeOffset? AcknowledgedAtUtc = null, bool AcknowledgementEligible = false);
 public sealed record InboxPage(InboxItem[] Items, int Skip, int Take, long Total);
 public sealed record AvailableEvent(Guid Id, string Title, string Type, string Priority, string Version, string[] AllowedActions);
 public sealed record AvailablePage(AvailableEvent[] Items, int Skip, int Take, long Total);

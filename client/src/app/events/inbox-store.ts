@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NotificationsService } from '@app/api/generated/api/notifications.service';
 import type { InboxItem } from '@app/api/generated/model/inboxItem';
-import { catchError, EMPTY, finalize, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventConnection } from './event-connection';
 
 @Injectable()
@@ -19,6 +19,8 @@ export class InboxStore {
   private readonly offset = signal(0);
   private readonly count = signal(0);
   private readonly pending = new Set<string>();
+  private readonly acknowledged = new Set<string>();
+  private readonly acknowledging = new Set<string>();
   private readonly shown = new Set<string>();
   private readonly noticeHistorySize = 100;
   readonly items = this.rows.asReadonly();
@@ -50,6 +52,7 @@ export class InboxStore {
         this.rows.set(page.items);
         this.count.set(page.total);
         for (const item of page.items) {
+          if (item.acknowledgementEligible && !item.acknowledgedAtUtc) this.acknowledge(item.id);
           if (this.pending.delete(item.id) && !this.shown.has(item.id)) {
             this.remember(this.shown, item.id);
             this.snackbar.open(item.message, 'Dismiss');
@@ -70,6 +73,8 @@ export class InboxStore {
       this.offset.set(0);
       this.count.set(0);
       this.failure.set('');
+      this.acknowledged.clear();
+      this.acknowledging.clear();
       this.pending.clear();
       this.shown.clear();
     });
@@ -81,6 +86,41 @@ export class InboxStore {
   page(skip: number): void {
     this.offset.set(Math.max(0, skip));
     this.refresh();
+  }
+  markRead(id: string): void {
+    this.api
+      .markNotificationRead({ id })
+      .pipe(takeUntil(this.live.ended), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.refresh();
+        },
+        error: () => {
+          this.failure.set('Read status could not be saved. Retry.');
+        },
+      });
+  }
+  private acknowledge(id: string): void {
+    if (this.acknowledged.has(id) || this.acknowledging.has(id)) return;
+    this.acknowledging.add(id);
+    this.api
+      .acknowledgeNotification({ id })
+      .pipe(
+        takeUntil(this.live.ended),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.acknowledging.delete(id);
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.remember(this.acknowledged, id);
+        },
+        // Fallback remains eligible. A later snapshot/reconnect retries this ACK.
+        error: () => {
+          this.acknowledging.delete(id);
+        },
+      });
   }
   private remember(history: Set<string>, id: string): void {
     history.add(id);

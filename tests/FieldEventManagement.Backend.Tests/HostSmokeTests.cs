@@ -62,6 +62,12 @@ public sealed class HostSmokeTests
                 var outbox = services.Single(service => service.ServiceType == typeof(IHostedService)
                     && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Realtime.OutboxWorker));
                 services.Remove(outbox);
+                var push = services.Single(service => service.ServiceType == typeof(IHostedService)
+                    && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Push.PushDeliveryWorker));
+                services.Remove(push);
+                var presence = services.Single(service => service.ServiceType == typeof(IHostedService)
+                    && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Realtime.PresenceMonitor));
+                services.Remove(presence);
             });
             builder.UseEnvironment("Development")
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>

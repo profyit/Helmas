@@ -9,6 +9,7 @@ export const authenticationRoutes: Routes = [{
   component: AuthenticationShell,
   providers: [provideOAuthClient(), { provide: OAuthStorage, useFactory: () => new RedirectStorage() }],
   children: [
+    { path: 'notifications', loadComponent: () => import('@app/notifications/notification-landing/notification-landing').then(module => module.NotificationLanding) },
     { path: 'dispatcher', canActivate: [dispatcherGuard], loadComponent: () => import('@app/events/event-workspace/event-workspace').then(module => module.EventWorkspace), children: [
       { path: 'events', loadComponent: () => import('@app/events/dispatcher-events/dispatcher-events').then(module => module.DispatcherEvents) },
       { path: 'events/:id', loadComponent: () => import('@app/events/event-detail/event-detail').then(module => module.EventDetail) },

@@ -8,6 +8,7 @@ api/fieldEventManagementBackend.service.ts
 api/identityEndpoints.service.ts
 api/ingestion.service.ts
 api/notifications.service.ts
+api/push.service.ts
 api/workflow.service.ts
 configuration.ts
 encoder.ts
@@ -34,6 +35,10 @@ model/inboxPage.ts
 model/loginRequest.ts
 model/models.ts
 model/problemDetails.ts
+model/pushConfiguration.ts
+model/pushEnrollment.ts
+model/pushRevocation.ts
+model/pushSubscriptionView.ts
 model/requestPage.ts
 model/requestSummary.ts
 model/summaryCounts.ts

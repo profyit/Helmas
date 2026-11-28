@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.AspNetCore.SignalR;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Features.Realtime;
 
-public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recipients, IHubContext<EventHub, IEventClient> hub)
+public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recipients, IHubContext<EventHub, IEventClient> hub, OutboxStore store, PushFallback fallback)
 {
     public async Task SendAsync(OutboxMessage row, CancellationToken cancellationToken)
     {
@@ -23,6 +24,7 @@ public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recip
         }
         else
         {
+            if (row.AcknowledgementEligibleAtUtc is not null) { await fallback.ScheduleAsync(row, cancellationToken); return; }
             var notification = await database.UserNotifications.AsNoTracking().SingleAsync(value => value.Id == row.NotificationId, cancellationToken);
             var dispatcher = await (from membership in database.UserRoles
                                     join role in database.Roles on membership.RoleId equals role.Id
@@ -31,6 +33,7 @@ public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recip
             var eventId = dispatcher || await database.Events.AnyAsync(value => value.Id == notification.EventId
                 && value.AssignedTechnicianId == notification.UserId, cancellationToken) ? notification.EventId : null;
             var connections = await recipients.EligibleAsync(notification.UserId, cancellationToken);
+            if (!await store.PrepareAcknowledgementAsync(row, connections.Length > 0, cancellationToken) || connections.Length == 0) return;
             await hub.Clients.Clients(connections).NotificationReceived(new(notification.Id, eventId,
                 notification.Kind.ToString(), notification.Title, notification.Message, notification.CreatedAtUtc)).WaitAsync(cancellationToken);
         }

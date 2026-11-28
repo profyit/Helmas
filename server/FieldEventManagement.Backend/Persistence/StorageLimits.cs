@@ -12,6 +12,8 @@ public static class StorageLimits
     public const int DeviceId = 128;
     public const int SessionId = 128;
     public const int PushEndpoint = 2048;
+    public const int ProtectedPushEndpoint = 8192;
+    public const int ProtectedPushKey = 1024;
     public const int PushKey = 256;
     public const int CommandKind = 64;
     public const int ResultCode = 64;

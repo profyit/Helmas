@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.Claims;
 using Carter;
+using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Persistence;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Antiforgery;
@@ -34,9 +35,15 @@ public sealed class IdentityEndpoints : ICarterModule
                 roles = context.User.GetClaims(Claims.Role)
             });
         }).RequireAuthorization(AuthPolicies.Human);
-        app.MapPost("/api/v1/auth/logout", async (HttpContext context, HumanSessions sessions) =>
+        app.MapPost("/api/v1/auth/logout", async (HttpContext context, HumanSessions sessions, PushSubscriptions subscriptions) =>
         {
+            var session = await sessions.FindEligibleAsync(context.User, context.RequestAborted);
             await sessions.RevokeAsync(context.User, context.RequestAborted);
+            if (session is not null)
+            {
+                var result = await subscriptions.RevokeAsync(session, null, context.RequestAborted);
+                context.Response.Headers[PushSubscriptions.UnsubscribeAllowedHeader] = result!.UnsubscribeAllowed ? "true" : "false";
+            }
             return Results.NoContent();
         }).RequireAuthorization(AuthPolicies.Human);
         app.MapGet("/api/v1/auth/probes/dispatcher", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Dispatcher);

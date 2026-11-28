@@ -210,7 +210,7 @@ test('two technicians complete offline assignment, lost response recovery, work 
     await expect(dispatcher.page.getByRole('table')).toContainText(
       required('DEMO_SECOND_TECHNICIAN_EMAIL'),
     );
-    await expect(dispatcher.page.getByRole('table')).toContainText('Unavailable');
+    await expect(dispatcher.page.getByRole('table')).toContainText('Online');
   } finally {
     await Promise.all([dispatcher.context.close(), first.context.close(), second.context.close()]);
   }

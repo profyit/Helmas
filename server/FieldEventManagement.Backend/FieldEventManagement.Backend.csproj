@@ -3,6 +3,7 @@
     <UserSecretsId>FieldEventManagement.Backend</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Lib.Net.Http.WebPush" />
     <PackageReference Include="Carter" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Stateless" />

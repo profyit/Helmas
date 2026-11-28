@@ -1,0 +1,24 @@
+<section aria-label="Browser push settings">
+  <h3>Browser notifications</h3>
+  <p role="status">{{ push.message() }}</p>
+  <p>
+    Push notifications contain a generic update. Open your inbox for authorized details. Delivery
+    depends on browser and operating-system settings.
+  </p>
+  <button mat-button (click)="push.refresh()" [disabled]="push.busy()">Check push status</button>
+  @if (push.enabled()) {
+    <button
+      mat-stroked-button
+      (click)="push.enable()"
+      [disabled]="push.busy() || push.current()?.boundToCurrentSession"
+    >
+      Enable push for this session
+    </button>
+    @if (push.current()) {
+      <button mat-button (click)="push.disable()" [disabled]="push.busy()">
+        Disable push on this browser
+      </button>
+      <p>Disabling this browser also removes its other tab bindings.</p>
+    }
+  }
+</section>

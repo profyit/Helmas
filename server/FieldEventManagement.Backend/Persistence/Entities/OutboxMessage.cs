@@ -11,6 +11,8 @@ public sealed class OutboxMessage
     public string? Audience { get; set; }
     public string? PayloadJson { get; set; }
     public OutboxStage Stage { get; set; } = OutboxStage.Pending;
+    public DateTimeOffset? AcknowledgementEligibleAtUtc { get; set; }
+    public DateTimeOffset? AcknowledgementDeadlineUtc { get; set; }
     public int Attempts { get; set; }
     public DateTimeOffset NextAttemptAtUtc { get; set; }
     public string? LeaseOwner { get; set; }

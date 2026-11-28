@@ -59,6 +59,10 @@ services:
       Authentication__SpaOrigin: https://localhost:${CLIENT_HTTPS_PORT:-4200}
       Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
       Database__ApplyMigrationsOnStartup: "true"
+      Push__Enabled: ${PUSH_ENABLED:-false}
+      Push__Subject: ${PUSH_SUBJECT:-}
+      Push__PublicKey: ${PUSH_PUBLIC_KEY:-}
+      Push__PrivateKey: ${PUSH_PRIVATE_KEY:-}
       Demo__Enabled: "true"
       Demo__DispatcherEmail: ${DEMO_DISPATCHER_EMAIL:?Set DEMO_DISPATCHER_EMAIL in .env}
       Demo__DispatcherPassword: ${DEMO_DISPATCHER_PASSWORD:?Set DEMO_DISPATCHER_PASSWORD in .env}

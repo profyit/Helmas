@@ -26,7 +26,11 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, IOptions<O
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
                 catch (Exception exception) { error = exception.GetType().Name; }
-                var recorded = await store.CompleteAsync(row, error, stoppingToken);
+                var recorded = false;
+                if (row.WorkKind == Persistence.Entities.OutboxWorkKind.NotificationDelivery && row.AcknowledgementEligibleAtUtc is null
+                    && await store.HasAcknowledgementEligibilityAsync(row.Id, stoppingToken))
+                    await store.RecordSignalAttemptAsync(row, error, stoppingToken);
+                else recorded = await store.CompleteAsync(row, error, stoppingToken);
                 LogDelivery(logger, row.Id, row.OperationId, row.Attempts, error, recorded);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

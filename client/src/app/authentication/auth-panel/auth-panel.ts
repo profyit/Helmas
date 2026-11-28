@@ -12,5 +12,6 @@ import { AuthService } from '@app/authentication/auth.service';
 })
 export class AuthPanel {
   protected readonly auth = inject(AuthService);
+  protected logout(): void { void this.auth.logout(); }
   protected login(): void { void this.auth.login(); }
 }
