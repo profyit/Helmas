@@ -17,10 +17,10 @@ public sealed class EventWorkflow(AppDbContext database, TimeProvider clock)
                 else ApplyDomain(() => value.Reassign(actor, command.TechnicianId!, enabled, clock, command.Text, ids.HistoryId));
                 break;
             case EventCommandKind.Transition:
-                ApplyDomain(() => value.Transition(actor, Enum.Parse<EventTrigger>(command.Trigger!), clock, command.Text, ids.HistoryId));
+                ApplyDomain(() => value.Transition(actor, command.Trigger!.Value, clock, command.Text, ids.HistoryId));
                 break;
             case EventCommandKind.ChangePriority:
-                ApplyDomain(() => value.ChangePriority(actor, Enum.Parse<EventPriority>(command.Priority!), clock, ids.HistoryId));
+                ApplyDomain(() => value.ChangePriority(actor, command.Priority!.Value, clock, ids.HistoryId));
                 break;
             case EventCommandKind.AddComment:
                 Guid? comment = null;
@@ -40,6 +40,6 @@ public sealed class EventWorkflow(AppDbContext database, TimeProvider clock)
         (from user in database.Users
          join membership in database.UserRoles on user.Id equals membership.UserId
          join role in database.Roles on membership.RoleId equals role.Id
-         where user.Id == userId && user.IsEnabled && role.NormalizedName == "TECHNICIAN"
+         where user.Id == userId && user.IsEnabled && role.NormalizedName == IdentityRoles.Normalized.Technician
          select user).AnyAsync(cancellationToken);
 }

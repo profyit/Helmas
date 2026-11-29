@@ -12,5 +12,5 @@ export interface TechnicianSummary {
   id: string;
   name: string;
   activeWorkload: number;
-  presence: string;
+  online: boolean;
 }

@@ -7,12 +7,14 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { EventAction } from './eventAction';
+import { EventPriority } from './eventPriority';
 
 export interface AvailableEvent {
   id: string;
   title: string;
   type: string;
-  priority: string;
+  priority: EventPriority;
   version: string;
-  allowedActions: Array<string>;
+  allowedActions: Array<EventAction>;
 }

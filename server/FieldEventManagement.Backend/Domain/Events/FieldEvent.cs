@@ -113,15 +113,7 @@ public sealed class FieldEvent
         OptionalText(reason, EventLimits.Reason);
         var old = Status;
         EventStateMachine.Create(() => Status, status => Status = status).Fire(trigger);
-        var action = trigger switch
-        {
-            EventTrigger.Start => EventAction.Start,
-            EventTrigger.Wait => EventAction.Wait,
-            EventTrigger.Resume => EventAction.Resume,
-            EventTrigger.Close => EventAction.Close,
-            EventTrigger.Cancel => EventAction.Cancel,
-            _ => throw new ArgumentOutOfRangeException(nameof(trigger))
-        };
+        var action = Action(trigger);
         Record(action, old, AssignedTechnicianId, Priority, actor, clock, reason, historyId);
     }
 
@@ -148,22 +140,33 @@ public sealed class FieldEvent
         return comment;
     }
 
-    public static string[] AllowedActions(EventStatus status, string? assignee, EventActor actor)
+    public static EventAction[] AllowedActions(EventStatus status, string? assignee, EventActor actor)
     {
         if (!Human(actor)) return [];
         var actions = EventStateMachine.Create(status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, assignee))
-            .Select(trigger => trigger.ToString()).ToList();
+            .Select(Action).ToList();
         if (status is not (EventStatus.Closed or EventStatus.Cancelled))
         {
             if (actor.Role == ActorRole.Dispatcher)
             {
-                actions.Add("ChangePriority");
-                if (status != EventStatus.New) actions.Add("Reassign");
+                actions.Add(EventAction.ChangePriority);
+                if (status != EventStatus.New) actions.Add(EventAction.Reassign);
             }
-            if (actor.Role == ActorRole.Dispatcher || assignee == actor.UserId) actions.Add("AddComment");
+            if (actor.Role == ActorRole.Dispatcher || assignee == actor.UserId) actions.Add(EventAction.AddComment);
         }
-        return actions.ToArray();
+        return [.. actions];
     }
+
+    public static EventAction Action(EventTrigger trigger) => trigger switch
+    {
+        EventTrigger.Assign => EventAction.Assign,
+        EventTrigger.Start => EventAction.Start,
+        EventTrigger.Wait => EventAction.Wait,
+        EventTrigger.Resume => EventAction.Resume,
+        EventTrigger.Close => EventAction.Close,
+        EventTrigger.Cancel => EventAction.Cancel,
+        _ => throw new ArgumentOutOfRangeException(nameof(trigger))
+    };
 
     public void RecordRequest(EventActor actor, EventAction action, TimeProvider clock, Guid historyId)
     {

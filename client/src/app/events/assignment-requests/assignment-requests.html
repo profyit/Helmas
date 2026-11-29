@@ -1,15 +1,12 @@
 <section aria-label="Assignment requests">
   <h2>Assignment requests</h2>
-  <label
-    >Request status
-    <select aria-label="Request status" #status (change)="filter(status.value)">
-      <option>Pending</option>
-      <option>Approved</option>
-      <option>Rejected</option>
-      <option>Withdrawn</option>
-      <option value="">All</option>
-    </select></label
-  >
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Request status</mat-label><select matNativeControl aria-label="Request status" [formControl]="statusControl">
+      <option [ngValue]="requestStatus.Pending">Pending</option>
+      <option [ngValue]="requestStatus.Approved">Approved</option>
+      <option [ngValue]="requestStatus.Rejected">Rejected</option>
+      <option [ngValue]="requestStatus.Withdrawn">Withdrawn</option>
+      <option [ngValue]="''">All</option>
+    </select></mat-form-field>
   <button mat-button (click)="refresh()" [disabled]="loading()">Refresh requests</button>
   @if (loading()) {
     <p role="status">Loading requests…</p>
@@ -21,7 +18,7 @@
     <article>
       <h3>{{ request.eventTitle }}</h3>
       <p>
-        {{ request.technicianName }} · {{ request.status }} ·
+        {{ request.technicianName }} · {{ labels.requestStatus(request.status) }} ·
         {{ request.requestedAtUtc | date: 'medium' }}
       </p>
       @for (action of request.allowedActions; track action) {
@@ -30,13 +27,7 @@
           [disabled]="commands.busy() || commands.hasPending()"
           (click)="decide(request, action)"
         >
-          {{
-            action === 'ApproveRequest'
-              ? 'Approve'
-              : action === 'RejectRequest'
-                ? 'Reject'
-                : 'Withdraw'
-          }}
+          {{ decideLabel(action) }}
         </button>
       }
     </article>

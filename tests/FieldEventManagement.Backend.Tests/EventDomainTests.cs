@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FieldEventManagement.Backend.Domain.Events;
+using FieldEventManagement.Backend.Features.Events;
 
 namespace FieldEventManagement.Backend.Tests;
 
@@ -147,6 +148,22 @@ public sealed partial class EventDomainTests
             details with { Latitude = 1.0000001m, Longitude = 1 }, details with { OccurredAtUtc = details.OccurredAtUtc.AddTicks(1) },
             details with { Priority = (EventPriority)99 } })
             Assert.ThrowsAny<ArgumentException>(() => FieldEvent.Create(origin, invalid, Clock));
+    }
+
+    [Fact]
+    public void StatusFilterMirrorsPersistedStatusValuesAndKeepsActiveSeparate() =>
+        Assert.Equal(Enum.GetValues<EventStatus>().Select(value => (int)value),
+            Enum.GetValues<EventStatusFilter>().Where(value => value != EventStatusFilter.Active).Select(value => (int)value));
+
+    [Fact]
+    public void QueryFiltersAcceptDefinedValuesAndRejectNumbersOutsideTheEnums()
+    {
+        Assert.True(EventQueries.Valid(new EventQuery(Status: EventStatusFilter.Active, Priority: EventPriority.Critical, Sort: EventSort.Priority)));
+        Assert.False(EventQueries.Valid(new EventQuery(Status: (EventStatusFilter)0)));
+        Assert.False(EventQueries.Valid(new EventQuery(Status: (EventStatusFilter)99)));
+        Assert.False(EventQueries.Valid(new EventQuery(Priority: (EventPriority)99)));
+        Assert.False(EventQueries.Valid(new EventQuery(Sort: (EventSort)99)));
+        Assert.False(EventQueries.Valid(new EventQuery(Take: EventQueries.MaximumPageSize + 1)));
     }
 
     [Fact]

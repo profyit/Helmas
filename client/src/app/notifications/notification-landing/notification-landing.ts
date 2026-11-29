@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '@app/authentication/auth.service';
+import { ROLES } from '@app/authentication/roles';
 
 @Component({
   selector: 'app-notification-landing',
@@ -15,7 +16,7 @@ export class NotificationLanding {
     effect(() => {
       if (this.auth.status() === 'authenticated')
         void this.router.navigateByUrl(
-          this.auth.roles().includes('Dispatcher') ? '/dispatcher/events' : '/technician/events',
+          this.auth.roles().includes(ROLES.dispatcher) ? '/dispatcher/events' : '/technician/events',
         );
     });
   }

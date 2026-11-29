@@ -1,11 +1,13 @@
-<section aria-label="Account" class="mt-4">
+<section aria-label="Account" class="account-strip">
   @if (auth.status() === 'authenticated') {
-    <p>Signed in as {{ auth.displayName() }} · {{ auth.roles().join(', ') }}</p>
-    @if (auth.roles().includes('Dispatcher')) { <a mat-flat-button routerLink="/dispatcher/events">Open dispatcher</a> }
-    @if (auth.roles().includes('Technician')) { <a mat-flat-button routerLink="/technician/events">Open technician workspace</a> }
-    <button mat-stroked-button type="button" (click)="logout()">Sign out</button>
+    <div class="account-identity"><span class="account-avatar" aria-hidden="true">{{ auth.displayName().slice(0, 1).toUpperCase() }}</span><div><strong>{{ auth.displayName() }}</strong><p>Signed in as {{ auth.roles().join(', ') }}</p></div></div>
+    <div class="account-actions">
+      @if (auth.roles().includes(roleNames.dispatcher)) { <a mat-flat-button routerLink="/dispatcher/events">Open dispatcher</a> }
+      @if (auth.roles().includes(roleNames.technician)) { <a mat-flat-button routerLink="/technician/events">Open technician workspace</a> }
+      <button mat-stroked-button type="button" (click)="logout()">Sign out</button>
+    </div>
   } @else {
-    <p aria-live="polite">{{ auth.message() }}</p>
+    <div><h2>Your team. One workspace.</h2><p aria-live="polite">{{ auth.message() }}</p></div>
     <button mat-flat-button type="button" [disabled]="auth.status() === 'loading'" (click)="login()">Sign in</button>
   }
 </section>

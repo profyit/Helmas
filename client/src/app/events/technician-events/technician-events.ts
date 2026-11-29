@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { EventFilters } from '@app/events/event-filters/event-filters';
+import { labels } from '@app/events/event-labels';
 import { EventStore } from '@app/events/event-store';
 
 @Component({
@@ -15,6 +16,7 @@ import { EventStore } from '@app/events/event-store';
 })
 export class TechnicianEvents {
   protected readonly store = inject(EventStore);
+  protected readonly labels = labels;
   constructor() {
     this.store.refresh();
   }

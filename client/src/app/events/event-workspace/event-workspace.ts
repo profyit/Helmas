@@ -8,6 +8,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrowserPush } from '@app/notifications/browser-push';
 import { PushPreferences } from '@app/notifications/push-preferences/push-preferences';
 import { AuthService } from '@app/authentication/auth.service';
+import { ROLES } from '@app/authentication/roles';
 import { EventCommands } from '@app/events/event-commands';
 import { EventConnection } from '@app/events/event-connection';
 import { InboxStore } from '@app/events/inbox-store';
@@ -37,6 +38,7 @@ export class EventWorkspace {
   protected readonly commands = inject(EventCommands);
   protected readonly inbox = inject(InboxStore);
   protected readonly auth = inject(AuthService);
+  protected readonly roleNames = ROLES;
   constructor() {
     inject(BrowserPush)
       .messages.pipe(takeUntilDestroyed(inject(DestroyRef)))

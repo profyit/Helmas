@@ -24,14 +24,14 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
                 row.LeaseOwner = null;
                 row.LeaseExpiresAtUtc = null;
                 row.LastErrorCode = "attempts-exhausted";
-                Audit(row, "dead-letter", owner, now);
+                Audit(row, QueueAuditAction.DeadLettered, owner, now);
                 continue;
             }
             row.Status = QueueStatus.Processing;
             row.LeaseOwner = owner;
             row.LeaseExpiresAtUtc = now + options.Value.LeaseDuration;
             row.Attempts++;
-            Audit(row, "claimed", owner, now);
+            Audit(row, QueueAuditAction.Claimed, owner, now);
             claimed.Add(row);
         }
         await database.SaveChangesAsync(cancellationToken);
@@ -54,12 +54,17 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
         row.LeaseExpiresAtUtc = null;
         if (row.Status == QueueStatus.Delivered) row.DeliveredAtUtc = now;
         if (row.Status == QueueStatus.Pending) row.NextAttemptAtUtc = now + retry.Delay(row.Attempts, result.RetryAfter);
-        Audit(row, row.Status.ToString(), owner, now);
+        Audit(row, row.Status switch
+        {
+            QueueStatus.Delivered => QueueAuditAction.Delivered,
+            QueueStatus.DeadLetter => QueueAuditAction.DeadLettered,
+            _ => QueueAuditAction.RetryScheduled
+        }, owner, now);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
-    private void Audit(QueuedEvent row, string action, string actor, DateTimeOffset now) => database.QueueAudits.Add(new()
+    private void Audit(QueuedEvent row, QueueAuditAction action, string actor, DateTimeOffset now) => database.QueueAudits.Add(new()
     { MessageId = row.MessageId, Action = action, Actor = actor, AtUtc = now, ErrorCode = row.LastErrorCode, Attempt = row.Attempts });
 }

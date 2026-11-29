@@ -53,7 +53,7 @@ public sealed class IdentityEndpoints : ICarterModule
         {
             var subject = context.User.GetClaim(Claims.Subject);
             var allowed = await database.Events.AnyAsync(value => value.Id == id
-                && (context.User.IsInRole("Dispatcher") || value.AssignedTechnicianId == subject), context.RequestAborted);
+                && (context.User.IsInRole(IdentityRoles.Dispatcher) || value.AssignedTechnicianId == subject), context.RequestAborted);
             return allowed ? Results.NoContent() : Results.NotFound();
         }).RequireAuthorization(AuthPolicies.Human);
         app.MapGet("/api/v1/auth/probes/sources/{sourceId}", async (string sourceId, HttpContext context, AppDbContext database) =>

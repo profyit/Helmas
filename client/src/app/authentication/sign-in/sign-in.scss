@@ -1,1 +1,5 @@
 :host { display: block; }
+.sign-in-card { max-width: 30rem; margin: 2rem auto; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1.25rem; border: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface); }
+mat-form-field { width: 100%; }
+form > p { margin-bottom: 0.5rem; }
+button[type='submit'] { width: 100%; min-height: 3rem; }

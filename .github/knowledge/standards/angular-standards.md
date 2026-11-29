@@ -61,6 +61,15 @@ versions, import names, global bans or deprecated-API assumptions.
 
 - Generate or explicitly own API contracts. Do not edit generated output,
   duplicate DTOs without a reason or replicate server authorization as authority.
+- Treat generated enums as the only representation of a classification on the
+  wire: send numeric enum values in query parameters and commands, and render
+  them through one feature-owned label mapping instead of displaying the raw
+  numeric value. Never pass a string where the generated model declares an enum;
+  keep the wording of every label in that mapping so display text changes in one
+  place.
+- Share paging sizes and field-length budgets that mirror server limits from one
+  module rather than repeating numeric literals across stores, validators and
+  templates.
 - Put public operator settings in typed validated configuration with no secrets.
   Manage credentials according to the application's documented auth contract.
 - Treat guards as UX. Enforce access on the server, clear private state on logout

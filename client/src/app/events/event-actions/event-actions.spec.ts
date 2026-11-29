@@ -1,8 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { EventAction } from '@app/api/generated/model/eventAction';
 import { EventCommandKind } from '@app/api/generated/model/eventCommandKind';
 import type { EventDetail } from '@app/api/generated/model/eventDetail';
+import { EventPriority } from '@app/api/generated/model/eventPriority';
+import { EventStatus } from '@app/api/generated/model/eventStatus';
 import { EventCommands } from '@app/events/event-commands';
 import { describe, expect, it, vi } from 'vitest';
 import { EventActions } from './event-actions';
@@ -26,13 +29,13 @@ describe('event action form', () => {
         id: 'event-one',
         title: 'Pump',
         type: 'alarm',
-        priority: 'Normal',
-        status: 'InProgress',
+        priority: EventPriority.Normal,
+        status: EventStatus.InProgress,
         occurredAtUtc: '2026-11-27T10:00:00Z',
         receivedAtUtc: '2026-11-27T10:00:00Z',
         updatedAtUtc: '2026-11-27T10:00:00Z',
         version: 'AAAA',
-        allowedActions: ['AddComment'],
+        allowedActions: [EventAction.AddComment],
       },
       sourceId: 'source',
       externalEventId: 'external',

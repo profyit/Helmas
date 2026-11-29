@@ -1,1 +1,6 @@
-:host { display: block; }
+.account-strip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.5rem; margin-block: 1rem 1.5rem; border-radius: 1rem; background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); }
+.account-identity, .account-actions { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.account-avatar { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); font-weight: 700; }
+p { margin: 0.3rem 0 0; color: var(--mat-sys-on-surface-variant); font-size: 0.875rem; }
+h2 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+strong { overflow-wrap: anywhere; }

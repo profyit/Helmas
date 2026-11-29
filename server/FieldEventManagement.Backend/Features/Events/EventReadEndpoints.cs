@@ -23,7 +23,7 @@ public sealed class EventReadEndpoints : ICarterModule
             .RequireAuthorization(AuthPolicies.Human);
     }
     internal static EventActor Actor(HttpContext context) => new(context.User.GetClaim(OpenIddictConstants.Claims.Subject)!,
-        context.User.IsInRole("Dispatcher") ? ActorRole.Dispatcher : ActorRole.Technician, true);
+        context.User.IsInRole(IdentityRoles.Dispatcher) ? ActorRole.Dispatcher : ActorRole.Technician, true);
     private static async Task<Results<Ok<EventPage>, BadRequest>> ListAsync(HttpContext context, AppDbContext database,
         [AsParameters] EventQuery filter, CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ public sealed class EventReadEndpoints : ICarterModule
                 value.RowVersion,
                 value.AssignedTechnicianId
             }).ToArrayAsync(cancellationToken);
-        return TypedResults.Ok(new EventPage(rows.Select(value => new EventSummary(value.Id, value.Title, value.Type, value.Priority.ToString(), value.Status.ToString(),
+        return TypedResults.Ok(new EventPage(rows.Select(value => new EventSummary(value.Id, value.Title, value.Type, value.Priority, value.Status,
             value.OccurredAtUtc, value.ReceivedAtUtc, value.UpdatedAtUtc, Convert.ToBase64String(value.RowVersion), value.AssignedTechnicianId,
             FieldEvent.AllowedActions(value.Status, value.AssignedTechnicianId, actor))).ToArray(), filter.Skip ?? 0,
             filter.Take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
@@ -82,9 +82,9 @@ public sealed class EventReadEndpoints : ICarterModule
                     select entry;
         if (!await EventQueries.Authorized(database, Actor(context)).AnyAsync(value => value.Id == id, cancellationToken)) return TypedResults.NotFound();
         var items = await query.OrderBy(value => value.CreatedAtUtc).ThenBy(value => value.Id).Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize)
-            .Select(value => new HistoryEntry(value.Id, value.Action.ToString(), value.OldStatus == null ? null : value.OldStatus.ToString(),
-                value.NewStatus.ToString(), value.ActorType.ToString(), value.ActorId, value.CreatedAtUtc, value.OldTechnicianId,
-                value.NewTechnicianId, value.OldPriority == null ? null : value.OldPriority.ToString(), value.NewPriority.ToString(), value.Reason, database.Users.Where(user => user.Id == value.ActorId).Select(user => user.UserName).FirstOrDefault() ?? value.ActorId)).ToArrayAsync(cancellationToken);
+            .Select(value => new HistoryEntry(value.Id, value.Action, value.OldStatus, value.NewStatus,
+                value.ActorType, value.ActorId, value.CreatedAtUtc, value.OldTechnicianId,
+                value.NewTechnicianId, value.OldPriority, value.NewPriority, value.Reason, database.Users.Where(user => user.Id == value.ActorId).Select(user => user.UserName).FirstOrDefault() ?? value.ActorId)).ToArrayAsync(cancellationToken);
         return TypedResults.Ok(new HistoryPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
     }
     private static async Task<Results<Ok<CommentPage>, NotFound, BadRequest>> CommentsAsync(Guid id, HttpContext context, AppDbContext database,
@@ -106,7 +106,7 @@ public sealed class EventReadEndpoints : ICarterModule
         var query = database.UserNotifications.AsNoTracking().Where(value => value.UserId == user);
         var items = await query.OrderByDescending(value => value.CreatedAtUtc).ThenByDescending(value => value.Id)
             .Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize).Select(value => new InboxItem(value.Id,
-                context.User.IsInRole("Dispatcher") || database.Events.Any(item => item.Id == value.EventId && item.AssignedTechnicianId == user) ? value.EventId : null, value.Kind.ToString(),
+                context.User.IsInRole(IdentityRoles.Dispatcher) || database.Events.Any(item => item.Id == value.EventId && item.AssignedTechnicianId == user) ? value.EventId : null, value.Kind,
                 value.Title, value.Message, value.CreatedAtUtc, value.ReadAtUtc, value.AcknowledgedAtUtc,
                 database.OutboxMessages.Any(work => work.NotificationId == value.Id && work.AcknowledgementEligibleAtUtc != null))).ToArrayAsync(cancellationToken);
         return TypedResults.Ok(new InboxPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));

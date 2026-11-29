@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NotificationsService } from '@app/api/generated/api/notifications.service';
 import type { InboxItem } from '@app/api/generated/model/inboxItem';
+import { limits } from '@app/infrastructure/limits';
 import { catchError, EMPTY, finalize, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventConnection } from './event-connection';
 
@@ -28,7 +29,7 @@ export class InboxStore {
   readonly loading = this.waiting.asReadonly();
   readonly skip = this.offset.asReadonly();
   readonly total = this.count.asReadonly();
-  readonly pageSize = 25;
+  readonly pageSize = limits.pageSize;
   constructor() {
     this.requests
       .pipe(

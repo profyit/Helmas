@@ -7,9 +7,10 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { CommandResultCode } from './commandResultCode';
 
 export interface CommandResponse {
   eventId: string;
   resultId: string | null;
-  resultCode: string;
+  resultCode: CommandResultCode;
 }

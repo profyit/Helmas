@@ -43,8 +43,8 @@ public sealed class WorkflowFixture : IAsyncLifetime
             new("alarm", "Workflow event", "Private event description", "Private location", null, null, EventPriority.Normal, DateTimeOffset.Parse("2026-11-27T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), TimeProvider.System);
         database.Events.Add(value); await database.SaveChangesAsync(CancellationToken.None); return value.Id;
     }
-    public async Task<EventCommand> CommandAsync(Guid id, EventCommandKind kind, string? technician = null, string? trigger = null,
-        string? priority = null, string? text = null, Guid? request = null)
+    public async Task<EventCommand> CommandAsync(Guid id, EventCommandKind kind, string? technician = null, EventTrigger? trigger = null,
+        EventPriority? priority = null, string? text = null, Guid? request = null)
     {
         await using var database = Database.CreateContext();
         var value = await database.Events.AsNoTracking().SingleAsync(value => value.Id == id, CancellationToken.None);

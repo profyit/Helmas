@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Features.Events;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -96,7 +97,7 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
         using var detail = await human.GetAsync($"/api/v1/events/{receipt.EventId}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
         var data = await detail.Content.ReadFromJsonAsync<EventDetail>(CancellationToken.None);
-        Assert.Equal("New", data!.Event.Status);
+        Assert.Equal(EventStatus.New, data!.Event.Status);
     }
 
     [Fact]

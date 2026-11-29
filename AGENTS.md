@@ -39,6 +39,11 @@ and Copilot instructions only point here; they do not create additional policy.
 - Follow [clean-code standards](.github/knowledge/standards/clean-code-standards.md)
   and the relevant stack standards below. Prefer simple cohesive code over
   speculative layers, interfaces, dependencies or configuration.
+- Keep finite classifications as numeric enums across persistence, API contracts
+  and the generated client; keep user-visible wording in the client's label
+  mapping and repeated budgets/limits in one named owner. See the enum and
+  literal rules in the standards before adding `.ToString()` to a contract or a
+  number to a template.
 - For Angular components, use one named folder per component and follow the
   external TypeScript/HTML/SCSS file rule in
   [Angular standards](.github/knowledge/standards/angular-standards.md); do not

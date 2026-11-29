@@ -63,10 +63,8 @@ namespace FieldEventManagement.Agent.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("TEXT");
+                    b.Property<int>("Action")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Actor")
                         .IsRequired()
@@ -90,7 +88,10 @@ namespace FieldEventManagement.Agent.Persistence.Migrations
 
                     b.HasIndex("MessageId", "AtUtc", "Id");
 
-                    b.ToTable("QueueAudits");
+                    b.ToTable("QueueAudits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_QueueAudits_Action", "Action BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("FieldEventManagement.Agent.Persistence.QueuedEvent", b =>

@@ -2,8 +2,11 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
+import type { EventPriority } from '@app/api/generated/model/eventPriority';
+import type { EventStatus } from '@app/api/generated/model/eventStatus';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
 import { EventFilters } from '@app/events/event-filters/event-filters';
+import { labels } from '@app/events/event-labels';
 import { EventStore } from '@app/events/event-store';
 import { AgGridAngular } from 'ag-grid-angular';
 import type {
@@ -11,8 +14,16 @@ import type {
   ColDef,
   FullWidthCellKeyDownEvent,
   GetRowIdParams,
+  ValueFormatterParams,
 } from 'ag-grid-community';
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
+
+const priorityText = (parameters: ValueFormatterParams<EventSummary, EventPriority>): string =>
+  parameters.value === undefined || parameters.value === null
+    ? ''
+    : labels.priority(parameters.value);
+const statusText = (parameters: ValueFormatterParams<EventSummary, EventStatus>): string =>
+  parameters.value === undefined || parameters.value === null ? '' : labels.status(parameters.value);
 
 @Component({
   selector: 'app-dispatcher-events',
@@ -30,8 +41,8 @@ export class DispatcherEvents {
   protected readonly defaultColumn: ColDef<EventSummary> = { sortable: false, resizable: true };
   protected readonly columns: ColDef<EventSummary>[] = [
     { field: 'title', headerName: 'Event', flex: 2, minWidth: 200 },
-    { field: 'priority', minWidth: 110 },
-    { field: 'status', minWidth: 110 },
+    { field: 'priority', minWidth: 110, valueFormatter: priorityText },
+    { field: 'status', minWidth: 110, valueFormatter: statusText },
     { field: 'type', minWidth: 120 },
     { field: 'receivedAtUtc', headerName: 'Received (UTC)', minWidth: 210 },
   ];

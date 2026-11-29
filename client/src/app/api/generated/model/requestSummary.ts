@@ -7,6 +7,8 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { AssignmentRequestStatus } from './assignmentRequestStatus';
+import { EventAction } from './eventAction';
 
 export interface RequestSummary {
   id: string;
@@ -14,10 +16,10 @@ export interface RequestSummary {
   eventTitle: string;
   technicianId: string;
   technicianName: string;
-  status: string;
+  status: AssignmentRequestStatus;
   requestedAtUtc: string;
   decidedAtUtc: string | null;
   version: string;
   eventVersion: string;
-  allowedActions: Array<string>;
+  allowedActions: Array<EventAction>;
 }

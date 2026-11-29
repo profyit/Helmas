@@ -9,21 +9,21 @@
  */
 
 export enum EventCommandKind {
-  Assign = 'Assign',
+  Assign = 1,
 
-  Reassign = 'Reassign',
+  Reassign = 2,
 
-  Transition = 'Transition',
+  Transition = 3,
 
-  ChangePriority = 'ChangePriority',
+  ChangePriority = 4,
 
-  AddComment = 'AddComment',
+  AddComment = 5,
 
-  CreateRequest = 'CreateRequest',
+  CreateRequest = 6,
 
-  ApproveRequest = 'ApproveRequest',
+  ApproveRequest = 7,
 
-  RejectRequest = 'RejectRequest',
+  RejectRequest = 8,
 
-  WithdrawRequest = 'WithdrawRequest',
+  WithdrawRequest = 9,
 }

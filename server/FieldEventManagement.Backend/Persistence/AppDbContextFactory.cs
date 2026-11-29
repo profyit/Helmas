@@ -11,6 +11,6 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
         var connection = builder.Configuration["Backend:SqlConnectionString"];
         if (string.IsNullOrWhiteSpace(connection)) throw new InvalidOperationException("Configure Backend:SqlConnectionString through environment variables or user secrets for EF tooling.");
         return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection,
-            sql => sql.EnableRetryOnFailure(3)).UseOpenIddict().Options);
+            sql => sql.EnableRetryOnFailure(AppDbContext.ExecutionRetryCount)).UseOpenIddict().Options);
     }
 }

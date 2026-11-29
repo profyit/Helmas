@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -5,6 +7,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
+import { labels } from '@app/events/event-labels';
+import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
 export interface AssignmentDialogData {
@@ -14,13 +18,14 @@ export interface AssignmentDialogData {
 
 @Component({
   selector: 'app-assignment-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule],
+  imports: [MatFormFieldModule, MatInputModule, ReactiveFormsModule, MatDialogModule, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './assignment-dialog.html',
   styleUrl: './assignment-dialog.scss',
 })
 export class AssignmentDialog {
   protected readonly data = inject<AssignmentDialogData>(MAT_DIALOG_DATA);
+  protected readonly labels = labels;
   private readonly dialog = inject<MatDialogRef<AssignmentDialog, TechnicianSummary>>(MatDialogRef);
   private readonly api = inject(AssignmentsService);
   private readonly requests = new Subject<void>();
@@ -33,7 +38,7 @@ export class AssignmentDialog {
   protected readonly error = signal('');
   protected readonly skip = signal(0);
   protected readonly total = signal(0);
-  protected readonly pageSize = 25;
+  protected readonly pageSize = limits.pageSize;
   constructor() {
     this.requests
       .pipe(

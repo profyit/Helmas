@@ -1,17 +1,22 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { AvailableEvent } from '@app/api/generated/model/availableEvent';
+import { EventAction } from '@app/api/generated/model/eventAction';
 import { EventCommandKind } from '@app/api/generated/model/eventCommandKind';
 import { EventCommands } from '@app/events/event-commands';
 import { EventConnection } from '@app/events/event-connection';
+import { labels } from '@app/events/event-labels';
+import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-available-events',
-  imports: [MatButtonModule, FormField, FormRoot],
+  imports: [MatFormFieldModule, MatInputModule, MatButtonModule, FormField, FormRoot],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './available-events.html',
   styleUrl: './available-events.scss',
@@ -20,18 +25,20 @@ export class AvailableEvents {
   private readonly api = inject(AssignmentsService);
   private readonly live = inject(EventConnection);
   protected readonly commands = inject(EventCommands);
+  protected readonly labels = labels;
+  protected readonly actions = EventAction;
   private readonly requests = new Subject<boolean>();
   protected readonly rows = signal<AvailableEvent[]>([]);
   protected readonly total = signal(0);
   protected readonly skip = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
-  protected readonly pageSize = 25;
+  protected readonly pageSize = limits.pageSize;
   private readonly searchModel = signal({ title: '' });
   protected readonly searchForm = form(
     this.searchModel,
     (schema) => {
-      maxLength(schema.title, 200);
+      maxLength(schema.title, limits.titleLength);
     },
     {
       submission: {

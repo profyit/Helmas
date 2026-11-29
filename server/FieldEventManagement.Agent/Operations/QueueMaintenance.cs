@@ -18,7 +18,7 @@ public sealed class QueueMaintenance(AgentDbContext database, QueueWakeup wakeup
         database.QueueAudits.Add(new()
         {
             MessageId = id,
-            Action = "operator-replay",
+            Action = QueueAuditAction.OperatorReplayed,
             Actor = actor,
             AtUtc = clock.GetUtcNow(),
             ErrorCode = row.LastErrorCode,

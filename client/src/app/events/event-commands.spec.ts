@@ -2,7 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { EventCommand } from '@app/api/generated/model/eventCommand';
+import { CommandResultCode } from '@app/api/generated/model/commandResultCode';
 import { EventCommandKind } from '@app/api/generated/model/eventCommandKind';
+import { EventPriority } from '@app/api/generated/model/eventPriority';
+import { EventTrigger } from '@app/api/generated/model/eventTrigger';
 import { provideApi } from '@app/api/generated/provide-api';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +38,7 @@ describe('business command recovery', () => {
     const pending = commands.execute('one', {
       expectedVersion: 'AAAA',
       kind: EventCommandKind.Transition,
-      trigger: 'Start',
+      trigger: EventTrigger.Start,
     });
     const first = http.expectOne((request) => request.url.endsWith('/one/commands'));
     const body: unknown = first.request.body;
@@ -54,7 +57,7 @@ describe('business command recovery', () => {
     const retry = commands.retry();
     const second = http.expectOne((request) => request.url.endsWith('/one/commands'));
     expect(second.request.body as EventCommand).toEqual(body);
-    second.flush({ eventId: 'one', resultId: null, resultCode: 'Completed' });
+    second.flush({ eventId: 'one', resultId: null, resultCode: CommandResultCode.Completed });
     expect(await retry).toBe(true);
     expect(commands.hasPending()).toBe(false);
     expect(invalidate).toHaveBeenCalledOnce();
@@ -63,7 +66,7 @@ describe('business command recovery', () => {
     const pending = commands.execute('one', {
       expectedVersion: 'AAAA',
       kind: EventCommandKind.ChangePriority,
-      priority: 'High',
+      priority: EventPriority.High,
     });
     http
       .expectOne((request) => request.url.endsWith('/commands'))
@@ -77,7 +80,7 @@ describe('business command recovery', () => {
     const pending = commands.execute('one', {
       expectedVersion: 'AAAA',
       kind: EventCommandKind.Transition,
-      trigger: 'Start',
+      trigger: EventTrigger.Start,
     });
     const request = http.expectOne((request) => request.url.endsWith('/commands'));
     ended.next();

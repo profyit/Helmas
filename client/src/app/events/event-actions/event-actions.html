@@ -3,7 +3,7 @@
     <p role="alert">{{ error() }}</p>
   }
   <div class="actions">
-    @if (allowed('Assign')) {
+    @if (allowed(actions.Assign)) {
       <button
         mat-flat-button
         type="button"
@@ -13,7 +13,7 @@
         Assign
       </button>
     }
-    @if (allowed('Reassign')) {
+    @if (allowed(actions.Reassign)) {
       <button
         mat-stroked-button
         type="button"
@@ -23,29 +23,27 @@
         Reassign
       </button>
     }
-    @for (trigger of ['Start', 'Wait', 'Resume', 'Close', 'Cancel']; track trigger) {
-      @if (allowed(trigger)) {
+    @for (step of transitions; track step.action) {
+      @if (allowed(step.action)) {
         <button
           mat-stroked-button
           type="button"
-          (click)="transition(trigger)"
+          (click)="transition(step.trigger)"
           [disabled]="commands.busy() || commands.hasPending() || loading()"
         >
-          {{ trigger }}
+          {{ labels.action(step.action) }}
         </button>
       }
     }
   </div>
-  @if (allowed('ChangePriority')) {
+  @if (allowed(actions.ChangePriority)) {
     <div class="actions">
-      <label
-        >New priority<select aria-label="New priority" [formControl]="priority">
-          <option>Low</option>
-          <option>Normal</option>
-          <option>High</option>
-          <option>Critical</option>
-        </select></label
-      >
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>New priority</mat-label><select matNativeControl aria-label="New priority" [formControl]="priority">
+          <option [ngValue]="priorityOption.Low">Low</option>
+          <option [ngValue]="priorityOption.Normal">Normal</option>
+          <option [ngValue]="priorityOption.High">High</option>
+          <option [ngValue]="priorityOption.Critical">Critical</option>
+        </select></mat-form-field>
       <button
         mat-stroked-button
         type="button"
@@ -56,11 +54,11 @@
       </button>
     </div>
   }
-  @if (allowed('AddComment')) {
+  @if (allowed(actions.AddComment)) {
     <form [formGroup]="commentForm" (ngSubmit)="addComment()">
-      <label>Comment<textarea [formControl]="comment" maxlength="2000" rows="3"></textarea></label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Comment</mat-label><textarea matInput [formControl]="comment" [maxlength]="limits.commentLength" rows="3"></textarea></mat-form-field>
       @if (comment.invalid && comment.touched) {
-        <p role="alert">Enter a comment of at most 2000 characters.</p>
+        <p role="alert">Enter a comment of at most {{ limits.commentLength }} characters.</p>
       }
       <button
         mat-stroked-button

@@ -1,7 +1,7 @@
 <section aria-label="Event workspace">
   <p role="status" aria-live="polite">{{ live.status() }}</p>
   <nav aria-label="Workspace">
-    @if (auth.roles().includes('Dispatcher')) {
+    @if (auth.roles().includes(roleNames.dispatcher)) {
       <a
         mat-button
         routerLink="/dispatcher/events"
@@ -78,7 +78,9 @@
           @if (item.eventId) {
             <a
               [routerLink]="[
-                auth.roles().includes('Dispatcher') ? '/dispatcher/events' : '/technician/events',
+                auth.roles().includes(roleNames.dispatcher)
+                  ? '/dispatcher/events'
+                  : '/technician/events',
                 item.eventId,
               ]"
               >Open event</a

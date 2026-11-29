@@ -12,7 +12,9 @@
     <h3>
       <a [routerLink]="['/technician/events', event.id]">{{ event.title }}</a>
     </h3>
-    <p>{{ event.status }} · {{ event.priority }} · {{ event.type }}</p>
+    <p>
+      {{ labels.status(event.status) }} · {{ labels.priority(event.priority) }} · {{ event.type }}
+    </p>
     <p>Updated {{ event.updatedAtUtc | date: 'medium' }}</p>
   </article>
 } @empty {

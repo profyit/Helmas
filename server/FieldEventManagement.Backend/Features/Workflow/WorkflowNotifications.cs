@@ -15,7 +15,7 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
         var dispatchers = await (from user in database.Users
                                  join membership in database.UserRoles on user.Id equals membership.UserId
                                  join role in database.Roles on membership.RoleId equals role.Id
-                                 where user.IsEnabled && role.NormalizedName == "DISPATCHER"
+                                 where user.IsEnabled && role.NormalizedName == IdentityRoles.Normalized.Dispatcher
                                  select user.Id).Distinct().ToArrayAsync(cancellationToken);
         var notices = new HashSet<(string User, NotificationKind Kind)>();
         if (oldTechnician != value.AssignedTechnicianId)
@@ -73,7 +73,7 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
         WorkKind = OutboxWorkKind.LiveInvalidation,
         Audience = audience,
         OperationId = operationId,
-        PayloadJson = JsonSerializer.Serialize(new EventInvalidation(operationId, eventId, "EventChanged")),
+        PayloadJson = JsonSerializer.Serialize(new EventInvalidation(operationId, eventId, InvalidationKind.EventChanged)),
         NextAttemptAtUtc = clock.GetUtcNow()
     });
 }

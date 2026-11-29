@@ -81,7 +81,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
         var dispatchers = await (from user in database.Users
                                  join membership in database.UserRoles on user.Id equals membership.UserId
                                  join role in database.Roles on membership.RoleId equals role.Id
-                                 where user.IsEnabled && role.NormalizedName == "DISPATCHER"
+                                 where user.IsEnabled && role.NormalizedName == IdentityRoles.Normalized.Dispatcher
                                  select user.Id).Distinct().ToListAsync(cancellationToken);
         var now = clock.GetUtcNow();
         foreach (var userId in dispatchers)
@@ -110,7 +110,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
             WorkKind = OutboxWorkKind.LiveInvalidation,
             OperationId = value.MessageId,
             Audience = "technicians-available",
-            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, null, "AvailableEventsChanged")),
+            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, null, Realtime.InvalidationKind.AvailableEventsChanged)),
             NextAttemptAtUtc = now
         });
         database.OutboxMessages.Add(new()
@@ -118,7 +118,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
             WorkKind = OutboxWorkKind.LiveInvalidation,
             OperationId = value.MessageId,
             Audience = "dispatchers",
-            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, value.Id, "EventCreated")),
+            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new Realtime.EventInvalidation(value.MessageId, value.Id, Realtime.InvalidationKind.EventCreated)),
             NextAttemptAtUtc = now
         });
     }

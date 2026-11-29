@@ -8,9 +8,12 @@ import type { CommentSummary } from '@app/api/generated/model/commentSummary';
 import type { EventDetail as EventDetailModel } from '@app/api/generated/model/eventDetail';
 import type { HistoryEntry } from '@app/api/generated/model/historyEntry';
 import { AuthService } from '@app/authentication/auth.service';
+import { ROLES } from '@app/authentication/roles';
 import { AssignmentRequests } from '@app/events/assignment-requests/assignment-requests';
 import { EventActions } from '@app/events/event-actions/event-actions';
 import { EventConnection } from '@app/events/event-connection';
+import { labels } from '@app/events/event-labels';
+import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, forkJoin, switchMap } from 'rxjs';
 
 @Component({
@@ -23,6 +26,8 @@ import { EMPTY, Subject, catchError, finalize, forkJoin, switchMap } from 'rxjs'
 export class EventDetail {
   private readonly api = inject(EventsService);
   private readonly live = inject(EventConnection);
+  protected readonly labels = labels;
+  protected readonly roleNames = ROLES;
   protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly requests = new Subject<boolean>();
@@ -36,7 +41,7 @@ export class EventDetail {
   protected readonly commentTotal = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
-  protected readonly pageSize = 25;
+  protected readonly pageSize = limits.pageSize;
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.requests

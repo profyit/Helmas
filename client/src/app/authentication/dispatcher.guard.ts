@@ -3,10 +3,11 @@ import type { CanActivateFn } from '@angular/router';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { initializeAuthentication } from './initialize-authentication';
+import { ROLES, type Role } from './roles';
 
-export const dispatcherGuard = roleGuard('Dispatcher');
-export const technicianGuard = roleGuard('Technician');
-function roleGuard(role: 'Dispatcher' | 'Technician'): CanActivateFn { return async () => {
+export const dispatcherGuard = roleGuard(ROLES.dispatcher);
+export const technicianGuard = roleGuard(ROLES.technician);
+function roleGuard(role: Role): CanActivateFn { return async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   await initializeAuthentication();

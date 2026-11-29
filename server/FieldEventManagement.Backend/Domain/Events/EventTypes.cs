@@ -7,6 +7,14 @@ public enum ActorRole { Dispatcher = 1, Technician }
 public enum AuditActorType { Machine = 1, Human }
 public enum EventAction { Created = 1, Assign, Reassign, Start, Wait, Resume, Close, Cancel, ChangePriority, AddComment, RequestCreated, RequestApproved, RequestRejected, RequestWithdrawn }
 
+// Query vocabulary only: mirrors EventStatus for concrete states and adds the
+// Active pseudo-state that excludes terminal states. It is never persisted.
+public enum EventStatusFilter { New = 1, Assigned, InProgress, Waiting, Closed, Cancelled, Active }
+public enum EventSort { ReceivedAtUtc = 1, UpdatedAtUtc, Priority, Title, Status }
+
+public enum EventCommandKind { Assign = 1, Reassign, Transition, ChangePriority, AddComment, CreateRequest, ApproveRequest, RejectRequest, WithdrawRequest }
+public enum CommandResultCode { Completed = 1 }
+
 public sealed record EventActor(string UserId, ActorRole Role, bool IsEnabled);
 public sealed record EventOrigin(Guid MessageId, string SourceId, string ExternalEventId, string PayloadHash, string MachineActorId);
 public sealed record EventDetails(string Type, string Title, string? Description, string? LocationLabel,

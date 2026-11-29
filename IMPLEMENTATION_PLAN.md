@@ -6,6 +6,9 @@ Companion: [ARCHITECTURE.md](ARCHITECTURE.md). Source: supplied five-page Hebrew
 
 ## 1. Scope, decisions and guardrails
 
+Post-implementation follow-up: [quality review — four deferred findings](docs/QUALITY_REVIEW.md).
+These findings remain open for a later fix pass; prior phase results are historical evidence.
+
 | ID | Decision |
 |---|---|
 | D01 | .NET 10 LTS / C# 14, Carter 10 family on native Minimal APIs, one backend assembly with vertical slices; no generic Core, Clean Architecture project hierarchy, MediatR, generic repositories or custom Unit of Work. |

@@ -17,11 +17,11 @@ public sealed class DemoDataSeeder(AppDbContext database, UserManager<AppUser> u
         var settings = options.Value;
         if (!settings.Enabled) return;
         Validate(settings);
-        foreach (var role in new[] { "Dispatcher", "Technician" })
+        foreach (var role in new[] { IdentityRoles.Dispatcher, IdentityRoles.Technician })
             if (!await roles.RoleExistsAsync(role)) Require(await roles.CreateAsync(new IdentityRole(role)));
-        await SeedUserAsync(settings.DispatcherEmail, settings.DispatcherPassword, "Dispatcher");
-        await SeedUserAsync(settings.TechnicianEmail, settings.TechnicianPassword, "Technician");
-        await SeedUserAsync(settings.SecondTechnicianEmail, settings.SecondTechnicianPassword, "Technician");
+        await SeedUserAsync(settings.DispatcherEmail, settings.DispatcherPassword, IdentityRoles.Dispatcher);
+        await SeedUserAsync(settings.TechnicianEmail, settings.TechnicianPassword, IdentityRoles.Technician);
+        await SeedUserAsync(settings.SecondTechnicianEmail, settings.SecondTechnicianPassword, IdentityRoles.Technician);
 
         if (await scopes.FindByNameAsync("events.ingest", cancellationToken) is null)
             await scopes.CreateAsync(new OpenIddictScopeDescriptor { Name = "events.ingest", Resources = { "field-events-api" } }, cancellationToken);

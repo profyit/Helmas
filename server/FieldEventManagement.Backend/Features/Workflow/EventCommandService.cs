@@ -64,11 +64,11 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
             Id = ids.ReceiptId,
             ActorUserId = actor.UserId,
             OperationId = command.OperationId,
-            CommandKind = command.Kind.ToString(),
+            CommandKind = command.Kind,
             TargetId = eventId,
             RequestHash = hash,
             ResultId = resultId,
-            ResultCode = "Completed",
+            ResultCode = CommandResultCode.Completed,
             CompletedAtUtc = clock.GetUtcNow()
         };
         database.CommandReceipts.Add(receipt);
@@ -83,7 +83,7 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         var receipt = await database.CommandReceipts.AsNoTracking().SingleOrDefaultAsync(value => value.ActorUserId == actor.UserId
             && value.OperationId == command.OperationId, cancellationToken);
         if (receipt is null) return null;
-        if (receipt.RequestHash != hash || receipt.TargetId != eventId || receipt.CommandKind != command.Kind.ToString())
+        if (receipt.RequestHash != hash || receipt.TargetId != eventId || receipt.CommandKind != command.Kind)
             return new(CommandDisposition.Conflict, Error: "OperationId has already been used for different input.");
         var value = await database.Events.AsNoTracking().SingleOrDefaultAsync(value => value.Id == eventId, cancellationToken);
         if (value is null || !await CanCommandAsync(database, value, actor, command.Kind, receipt.ResultId ?? command.RequestId, cancellationToken))

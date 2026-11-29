@@ -7,11 +7,12 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { NotificationKind } from './notificationKind';
 
 export interface InboxItem {
   id: string;
   eventId: string | null;
-  kind: string;
+  kind: NotificationKind;
   title: string;
   message: string;
   createdAtUtc: string;

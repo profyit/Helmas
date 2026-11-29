@@ -1,7 +1,6 @@
 <h2>Available events</h2>
 <form [formRoot]="searchForm">
-  <label>Search available titles<input [formField]="searchForm.title" /></label
-  ><button mat-button type="submit" [disabled]="searchForm().invalid()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search available titles</mat-label><input matInput [formField]="searchForm.title" /></mat-form-field><button mat-button type="submit" [disabled]="searchForm().invalid()">
     Search available events
   </button>
 </form>
@@ -19,8 +18,10 @@
 @for (event of rows(); track event.id) {
   <article>
     <h3>{{ event.title }}</h3>
-    <p>{{ event.priority }} · {{ event.type }}</p>
-    @if (event.allowedActions.includes('CreateRequest')) {
+    <p>
+      {{ labels.priority(event.priority) }} · {{ event.type }}
+    </p>
+    @if (event.allowedActions.includes(actions.RequestCreated)) {
       <button
         mat-stroked-button
         (click)="request(event)"

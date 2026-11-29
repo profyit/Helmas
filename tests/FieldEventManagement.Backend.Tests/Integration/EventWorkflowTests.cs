@@ -16,16 +16,16 @@ public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<
     {
         var id = await fixture.CreateEventAsync();
         await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Assign, fixture.Technician.UserId));
-        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Start"));
-        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Wait"));
-        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Resume"));
+        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Start));
+        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Wait));
+        await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Resume));
         var comment = await fixture.CommandAsync(id, EventCommandKind.AddComment, text: "Immutable technician comment");
         await CompleteAsync(id, fixture.Technician, comment);
         await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Reassign, fixture.SecondTechnician.UserId));
         Assert.Equal(CommandDisposition.NotFound, (await fixture.ExecuteAsync(id, fixture.Technician, comment)).Disposition);
-        await CompleteAsync(id, fixture.SecondTechnician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Wait"));
-        await CompleteAsync(id, fixture.SecondTechnician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Resume"));
-        await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Close"));
+        await CompleteAsync(id, fixture.SecondTechnician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Wait));
+        await CompleteAsync(id, fixture.SecondTechnician, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Resume));
+        await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Close));
         await using var database = fixture.Database.CreateContext();
         var value = await database.Events.AsNoTracking().SingleAsync(value => value.Id == id, CancellationToken.None);
         Assert.Equal(EventStatus.Closed, value.Status);
@@ -57,7 +57,7 @@ public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<
     public async Task LostCommitResponseReplaysOriginalResultBeforeStaleVersionValidation()
     {
         var id = await fixture.CreateEventAsync();
-        var command = await fixture.CommandAsync(id, EventCommandKind.ChangePriority, priority: "Critical");
+        var command = await fixture.CommandAsync(id, EventCommandKind.ChangePriority, priority: EventPriority.Critical);
         await using var provider = fixture.Provider(new LoseCommitResponse());
         await using var scope = provider.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<EventCommandService>();
@@ -114,10 +114,10 @@ public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<
         requested = await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.CreateRequest));
         await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.RejectRequest, request: requested.ResultId));
         requested = await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, EventCommandKind.CreateRequest));
-        var stale = await fixture.CommandAsync(id, EventCommandKind.ChangePriority, priority: "High");
+        var stale = await fixture.CommandAsync(id, EventCommandKind.ChangePriority, priority: EventPriority.High);
         await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Assign, fixture.SecondTechnician.UserId));
         Assert.Equal(CommandDisposition.Conflict, (await fixture.ExecuteAsync(id, fixture.Dispatcher, stale)).Disposition);
-        await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: "Cancel"));
+        await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, EventCommandKind.Transition, trigger: EventTrigger.Cancel));
         await using var database = fixture.Database.CreateContext();
         Assert.Equal(AssignmentRequestStatus.Rejected, (await database.AssignmentRequests.SingleAsync(value => value.Id == requested.ResultId, CancellationToken.None)).Status);
         Assert.Equal(EventStatus.Cancelled, (await database.Events.SingleAsync(value => value.Id == id, CancellationToken.None)).Status);

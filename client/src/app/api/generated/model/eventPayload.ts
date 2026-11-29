@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { EventPriority } from './eventPriority';
 
 export interface EventPayload {
   sourceId?: string;
@@ -18,6 +19,6 @@ export interface EventPayload {
   locationLabel?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  priority?: number;
+  priority?: EventPriority;
   occurredAtUtc?: string;
 }

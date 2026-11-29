@@ -393,7 +393,7 @@
             "name": "status",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/AssignmentRequestStatus"
             }
           }
         ],
@@ -892,14 +892,14 @@
             "name": "Status",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventStatusFilter"
             }
           },
           {
             "name": "Priority",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventPriority"
             }
           },
           {
@@ -927,7 +927,7 @@
             "name": "Sort",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventSort"
             }
           },
           {
@@ -1010,14 +1010,14 @@
             "name": "Status",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventStatusFilter"
             }
           },
           {
             "name": "Priority",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventPriority"
             }
           },
           {
@@ -1045,7 +1045,7 @@
             "name": "Sort",
             "in": "query",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventSort"
             }
           },
           {
@@ -1335,6 +1335,32 @@
           }
         }
       },
+      "AssignmentRequestStatus": {
+        "enum": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Pending",
+          "Approved",
+          "Rejected",
+          "Withdrawn"
+        ]
+      },
+      "AuditActorType": {
+        "enum": [
+          1,
+          2
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Machine",
+          "Human"
+        ]
+      },
       "AvailableEvent": {
         "required": [
           "id",
@@ -1357,7 +1383,7 @@
             "type": "string"
           },
           "priority": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventPriority"
           },
           "version": {
             "type": "string"
@@ -1365,7 +1391,7 @@
           "allowedActions": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventAction"
             }
           }
         }
@@ -1443,9 +1469,18 @@
             "nullable": true
           },
           "resultCode": {
-            "type": "string"
+            "$ref": "#/components/schemas/CommandResultCode"
           }
         }
+      },
+      "CommandResultCode": {
+        "enum": [
+          1
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Completed"
+        ]
       },
       "CommentPage": {
         "required": [
@@ -1525,6 +1560,41 @@
           }
         }
       },
+      "EventAction": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Created",
+          "Assign",
+          "Reassign",
+          "Start",
+          "Wait",
+          "Resume",
+          "Close",
+          "Cancel",
+          "ChangePriority",
+          "AddComment",
+          "RequestCreated",
+          "RequestApproved",
+          "RequestRejected",
+          "RequestWithdrawn"
+        ]
+      },
       "EventCommand": {
         "required": [
           "operationId",
@@ -1548,12 +1618,30 @@
             "nullable": true
           },
           "trigger": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/EventTrigger"
+              }
+            ]
           },
           "priority": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/EventPriority"
+              }
+            ]
           },
           "text": {
             "type": "string",
@@ -1572,6 +1660,18 @@
       },
       "EventCommandKind": {
         "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
           "Assign",
           "Reassign",
           "Transition",
@@ -1699,7 +1799,76 @@
         }
       },
       "EventPriority": {
-        "type": "integer"
+        "enum": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Low",
+          "Normal",
+          "High",
+          "Critical"
+        ]
+      },
+      "EventSort": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "ReceivedAtUtc",
+          "UpdatedAtUtc",
+          "Priority",
+          "Title",
+          "Status"
+        ]
+      },
+      "EventStatus": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "New",
+          "Assigned",
+          "InProgress",
+          "Waiting",
+          "Closed",
+          "Cancelled"
+        ]
+      },
+      "EventStatusFilter": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "New",
+          "Assigned",
+          "InProgress",
+          "Waiting",
+          "Closed",
+          "Cancelled",
+          "Active"
+        ]
       },
       "EventSummary": {
         "required": [
@@ -1726,10 +1895,10 @@
             "type": "string"
           },
           "priority": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventPriority"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventStatus"
           },
           "occurredAtUtc": {
             "type": "string",
@@ -1753,11 +1922,30 @@
           "allowedActions": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventAction"
             },
             "nullable": true
           }
         }
+      },
+      "EventTrigger": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "Assign",
+          "Start",
+          "Wait",
+          "Resume",
+          "Close",
+          "Cancel"
+        ]
       },
       "HistoryEntry": {
         "required": [
@@ -1776,17 +1964,26 @@
             "format": "uuid"
           },
           "action": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventAction"
           },
           "oldStatus": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/EventStatus"
+              }
+            ]
           },
           "newStatus": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventStatus"
           },
           "actorType": {
-            "type": "string"
+            "$ref": "#/components/schemas/AuditActorType"
           },
           "actorId": {
             "type": "string"
@@ -1804,12 +2001,30 @@
             "nullable": true
           },
           "oldPriority": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/EventPriority"
+              }
+            ]
           },
           "newPriority": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/EventPriority"
+              }
+            ]
           },
           "reason": {
             "type": "string",
@@ -1906,7 +2121,7 @@
             "nullable": true
           },
           "kind": {
-            "type": "string"
+            "$ref": "#/components/schemas/NotificationKind"
           },
           "title": {
             "type": "string"
@@ -1977,6 +2192,29 @@
             "type": "string"
           }
         }
+      },
+      "NotificationKind": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "type": "integer",
+        "x-enum-varnames": [
+          "EventCreated",
+          "AssignmentChanged",
+          "StatusChanged",
+          "AssignmentRequested",
+          "CommentAdded",
+          "RequestDecided",
+          "PriorityChanged",
+          "EventRemoved"
+        ]
       },
       "ProblemDetails": {
         "type": "object",
@@ -2140,7 +2378,7 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/AssignmentRequestStatus"
           },
           "requestedAtUtc": {
             "type": "string",
@@ -2160,7 +2398,7 @@
           "allowedActions": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/EventAction"
             }
           }
         }
@@ -2271,7 +2509,7 @@
           "id",
           "name",
           "activeWorkload",
-          "presence"
+          "online"
         ],
         "type": "object",
         "properties": {
@@ -2285,8 +2523,8 @@
             "type": "integer",
             "format": "int64"
           },
-          "presence": {
-            "type": "string"
+          "online": {
+            "type": "boolean"
           }
         }
       }

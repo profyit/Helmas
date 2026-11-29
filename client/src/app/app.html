@@ -1,47 +1,31 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <mat-toolbar>
   <span class="brand-mark" aria-hidden="true">F</span>
-  <span>Field Event Management</span>
+  <span class="brand-name">Field Event Management</span>
   <span class="toolbar-spacer"></span>
   <span class="workspace-label">Operations workspace</span>
-  <button
-    mat-button
-    type="button"
-    (click)="theme.toggle()"
-    [attr.aria-pressed]="theme.mode() === 'dark'"
-    aria-label="Dark theme"
-  >
-    Dark theme
-  </button>
+  <button mat-stroked-button type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.mode() === 'dark'" aria-label="Dark theme">{{ theme.mode() === 'dark' ? 'Light appearance' : 'Dark appearance' }}</button>
 </mat-toolbar>
-<main id="main-content" tabindex="-1" class="container py-5">
+<main id="main-content" tabindex="-1" class="app-container">
   @if (updates.available()) {
     <section class="update-notice" role="status" aria-live="polite" aria-label="Application update">
-      <p>{{ updates.message() }}</p>
-      <button mat-flat-button type="button" (click)="updates.reload()">Reload</button>
+      <p>{{ updates.message() }}</p><button mat-flat-button type="button" (click)="updates.reload()">Reload</button>
     </section>
   }
-  <p class="eyebrow">FIELD OPERATIONS</p>
-  <h1>Keep every event in view.</h1>
-  <p class="intro">A shared workspace for dispatchers and field technicians.</p>
+  @if (auth.status() !== 'authenticated') {
+    <header class="welcome">
+      <p class="eyebrow">FIELD OPERATIONS</p>
+      <h1>Keep every event in view.</h1>
+      <p class="intro">One place to coordinate your team, prioritize incidents and keep work moving.</p>
+      <div class="welcome-features"><span>Live event tracking</span><span>Coordinated assignments</span><span>Updates that follow you</span></div>
+    </header>
+  }
   <mat-card appearance="outlined" class="connection-card">
-    <mat-card-header><mat-card-title>Workspace connection</mat-card-title></mat-card-header>
     <mat-card-content>
-      <p role="status" aria-live="polite">{{ connection.message() }}</p>
-      @if (connection.loading()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Checking workspace connection" />
-      }
+      <div class="connection-summary"><span class="connection-indicator" aria-hidden="true"></span><div><strong>Workspace connection</strong><p role="status" aria-live="polite">{{ connection.message() }}</p></div></div>
+      <button mat-button type="button" (click)="connection.check()" [disabled]="connection.loading()">Check connection</button>
+      @if (connection.loading()) { <mat-progress-bar mode="indeterminate" aria-label="Checking workspace connection" /> }
     </mat-card-content>
-    <mat-card-actions>
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="connection.check()"
-        [disabled]="connection.loading()"
-      >
-        Check connection
-      </button>
-    </mat-card-actions>
   </mat-card>
   <router-outlet />
 </main>

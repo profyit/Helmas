@@ -1,4 +1,7 @@
-<a [routerLink]="auth.roles().includes('Dispatcher') ? '/dispatcher/events' : '/technician/events'"
+<a
+  [routerLink]="
+    auth.roles().includes(roleNames.dispatcher) ? '/dispatcher/events' : '/technician/events'
+  "
   >Back to events</a
 >
 <button mat-button (click)="refresh()" [disabled]="loading()">Refresh event</button>
@@ -11,7 +14,7 @@
 @if (detail(); as value) {
   <article>
     <h2>{{ value.event.title }}</h2>
-    <p>{{ value.event.status }} · {{ value.event.priority }} · {{ value.event.type }}</p>
+    <p>{{ labels.status(value.event.status) }} · {{ labels.priority(value.event.priority) }} · {{ value.event.type }}</p>
     <p>{{ value.description }}</p>
     <p>{{ value.locationLabel }}</p>
     @if (value.latitude !== null && value.latitude !== undefined) {
@@ -53,11 +56,15 @@
       <ol aria-label="Event history">
         @for (entry of history(); track entry.id) {
           <li>
-            {{ entry.action }} → {{ entry.newStatus }} · {{ entry.actorType }} ·
+            {{ labels.action(entry.action) }} → {{ labels.status(entry.newStatus) }} ·
+            {{ labels.actorType(entry.actorType) }} ·
             {{ entry.actorName ?? entry.actorId }} ·
             {{ entry.createdAtUtc | date: 'medium' }}
             @if (entry.oldPriority || entry.newPriority) {
-              <span>Priority {{ entry.oldPriority }} → {{ entry.newPriority }}</span>
+              <span
+                >Priority {{ labels.priority(entry.oldPriority!) }} →
+                {{ labels.priority(entry.newPriority!) }}</span
+              >
             }
             @if (entry.oldTechnicianId || entry.newTechnicianId) {
               <span>Technician {{ entry.oldTechnicianId }} → {{ entry.newTechnicianId }}</span>
@@ -85,7 +92,7 @@
         </button>
       </nav>
     </section>
-    @if (auth.roles().includes('Dispatcher')) {
+    @if (auth.roles().includes(roleNames.dispatcher)) {
       <app-assignment-requests [eventId]="value.event.id" />
     }
   </article>

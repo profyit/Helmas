@@ -86,7 +86,7 @@ public sealed class DurableIngressEndpointTests
         Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
-        Assert.Contains(await database.QueueAudits.ToListAsync(deadline.Token), audit => audit.Action == "operator-replay" && audit.Actor == "fixture-operator");
+        Assert.Contains(await database.QueueAudits.ToListAsync(deadline.Token), audit => audit.Action == QueueAuditAction.OperatorReplayed && audit.Actor == "fixture-operator");
         Assert.Single(await database.IngestionReceipts.ToListAsync(deadline.Token));
         using var sourceDenied = await client.PostAsJsonAsync("/api/v1/source/events", CanonicalPayloadTests.Valid(), deadline.Token);
         Assert.Equal(HttpStatusCode.Unauthorized, sourceDenied.StatusCode);

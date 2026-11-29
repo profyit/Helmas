@@ -15,6 +15,8 @@ import { Observable } from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { AssignmentRequestStatus } from '../model/assignmentRequestStatus';
+// @ts-ignore
 import { AvailablePage } from '../model/availablePage';
 // @ts-ignore
 import { RequestPage } from '../model/requestPage';
@@ -30,7 +32,7 @@ export interface ListAssignmentRequestsRequestParams {
   skip?: number;
   take?: number;
   eventId?: string;
-  status?: string;
+  status?: AssignmentRequestStatus;
 }
 
 export interface ListAvailableEventsRequestParams {

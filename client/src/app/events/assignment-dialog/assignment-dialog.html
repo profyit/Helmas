@@ -8,14 +8,15 @@
     <p role="alert">{{ error() }}</p>
     <button mat-button (click)="page(skip())">Retry technicians</button>
   }
-  <label
-    >Technician<select aria-label="Technician" [formControl]="selected">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Technician</mat-label><select matNativeControl aria-label="Technician" [formControl]="selected">
       <option value="">Select a technician</option>
       @for (person of technicians(); track person.id) {
-        <option [value]="person.id">{{ person.name }} · {{ person.activeWorkload }} active · {{ person.presence }}</option>
+        <option [value]="person.id"
+          >{{ person.name }} · {{ person.activeWorkload }} active ·
+          {{ labels.presence(person.online) }}</option
+        >
       }
-    </select></label
-  >
+    </select></mat-form-field>
   <nav aria-label="Assignment technician pages">
     <button mat-button (click)="page(skip() - pageSize)" [disabled]="skip() === 0 || loading()">
       Previous technicians</button

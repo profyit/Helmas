@@ -24,6 +24,29 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Numeric enums need OpenAPI enum metadata to reach the client — 2026-11-29
+
+- Subjects: ASP.NET Core OpenAPI 10.0.15, Generator 7.27.0 typescript-angular;
+  paths: `server/FieldEventManagement.Backend/Infrastructure/OpenApiEnumSchemaTransformer.cs`,
+  `server/contracts/backend-openapi.json`, generated client models.
+- Cause/impact: an enum serialized as a number is described as a bare
+  `{"type": "integer"}` schema with no values, so the pinned generator emits an
+  untyped `number` or `NUMBER_1` members instead of a typed enum. Nullable enum
+  properties and query-only enums are the first schemas materialized for a type,
+  so a transformer that only checks `JsonTypeInfo.Type.IsEnum` skips them and the
+  component stays bare.
+- Prevention: unwrap `Nullable<T>`, skip inline `oneOf` schemas, publish `enum`
+  values plus `x-enum-varnames` (the extension the generator reads; `x-enumNames`
+  is ignored), then re-export the host document and regenerate with the pinned
+  Compose/Prettier flow. Never hand-edit generated output. Minimal-API enum query
+  parameters bind the exact member name or the numeric value only: `sort=Title`
+  and `sort=3` succeed while `sort=title` returns 400, and undefined numbers such
+  as `status=99` still require an `Enum.IsDefined` check in the handler.
+- Evidence: the exported contract carries values and names for every enum, the
+  generated models are numeric with correct members, the host/exported document
+  deep-equality test and a form-level unit test asserting numeric query parameters
+  pass. See the 2026-11-29 changelog entry.
+
 ### Disabled dialog trigger prevents focus restoration — 2026-11-28
 
 - Subjects: Angular Material 22, keyboard focus; path: event-actions assignment.

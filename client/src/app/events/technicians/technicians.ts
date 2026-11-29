@@ -4,6 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
 import { EventConnection } from '@app/events/event-connection';
+import { labels } from '@app/events/event-labels';
+import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
 @Component({
@@ -15,6 +17,7 @@ import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 })
 export class Technicians {
   private readonly api = inject(AssignmentsService);
+  protected readonly labels = labels;
   private readonly live = inject(EventConnection);
   private readonly requests = new Subject<boolean>();
   protected readonly rows = signal<TechnicianSummary[]>([]);
@@ -22,7 +25,7 @@ export class Technicians {
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
-  protected readonly pageSize = 25;
+  protected readonly pageSize = limits.pageSize;
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.requests

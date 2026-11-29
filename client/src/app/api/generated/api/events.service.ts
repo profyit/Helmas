@@ -21,6 +21,12 @@ import { EventDetail } from '../model/eventDetail';
 // @ts-ignore
 import { EventPage } from '../model/eventPage';
 // @ts-ignore
+import { EventPriority } from '../model/eventPriority';
+// @ts-ignore
+import { EventSort } from '../model/eventSort';
+// @ts-ignore
+import { EventStatusFilter } from '../model/eventStatusFilter';
+// @ts-ignore
 import { HistoryPage } from '../model/historyPage';
 // @ts-ignore
 // @ts-ignore
@@ -50,24 +56,24 @@ export interface GetEventHistoryRequestParams {
 export interface GetEventSummaryRequestParams {
   skip?: number;
   take?: number;
-  status?: string;
-  priority?: string;
+  status?: EventStatusFilter;
+  priority?: EventPriority;
   type?: string;
   technicianId?: string;
   search?: string;
-  sort?: string;
+  sort?: EventSort;
   descending?: boolean;
 }
 
 export interface ListEventsRequestParams {
   skip?: number;
   take?: number;
-  status?: string;
-  priority?: string;
+  status?: EventStatusFilter;
+  priority?: EventPriority;
   type?: string;
   technicianId?: string;
   search?: string;
-  sort?: string;
+  sort?: EventSort;
   descending?: boolean;
 }
 

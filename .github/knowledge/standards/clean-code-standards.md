@@ -97,6 +97,19 @@ stay with its view. Extract shared meaning rather than every visible character.
 Before extracting a constant, explain its unit, owner and reason to change. Avoid
 one global constants file containing unrelated limits, transport tokens and UI text.
 
+### Enumerations across boundaries
+
+- Give each finite classification one owner next to its domain or persistence
+  vocabulary. Persist and transmit its numeric values across database, API and
+  client boundaries; do not invent a parallel string vocabulary by calling
+  `ToString()` in read models, messages or audit rows.
+- Keep the only user-visible wording in the consuming view, in a single label
+  mapping. Views render that mapping rather than the raw wire value, so wording
+  changes without touching the contract and no template prints enum internals.
+- When two vocabularies meet, for example a state-machine trigger and the recorded
+  action it produces, bridge them with an explicit mapping instead of assuming the
+  values or names line up.
+
 ## Change and review workflow
 
 1. Trace the input through validation, authorization, state changes and side effects.

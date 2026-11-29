@@ -3,8 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ListEventsRequestParams } from '@app/api/generated/api/events.service';
 import { EventsService } from '@app/api/generated/api/events.service';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
+import { EventStatusFilter } from '@app/api/generated/model/eventStatusFilter';
 import type { SummaryCounts } from '@app/api/generated/model/summaryCounts';
 import { AuthService } from '@app/authentication/auth.service';
+import { ROLES } from '@app/authentication/roles';
+import { limits } from '@app/infrastructure/limits';
 import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap } from 'rxjs';
 import { EventConnection } from './event-connection';
 
@@ -22,13 +25,13 @@ export class EventStore {
   private readonly skipState = signal(0);
   private readonly loadingState = signal(false);
   private readonly errorState = signal('');
-  private filters: ListEventsRequestParams = { status: 'Active' };
+  private filters: ListEventsRequestParams = { status: EventStatusFilter.Active };
   readonly rows = this.rowsState.asReadonly();
   readonly total = this.totalState.asReadonly();
   readonly skip = this.skipState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   readonly error = this.errorState.asReadonly();
-  readonly pageSize = 25;
+  readonly pageSize = limits.pageSize;
   constructor() {
     this.requests
       .pipe(
@@ -42,7 +45,7 @@ export class EventStore {
               skip: this.skipState(),
               take: this.pageSize,
             }),
-            summary: this.auth.roles().includes('Dispatcher')
+            summary: this.auth.roles().includes(ROLES.dispatcher)
               ? this.api.getEventSummary(this.filters)
               : of(null),
           }).pipe(

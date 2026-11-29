@@ -7,17 +7,20 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { EventAction } from './eventAction';
+import { EventPriority } from './eventPriority';
+import { EventStatus } from './eventStatus';
 
 export interface EventSummary {
   id: string;
   title: string;
   type: string;
-  priority: string;
-  status: string;
+  priority: EventPriority;
+  status: EventStatus;
   occurredAtUtc: string;
   receivedAtUtc: string;
   updatedAtUtc: string;
   version: string;
   assignedTechnicianId?: string | null;
-  allowedActions?: Array<string> | null;
+  allowedActions?: Array<EventAction> | null;
 }

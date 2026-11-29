@@ -1,3 +1,4 @@
+using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -31,6 +32,9 @@ public sealed class WorkflowMigrationTests(SqlDatabaseFixture fixture) : IClassF
         database.ChangeTracker.Clear();
         var receipt = await database.CommandReceipts.SingleAsync(value => value.OperationId == operationId, CancellationToken.None);
         Assert.NotEqual(Guid.Empty, receipt.Id); Assert.Equal(targetId, receipt.TargetId); Assert.Equal(hash, receipt.RequestHash);
+        // Legacy names are converted to their numeric enum values during the upgrade.
+        Assert.Equal(EventCommandKind.ChangePriority, receipt.CommandKind);
+        Assert.Equal(CommandResultCode.Completed, receipt.ResultCode);
         var notification = await database.UserNotifications.SingleAsync(value => value.Id == notificationId, CancellationToken.None);
         Assert.Null(notification.CommandReceiptId); Assert.Equal("Keep this notification", notification.Message);
         await fixture.StartAsync(); await fixture.StartAsync(migrate: false);

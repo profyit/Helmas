@@ -24,7 +24,11 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
 builder.Services.AddCarter();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
-builder.Services.AddOpenApi(options => options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0);
+builder.Services.AddOpenApi(options =>
+{
+    options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0;
+    options.AddSchemaTransformer<OpenApiEnumSchemaTransformer>();
+});
 builder.Services.AddGrpc();
 builder.Services.AddGrpcHealthChecks();
 builder.Services.AddOptions<BackendOptions>()
@@ -33,7 +37,7 @@ builder.Services.AddOptions<BackendOptions>()
 builder.Services.AddSingleton<IValidateOptions<BackendOptions>, BackendOptionsValidator>();
 builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseSqlServer(
     services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlConnectionString,
-    sql => sql.EnableRetryOnFailure(3)).UseOpenIddict());
+    sql => sql.EnableRetryOnFailure(AppDbContext.ExecutionRetryCount)).UseOpenIddict());
 builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();
@@ -47,6 +51,13 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
 var app = builder.Build();
+// Route prefixes shared by the middleware checks and endpoint registrations below.
+const string HubPath = "/hubs/events";
+const string ConnectPath = "/connect";
+const string AccountPath = "/api/v1/account";
+const string IngestionPath = "/api/v1/ingestion";
+const string EventsPath = "/api/v1/events";
+const string PushPath = "/api/v1/push";
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpLogging();
@@ -62,7 +73,7 @@ app.Use(async (context, next) =>
 app.UseCors();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/hubs/events") && context.Request.Headers.TryGetValue("Origin", out var origin)
+    if (context.Request.Path.StartsWithSegments(HubPath) && context.Request.Headers.TryGetValue("Origin", out var origin)
         && !context.RequestServices.GetRequiredService<IOptions<BackendOptions>>().Value.AllowedOrigins.Contains(origin.ToString(), StringComparer.Ordinal))
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -72,10 +83,11 @@ app.Use(async (context, next) =>
 });
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1/account")
-        || context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events") || context.Request.Path.StartsWithSegments("/api/v1/push"))
+    var path = context.Request.Path;
+    var limited = path.StartsWithSegments(IngestionPath) || path.StartsWithSegments(EventsPath);
+    if (path.StartsWithSegments(ConnectPath) || path.StartsWithSegments(AccountPath) || limited || path.StartsWithSegments(PushPath))
     {
-        var maximum = (context.Request.Path.StartsWithSegments("/api/v1/ingestion") || context.Request.Path.StartsWithSegments("/api/v1/events"))
+        var maximum = limited
             ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes
             : context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
         if (context.Request.ContentLength > maximum)
@@ -94,7 +106,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapGrpcHealthChecksService().RequireAuthorization(AuthPolicies.Machine);
 app.MapGrpcService<IngestionGrpcService>();
-app.MapHub<EventHub>("/hubs/events", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Human);
+app.MapHub<EventHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Human);
 app.MapCarter();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 if (app.Environment.IsDevelopment())

@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,18 +12,23 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { EventAction } from '@app/api/generated/model/eventAction';
 import { EventCommandKind } from '@app/api/generated/model/eventCommandKind';
 import type { EventDetail } from '@app/api/generated/model/eventDetail';
+import { EventPriority } from '@app/api/generated/model/eventPriority';
+import { EventTrigger } from '@app/api/generated/model/eventTrigger';
 import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
 import type { AssignmentDialogData } from '@app/events/assignment-dialog/assignment-dialog';
 import { AssignmentDialog } from '@app/events/assignment-dialog/assignment-dialog';
 import { ConfirmationDialog } from '@app/events/confirmation-dialog/confirmation-dialog';
 import { EventCommands } from '@app/events/event-commands';
+import { labels } from '@app/events/event-labels';
+import { limits } from '@app/infrastructure/limits';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-event-actions',
-  imports: [ReactiveFormsModule, MatButtonModule],
+  imports: [MatFormFieldModule, MatInputModule, ReactiveFormsModule, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './event-actions.html',
   styleUrl: './event-actions.scss',
@@ -31,16 +38,32 @@ export class EventActions {
   protected readonly commands = inject(EventCommands);
   private readonly dialogs = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly labels = labels;
+  protected readonly limits = limits;
+  protected readonly actions = EventAction;
+  protected readonly priorityOption = EventPriority;
   protected readonly preparing = signal(false);
   protected readonly error = signal('');
+  protected readonly transitions = [
+    { action: EventAction.Start, trigger: EventTrigger.Start },
+    { action: EventAction.Wait, trigger: EventTrigger.Wait },
+    { action: EventAction.Resume, trigger: EventTrigger.Resume },
+    { action: EventAction.Close, trigger: EventTrigger.Close },
+    { action: EventAction.Cancel, trigger: EventTrigger.Cancel },
+  ];
   protected readonly comment = new FormControl('', {
     nonNullable: true,
-    validators: [(control) => Validators.required(control), Validators.maxLength(2000)],
+    validators: [
+      (control) => Validators.required(control),
+      Validators.maxLength(limits.commentLength),
+    ],
   });
   protected readonly commentForm = new FormGroup({ comment: this.comment });
   readonly loading = input(false);
-  protected readonly priority = new FormControl('High', { nonNullable: true });
-  protected allowed(action: string): boolean {
+  protected readonly priority = new FormControl<EventPriority>(EventPriority.High, {
+    nonNullable: true,
+  });
+  protected allowed(action: EventAction): boolean {
     return this.detail().event.allowedActions?.includes(action) ?? false;
   }
   protected async assign(reassign: boolean): Promise<void> {
@@ -76,10 +99,10 @@ export class EventActions {
       this.preparing.set(false);
     }
   }
-  protected async transition(trigger: string): Promise<void> {
-    if (trigger === 'Close' || trigger === 'Cancel') {
+  protected async transition(trigger: EventTrigger): Promise<void> {
+    if (trigger === EventTrigger.Close || trigger === EventTrigger.Cancel) {
       const configuration = new MatDialogConfig<string>();
-      configuration.data = trigger;
+      configuration.data = labels.trigger(trigger);
       const confirmed = await firstValueFrom(
         this.dialogs
           .open<ConfirmationDialog, string, boolean>(ConfirmationDialog, configuration)

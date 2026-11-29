@@ -372,10 +372,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                     b.Property<Guid>("OperationId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("CommandKind")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                    b.Property<int>("CommandKind")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CompletedAtUtc")
                         .HasPrecision(7)
@@ -391,10 +389,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
-                    b.Property<string>("ResultCode")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                    b.Property<int>("ResultCode")
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("ResultId")
                         .HasColumnType("uniqueidentifier");
@@ -404,7 +400,10 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasKey("ActorUserId", "OperationId");
 
-                    b.ToTable("CommandReceipts", (string)null);
+                    b.ToTable("CommandReceipts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CommandReceipts_CommandKind", "[CommandKind] BETWEEN 1 AND 9");
+                        });
                 });
 
             modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.EventSource", b =>

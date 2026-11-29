@@ -72,6 +72,20 @@ use only APIs supported by the pinned SDK and installed dependencies.
   deployment uses reviewed SQL or a migration bundle with a separate schema identity.
 - Verify actual emitted serialization/HTTP contracts. Use source generation,
   specialized collections and other optimizations when a concrete need warrants it.
+- Keep finite classifications numeric end to end. Declare enums with explicit
+  values, persist them as integer columns with range check constraints, and expose
+  enum members from read models, SignalR messages and query parameters instead of
+  `.ToString()`-ing them into strings. ASP.NET Core describes a numeric enum as a
+  bare `integer` schema, so register the repository's
+  `OpenApiEnumSchemaTransformer` (or an equivalent supported extension) to publish
+  `enum` values with `x-enum-varnames`; without that metadata the pinned generator
+  can only emit untyped numbers or `NUMBER_1` members. Regenerate the client with
+  the pinned tooling and never hand-edit generated output; prove the contract with
+  the exported host document and a real consumer build.
+- When a column changes representation, for example an enum previously stored as
+  text, convert existing values inside the same reviewed migration in both `Up`
+  and `Down` so no row is silently lost or fails conversion. Prove the upgrade
+  path with a test that migrates legacy rows through the actual provider.
 
 ## Enforced Roslyn checks
 

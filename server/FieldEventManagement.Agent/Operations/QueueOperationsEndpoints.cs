@@ -18,7 +18,7 @@ public sealed class QueueOperationsEndpoints : ICarterModule
         {
             var measurement = await capacity.MeasureAsync(1, cancellationToken);
             var statuses = await database.QueuedEvents.AsNoTracking().GroupBy(value => value.Status)
-                .Select(group => new { Status = group.Key.ToString(), Count = group.LongCount(), PayloadBytes = group.Sum(value => value.PayloadBytes) })
+                .Select(group => new { Status = group.Key, Count = group.LongCount(), PayloadBytes = group.Sum(value => value.PayloadBytes) })
                 .ToListAsync(cancellationToken);
             return Results.Ok(new { measurement, statuses });
         });

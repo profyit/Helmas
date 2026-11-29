@@ -7,19 +7,23 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { AuditActorType } from './auditActorType';
+import { EventAction } from './eventAction';
+import { EventPriority } from './eventPriority';
+import { EventStatus } from './eventStatus';
 
 export interface HistoryEntry {
   id: string;
-  action: string;
-  oldStatus: string | null;
-  newStatus: string;
-  actorType: string;
+  action: EventAction;
+  oldStatus: EventStatus | null;
+  newStatus: EventStatus;
+  actorType: AuditActorType;
   actorId: string;
   createdAtUtc: string;
   oldTechnicianId?: string | null;
   newTechnicianId?: string | null;
-  oldPriority?: string | null;
-  newPriority?: string | null;
+  oldPriority?: EventPriority | null;
+  newPriority?: EventPriority | null;
   reason?: string | null;
   actorName?: string | null;
 }

@@ -28,14 +28,14 @@ public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recip
             var notification = await database.UserNotifications.AsNoTracking().SingleAsync(value => value.Id == row.NotificationId, cancellationToken);
             var dispatcher = await (from membership in database.UserRoles
                                     join role in database.Roles on membership.RoleId equals role.Id
-                                    where membership.UserId == notification.UserId && role.NormalizedName == "DISPATCHER"
+                                    where membership.UserId == notification.UserId && role.NormalizedName == IdentityRoles.Normalized.Dispatcher
                                     select membership.UserId).AnyAsync(cancellationToken);
             var eventId = dispatcher || await database.Events.AnyAsync(value => value.Id == notification.EventId
                 && value.AssignedTechnicianId == notification.UserId, cancellationToken) ? notification.EventId : null;
             var connections = await recipients.EligibleAsync(notification.UserId, cancellationToken);
             if (!await store.PrepareAcknowledgementAsync(row, connections.Length > 0, cancellationToken) || connections.Length == 0) return;
             await hub.Clients.Clients(connections).NotificationReceived(new(notification.Id, eventId,
-                notification.Kind.ToString(), notification.Title, notification.Message, notification.CreatedAtUtc)).WaitAsync(cancellationToken);
+                notification.Kind, notification.Title, notification.Message, notification.CreatedAtUtc)).WaitAsync(cancellationToken);
         }
     }
 }

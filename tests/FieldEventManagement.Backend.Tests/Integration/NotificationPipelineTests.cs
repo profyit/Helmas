@@ -52,7 +52,7 @@ public sealed class NotificationPipelineTests : IAsyncLifetime
         await using var scope = fixture.Services.CreateAsyncScope(); var store = scope.ServiceProvider.GetRequiredService<OutboxStore>();
         var row = await store.ClaimAsync(CancellationToken.None); Assert.NotNull(row);
         Assert.True(await store.PrepareAcknowledgementAsync(row, connected: true, CancellationToken.None));
-        if (sent) await fixture.Hub.NotificationReceived(new(seed.Notification, null, "EventCreated", "Update", "Generic", fixture.Clock.GetUtcNow()));
+        if (sent) await fixture.Hub.NotificationReceived(new(seed.Notification, null, NotificationKind.EventCreated, "Update", "Generic", fixture.Clock.GetUtcNow()));
         Assert.Null(await store.ClaimAsync(CancellationToken.None));
         fixture.Clock.Advance(fixture.Outbox.AcknowledgementTimeout);
         var recovered = await store.ClaimAsync(CancellationToken.None); Assert.NotNull(recovered);

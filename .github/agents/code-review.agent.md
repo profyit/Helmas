@@ -20,6 +20,11 @@ Search [error memory](../memory/errors.md) for relevant confirmed lessons.
   domain enum or a descriptive constant at the narrowest appropriate scope.
   Apply the clean-code literal classification; ordinary arithmetic, owned wire
   tokens/routes and contextual UI text do not need artificial constant wrappers.
+- Check classification flow: a finite classification must stay numeric across
+  persistence, API contracts and the generated client, with user-visible wording
+  only in the client's label mapping. Request changes for `.ToString()` in read
+  models, messages or audit rows, string-typed enum query/command fields,
+  hand-edited generated models and templates that render raw wire values.
 - Find duplicated policy, hidden deployment literals, unsafe types, dependency
   cycles, swallowed errors and unsupported generated APIs.
 - Check security, concurrency, cancellation, data preservation and tests in scope.

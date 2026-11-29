@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Features.Events;
 using FieldEventManagement.Backend.Features.Workflow;
+using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
@@ -21,12 +22,18 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         }
         using var dispatcher = await HumanAsync();
         var page = await dispatcher.GetFromJsonAsync<EventPage>($"/api/v1/events?type={type}&take=10&skip=10", CancellationToken.None);
-        var summary = await dispatcher.GetFromJsonAsync<SummaryCounts>($"/api/v1/events/summary?type={type}&take=1&skip=30&sort=title", CancellationToken.None);
+        var summary = await dispatcher.GetFromJsonAsync<SummaryCounts>($"/api/v1/events/summary?type={type}&take=1&skip=30&sort=Title", CancellationToken.None);
         Assert.Equal(10, page!.Items.Length); Assert.Equal(31, page.Total);
         Assert.Equal(31, summary!.Total); Assert.Equal(11, summary.Critical); Assert.Equal(20, summary.Normal);
         Assert.NotEqual(default, summary.AsOfUtc);
         var critical = await dispatcher.GetFromJsonAsync<SummaryCounts>($"/api/v1/events/summary?type={type}&priority=Critical&status=Active", CancellationToken.None);
         Assert.Equal(11, critical!.Total);
+        // Enum query parameters accept the numeric contract values as well as their names.
+        foreach (var query in new[] { "status=7", "priority=4", "sort=3" })
+        {
+            using var accepted = await dispatcher.GetAsync("/api/v1/events?" + query, CancellationToken.None);
+            Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        }
         foreach (var query in new[] { "status=Unknown", "status=0", "priority=99", "sort=description", "take=101", "skip=-1" })
         {
             using var response = await dispatcher.GetAsync("/api/v1/events?" + query, CancellationToken.None);
@@ -49,7 +56,7 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         using var privateRead = await technician.GetAsync($"/api/v1/events/{id}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.NotFound, privateRead.StatusCode);
         var available = await technician.GetFromJsonAsync<AvailablePage>("/api/v1/available-events?take=100", CancellationToken.None);
-        Assert.Contains(available!.Items, item => item.Id == id && item.AllowedActions.Contains("CreateRequest", StringComparer.Ordinal));
+        Assert.Contains(available!.Items, item => item.Id == id && item.AllowedActions.Contains(EventAction.RequestCreated));
         var raw = await technician.GetStringAsync("/api/v1/available-events?take=100", CancellationToken.None);
         Assert.DoesNotContain("Private description", raw); Assert.DoesNotContain("Private location", raw);
         var request = await SubmitAsync(technician, id, EventCommandKind.CreateRequest);
@@ -75,9 +82,9 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         var inbox = await technician.GetFromJsonAsync<InboxPage>("/api/v1/notifications?take=100", CancellationToken.None);
         Assert.All(inbox!.Items, item => Assert.Null(item.EventId));
         var requests = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
-        Assert.Equal("Rejected", Assert.Single(requests!.Items).Status);
+        Assert.Equal(AssignmentRequestStatus.Rejected, Assert.Single(requests!.Items).Status);
         var workloads = await dispatcher.GetFromJsonAsync<TechnicianPage>("/api/v1/technicians", CancellationToken.None);
-        Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && item.Presence == "Offline");
+        Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && !item.Online);
     }
     private FieldEvent NewEvent(string type, EventPriority priority) => FieldEvent.Create(
         new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString(), new string('a', 64), fixture.Database.Demo.AgentClientId),

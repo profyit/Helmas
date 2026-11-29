@@ -59,7 +59,7 @@ public sealed class QueueDeliveryTests : IClassFixture<DurableQueueFixture>
         Assert.Equal(original.PayloadHash, receipt.PayloadHash);
         Assert.Equal(original.AcceptedAtUtc, receipt.AcceptedAtUtc);
         Assert.Contains(await database.QueueAudits.AsNoTracking().ToListAsync(CancellationToken.None), audit =>
-            audit.Action == "operator-replay" && audit.Actor == "operator-one" && audit.Attempt == 2);
+            audit.Action == QueueAuditAction.OperatorReplayed && audit.Actor == "operator-one" && audit.Attempt == 2);
         Assert.False(await scope.ServiceProvider.GetRequiredService<QueueMaintenance>().ReplayAsync(row.MessageId, "operator-one", CancellationToken.None));
         fixture.Options.MaxAttempts = 20;
     }

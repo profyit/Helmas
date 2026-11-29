@@ -91,8 +91,8 @@ public static class AuthenticationRegistration
         services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
             .AddRequirements(new HumanSessionRequirement()).Build())
             .AddPolicy(AuthPolicies.Human, policy => policy.RequireAuthenticatedUser().AddRequirements(new HumanSessionRequirement()))
-            .AddPolicy(AuthPolicies.Dispatcher, policy => policy.RequireAuthenticatedUser().RequireRole("Dispatcher").AddRequirements(new HumanSessionRequirement()))
-            .AddPolicy(AuthPolicies.Technician, policy => policy.RequireAuthenticatedUser().RequireRole("Technician").AddRequirements(new HumanSessionRequirement()))
+            .AddPolicy(AuthPolicies.Dispatcher, policy => policy.RequireAuthenticatedUser().RequireRole(IdentityRoles.Dispatcher).AddRequirements(new HumanSessionRequirement()))
+            .AddPolicy(AuthPolicies.Technician, policy => policy.RequireAuthenticatedUser().RequireRole(IdentityRoles.Technician).AddRequirements(new HumanSessionRequirement()))
             .AddPolicy(AuthPolicies.Machine, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                 context.User.HasScope(AuthPolicies.IngestScope) && !context.User.HasScope(AuthPolicies.HumanScope)
                 && !context.User.HasClaim(claim => claim.Type == Claims.Role)));

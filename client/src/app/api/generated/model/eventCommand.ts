@@ -8,14 +8,16 @@
  * Do not edit the class manually.
  */
 import { EventCommandKind } from './eventCommandKind';
+import { EventPriority } from './eventPriority';
+import { EventTrigger } from './eventTrigger';
 
 export interface EventCommand {
   operationId: string;
   expectedVersion: string;
   kind: EventCommandKind;
   technicianId?: string | null;
-  trigger?: string | null;
-  priority?: string | null;
+  trigger?: EventTrigger | null;
+  priority?: EventPriority | null;
   text?: string | null;
   requestId?: string | null;
   requestVersion?: string | null;

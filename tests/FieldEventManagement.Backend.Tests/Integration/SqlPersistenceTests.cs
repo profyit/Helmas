@@ -117,11 +117,11 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
             {
                 ActorUserId = user.Id,
                 OperationId = operation,
-                CommandKind = "create",
+                CommandKind = EventCommandKind.Assign,
                 TargetId = id,
                 RequestHash = new string('a', 64),
                 ResultId = id,
-                ResultCode = "created",
+                ResultCode = CommandResultCode.Completed,
                 CompletedAtUtc = DateTimeOffset.UtcNow
             });
             await context.SaveChangesAsync(CancellationToken.None);
@@ -205,11 +205,11 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
         {
             ActorUserId = technician.Id,
             OperationId = operation,
-            CommandKind = "request",
+            CommandKind = EventCommandKind.CreateRequest,
             TargetId = value.Id,
             RequestHash = new string('a', 64),
             ResultId = request.Id,
-            ResultCode = "requested",
+            ResultCode = CommandResultCode.Completed,
             CompletedAtUtc = DateTimeOffset.UtcNow
         };
         context.CommandReceipts.Add(receipt);

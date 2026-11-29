@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideApi } from '@app/api/generated/provide-api';
+import { EventPriority } from '@app/api/generated/model/eventPriority';
 import { AuthService } from '@app/authentication/auth.service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
@@ -42,12 +43,13 @@ describe('role-aware event state', () => {
   it('cancels older pages and refreshes server aggregates using identical filters', () => {
     store.refresh();
     const stale = http.match(() => true);
-    store.filter({ priority: 'Critical', search: 'Pump' });
+    store.filter({ priority: EventPriority.Critical, search: 'Pump' });
     expect(stale).toHaveLength(2);
     expect(stale.every((request) => request.cancelled)).toBe(true);
     const filtered = http.match(
       (request) =>
-        request.params.get('Priority') === 'Critical' && request.params.get('Search') === 'Pump',
+        request.params.get('Priority') === String(EventPriority.Critical) &&
+        request.params.get('Search') === 'Pump',
     );
     expect(filtered).toHaveLength(2);
     for (const request of filtered)
