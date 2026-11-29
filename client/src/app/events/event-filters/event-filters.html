@@ -1,23 +1,23 @@
-<form [formGroup]="form" (ngSubmit)="apply()" aria-label="Event filters">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>State</mat-label><select matNativeControl aria-label="State" formControlName="status">
-      <option [ngValue]="statusFilter.Active">Active</option>
+<form [formRoot]="filters" aria-label="Event filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>State</mat-label><select matNativeControl aria-label="State" [formField]="filters.status">
+      <option [value]="statusFilter.Active">Active</option>
       <option value="">All states</option>
-      <option [ngValue]="statusFilter.New">New</option>
-      <option [ngValue]="statusFilter.Assigned">Assigned</option>
-      <option [ngValue]="statusFilter.InProgress">InProgress</option>
-      <option [ngValue]="statusFilter.Waiting">Waiting</option>
-      <option [ngValue]="statusFilter.Closed">Closed</option>
-      <option [ngValue]="statusFilter.Cancelled">Cancelled</option>
+      <option [value]="statusFilter.New">New</option>
+      <option [value]="statusFilter.Assigned">Assigned</option>
+      <option [value]="statusFilter.InProgress">InProgress</option>
+      <option [value]="statusFilter.Waiting">Waiting</option>
+      <option [value]="statusFilter.Closed">Closed</option>
+      <option [value]="statusFilter.Cancelled">Cancelled</option>
     </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Priority</mat-label><select matNativeControl aria-label="Priority" formControlName="priority">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Priority</mat-label><select matNativeControl aria-label="Priority" [formField]="filters.priority">
       <option value="">All priorities</option>
-      <option [ngValue]="priorityOption.Low">Low</option>
-      <option [ngValue]="priorityOption.Normal">Normal</option>
-      <option [ngValue]="priorityOption.High">High</option>
-      <option [ngValue]="priorityOption.Critical">Critical</option>
+      <option [value]="priorityOption.Low">Low</option>
+      <option [value]="priorityOption.Normal">Normal</option>
+      <option [value]="priorityOption.High">High</option>
+      <option [value]="priorityOption.Critical">Critical</option>
     </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search title</mat-label><input matInput formControlName="search" [maxlength]="limits.titleLength" /></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Category</mat-label><input matInput formControlName="type" [maxlength]="limits.typeLength" /></mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search title</mat-label><input matInput [formField]="filters.search" /></mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Category</mat-label><input matInput [formField]="filters.type" /></mat-form-field>
   @if (dispatcher()) {
     <fieldset>
       <legend>Assigned technician</legend>
@@ -26,16 +26,16 @@
       ><button mat-button type="button" (click)="clearTechnician()">All technicians</button>
     </fieldset>
   }
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sort</mat-label><select matNativeControl aria-label="Sort" formControlName="sort">
-      <option [ngValue]="sortOption.ReceivedAtUtc">Received</option>
-      <option [ngValue]="sortOption.UpdatedAtUtc">Updated</option>
-      <option [ngValue]="sortOption.Priority">Priority</option>
-      <option [ngValue]="sortOption.Status">State</option>
-      <option [ngValue]="sortOption.Title">Title</option>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sort</mat-label><select matNativeControl aria-label="Sort" [formField]="filters.sort">
+      <option [value]="sortOption.ReceivedAtUtc">Received</option>
+      <option [value]="sortOption.UpdatedAtUtc">Updated</option>
+      <option [value]="sortOption.Priority">Priority</option>
+      <option [value]="sortOption.Status">State</option>
+      <option [value]="sortOption.Title">Title</option>
     </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction</mat-label><select matNativeControl aria-label="Direction" formControlName="direction">
-      <option [ngValue]="true">Descending</option>
-      <option [ngValue]="false">Ascending</option>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Direction</mat-label><select matNativeControl aria-label="Direction" [formField]="filters.direction">
+      <option value="desc">Descending</option>
+      <option value="asc">Ascending</option>
     </select></mat-form-field>
-  <button mat-stroked-button type="submit">Apply filters</button>
+  <button mat-stroked-button type="submit" [disabled]="filters().invalid()">Apply filters</button>
 </form>

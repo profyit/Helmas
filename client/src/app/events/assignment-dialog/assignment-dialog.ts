@@ -2,7 +2,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { apply, form, FormField, required, schema } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
@@ -16,9 +16,14 @@ export interface AssignmentDialogData {
   confirmation: string;
 }
 
+// The technician control owns its validation; the form below applies it.
+const selectionSchema = schema<string>((path) => {
+  required(path, { message: 'Select a technician.' });
+});
+
 @Component({
   selector: 'app-assignment-dialog',
-  imports: [MatFormFieldModule, MatInputModule, ReactiveFormsModule, MatDialogModule, MatButtonModule],
+  imports: [MatFormFieldModule, MatInputModule, FormField, MatDialogModule, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './assignment-dialog.html',
   styleUrl: './assignment-dialog.scss',
@@ -29,9 +34,9 @@ export class AssignmentDialog {
   private readonly dialog = inject<MatDialogRef<AssignmentDialog, TechnicianSummary>>(MatDialogRef);
   private readonly api = inject(AssignmentsService);
   private readonly requests = new Subject<void>();
-  protected readonly selected = new FormControl('', {
-    nonNullable: true,
-    validators: [(control) => Validators.required(control)],
+  private readonly model = signal({ selected: '' });
+  protected readonly selectionForm = form(this.model, (root) => {
+    apply(root.selected, selectionSchema);
   });
   protected readonly technicians = signal<TechnicianSummary[]>([]);
   protected readonly loading = signal(false);
@@ -45,7 +50,7 @@ export class AssignmentDialog {
         switchMap(() => {
           this.loading.set(true);
           this.error.set('');
-          this.selected.reset();
+          this.model.update((value) => ({ ...value, selected: '' }));
           return this.api.listTechnicians({ skip: this.skip(), take: this.pageSize }).pipe(
             catchError(() => {
               this.technicians.set([]);
@@ -70,7 +75,7 @@ export class AssignmentDialog {
     this.requests.next();
   }
   protected assign(): void {
-    const technician = this.technicians().find((value) => value.id === this.selected.value);
+    const technician = this.technicians().find((value) => value.id === this.model().selected);
     if (technician && !this.loading()) this.dialog.close(technician);
   }
 }

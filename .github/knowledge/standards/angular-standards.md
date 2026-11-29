@@ -54,7 +54,12 @@ versions, import names, global bans or deprecated-API assumptions.
   facade for every simple component.
 - Use a deliberate change-detection strategy compatible with the selected
   version and immutable/signal state. Keep complex business logic out of templates.
-- Use typed Reactive Forms or verified stable Signal Forms as appropriate.
+- Use Signal Forms (`@angular/forms/signals`) with a typed model signal. Bind native
+  controls with `[formField]`/`[formRoot]`, declare validation in `schema()` and
+  `apply()` so each control or control group owns its rules while the component
+  coordinates submission and disabled states. Keep Reactive Forms and `[ngValue]`
+  out of the client: a `<select>` holds string values in the DOM, so model select
+  fields as strings and convert them to contract enums at the API boundary.
   Verify UI-control compatibility and keep one coherent model within a form.
 
 ## Contracts, security and user experience
@@ -133,7 +138,7 @@ component follows its standard root location.
 | Derived synchronous state | `computed`                                            | Effects copying one signal into another      |
 | Route/filter query        | Cancellable RxJS or supported resource API            | Late responses replacing newer filters       |
 | Finite ordered command    | Explicit async workflow and stable operation identity | Blind duplicate submit or hidden retry       |
-| Form                      | Typed Reactive Forms or verified stable Signal Forms  | Mixing incompatible models inside one form   |
+| Form                      | Signal Forms model plus `schema()`/`apply()`, component as coordinator | Reactive Forms, `[ngValue]`, validation spread into templates      |
 | Public URLs               | Standard build environments                           | Runtime loader without a runtime requirement |
 | Contract types            | Generated SDK or explicit single owner                | Hand-edited generated output                 |
 

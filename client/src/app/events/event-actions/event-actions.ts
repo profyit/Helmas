@@ -9,26 +9,35 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { apply, form, FormField, FormRoot, maxLength, required, schema } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { EventAction } from '@app/api/generated/model/eventAction';
 import { EventCommandKind } from '@app/api/generated/model/eventCommandKind';
-import type { EventDetail } from '@app/api/generated/model/eventDetail';
 import { EventPriority } from '@app/api/generated/model/eventPriority';
 import { EventTrigger } from '@app/api/generated/model/eventTrigger';
+import type { EventDetail } from '@app/api/generated/model/eventDetail';
 import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
 import type { AssignmentDialogData } from '@app/events/assignment-dialog/assignment-dialog';
 import { AssignmentDialog } from '@app/events/assignment-dialog/assignment-dialog';
 import { ConfirmationDialog } from '@app/events/confirmation-dialog/confirmation-dialog';
 import { EventCommands } from '@app/events/event-commands';
 import { labels } from '@app/events/event-labels';
+import { enumValue } from '@app/events/event-values';
 import { limits } from '@app/infrastructure/limits';
 import { firstValueFrom } from 'rxjs';
 
+// The comment control owns its validation; the form below applies it and coordinates submit.
+const commentSchema = schema<string>((path) => {
+  required(path, { message: 'Enter a comment.' });
+  maxLength(path, limits.commentLength, {
+    message: `Enter a comment of at most ${limits.commentLength.toString()} characters.`,
+  });
+});
+
 @Component({
   selector: 'app-event-actions',
-  imports: [MatFormFieldModule, MatInputModule, ReactiveFormsModule, MatButtonModule],
+  imports: [MatFormFieldModule, MatInputModule, FormField, FormRoot, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './event-actions.html',
   styleUrl: './event-actions.scss',
@@ -39,7 +48,6 @@ export class EventActions {
   private readonly dialogs = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly labels = labels;
-  protected readonly limits = limits;
   protected readonly actions = EventAction;
   protected readonly priorityOption = EventPriority;
   protected readonly preparing = signal(false);
@@ -51,18 +59,24 @@ export class EventActions {
     { action: EventAction.Close, trigger: EventTrigger.Close },
     { action: EventAction.Cancel, trigger: EventTrigger.Cancel },
   ];
-  protected readonly comment = new FormControl('', {
-    nonNullable: true,
-    validators: [
-      (control) => Validators.required(control),
-      Validators.maxLength(limits.commentLength),
-    ],
-  });
-  protected readonly commentForm = new FormGroup({ comment: this.comment });
+  private readonly commentModel = signal({ comment: '' });
+  protected readonly commentForm = form(
+    this.commentModel,
+    (root) => {
+      apply(root.comment, commentSchema);
+    },
+    {
+      submission: {
+        action: () => {
+          void this.addComment();
+          return Promise.resolve(undefined);
+        },
+      },
+    },
+  );
+  private readonly priorityModel = signal({ priority: String(EventPriority.High) });
+  protected readonly priorityForm = form(this.priorityModel);
   readonly loading = input(false);
-  protected readonly priority = new FormControl<EventPriority>(EventPriority.High, {
-    nonNullable: true,
-  });
   protected allowed(action: EventAction): boolean {
     return this.detail().event.allowedActions?.includes(action) ?? false;
   }
@@ -120,21 +134,17 @@ export class EventActions {
     await this.commands.execute(this.detail().event.id, {
       expectedVersion: this.detail().event.version,
       kind: EventCommandKind.ChangePriority,
-      priority: this.priority.value,
+      priority: enumValue<EventPriority>(EventPriority, this.priorityModel().priority) ?? EventPriority.High,
     });
   }
-  protected async addComment(): Promise<void> {
-    if (this.comment.invalid) {
-      this.comment.markAsTouched();
-      return;
-    }
+  private async addComment(): Promise<void> {
     if (
       await this.commands.execute(this.detail().event.id, {
         expectedVersion: this.detail().event.version,
         kind: EventCommandKind.AddComment,
-        text: this.comment.value,
+        text: this.commentModel().comment,
       })
     )
-      this.comment.reset();
+      this.commentModel.update((value) => ({ ...value, comment: '' }));
   }
 }

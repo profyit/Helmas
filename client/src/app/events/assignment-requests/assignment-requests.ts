@@ -12,8 +12,8 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { form, FormField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import { AssignmentRequestStatus } from '@app/api/generated/model/assignmentRequestStatus';
 import { EventAction } from '@app/api/generated/model/eventAction';
@@ -22,6 +22,7 @@ import type { RequestSummary } from '@app/api/generated/model/requestSummary';
 import { EventCommands } from '@app/events/event-commands';
 import { EventConnection } from '@app/events/event-connection';
 import { labels } from '@app/events/event-labels';
+import { enumValue } from '@app/events/event-values';
 import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
@@ -33,7 +34,7 @@ const DECISION_LABELS: Partial<Record<EventAction, string>> = {
 
 @Component({
   selector: 'app-assignment-requests',
-  imports: [MatFormFieldModule, MatInputModule, DatePipe, MatButtonModule, ReactiveFormsModule],
+  imports: [MatFormFieldModule, MatInputModule, DatePipe, MatButtonModule, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './assignment-requests.html',
   styleUrl: './assignment-requests.scss',
@@ -52,17 +53,11 @@ export class AssignmentRequests {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly pageSize = limits.pageSize;
-  protected readonly statusControl = new FormControl<AssignmentRequestStatus | ''>(
-    AssignmentRequestStatus.Pending,
-    { nonNullable: true },
-  );
+  private readonly model = signal({ status: String(AssignmentRequestStatus.Pending) });
+  protected readonly statusForm = form(this.model);
+  private appliedStatus = this.model().status;
   constructor() {
     const destroyRef = inject(DestroyRef);
-    this.statusControl.valueChanges
-      .pipe(takeUntilDestroyed(destroyRef))
-      .subscribe(() => {
-        this.page(0);
-      });
     this.requests
       .pipe(
         switchMap((load) => {
@@ -70,13 +65,13 @@ export class AssignmentRequests {
           this.loading.set(true);
           this.error.set('');
           const eventId = this.eventId();
-          const status = this.statusControl.value;
+          const status = enumValue<AssignmentRequestStatus>(AssignmentRequestStatus, this.model().status);
           return this.api
             .listAssignmentRequests({
               skip: this.skip(),
               take: this.pageSize,
               ...(eventId ? { eventId } : {}),
-              ...(status ? { status } : {}),
+              ...(status !== undefined ? { status } : {}),
             })
             .pipe(
               catchError(() => {
@@ -102,6 +97,13 @@ export class AssignmentRequests {
       this.requests.next(false);
       this.rows.set([]);
       this.total.set(0);
+    });
+    // The status control owns its value; the parent reacts when the user changes it.
+    effect(() => {
+      const status = this.model().status;
+      if (status === this.appliedStatus) return;
+      this.appliedStatus = status;
+      this.page(0);
     });
     effect(() => {
       this.eventId();

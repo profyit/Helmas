@@ -38,11 +38,11 @@
   </div>
   @if (allowed(actions.ChangePriority)) {
     <div class="actions">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>New priority</mat-label><select matNativeControl aria-label="New priority" [formControl]="priority">
-          <option [ngValue]="priorityOption.Low">Low</option>
-          <option [ngValue]="priorityOption.Normal">Normal</option>
-          <option [ngValue]="priorityOption.High">High</option>
-          <option [ngValue]="priorityOption.Critical">Critical</option>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>New priority</mat-label><select matNativeControl aria-label="New priority" [formField]="priorityForm.priority">
+          <option [value]="priorityOption.Low">Low</option>
+          <option [value]="priorityOption.Normal">Normal</option>
+          <option [value]="priorityOption.High">High</option>
+          <option [value]="priorityOption.Critical">Critical</option>
         </select></mat-form-field>
       <button
         mat-stroked-button
@@ -55,15 +55,15 @@
     </div>
   }
   @if (allowed(actions.AddComment)) {
-    <form [formGroup]="commentForm" (ngSubmit)="addComment()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Comment</mat-label><textarea matInput [formControl]="comment" [maxlength]="limits.commentLength" rows="3"></textarea></mat-form-field>
-      @if (comment.invalid && comment.touched) {
-        <p role="alert">Enter a comment of at most {{ limits.commentLength }} characters.</p>
+    <form [formRoot]="commentForm">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Comment</mat-label><textarea matInput [formField]="commentForm.comment" rows="3"></textarea></mat-form-field>
+      @if (commentForm.comment().invalid() && commentForm.comment().touched()) {
+        <p role="alert">{{ commentForm.comment().errors()[0]?.message }}</p>
       }
       <button
         mat-stroked-button
         type="submit"
-        [disabled]="commands.busy() || commands.hasPending() || loading() || comment.invalid"
+        [disabled]="commands.busy() || commands.hasPending() || loading() || commentForm().invalid()"
       >
         Add comment
       </button>

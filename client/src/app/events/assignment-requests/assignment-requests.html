@@ -1,11 +1,11 @@
 <section aria-label="Assignment requests">
   <h2>Assignment requests</h2>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Request status</mat-label><select matNativeControl aria-label="Request status" [formControl]="statusControl">
-      <option [ngValue]="requestStatus.Pending">Pending</option>
-      <option [ngValue]="requestStatus.Approved">Approved</option>
-      <option [ngValue]="requestStatus.Rejected">Rejected</option>
-      <option [ngValue]="requestStatus.Withdrawn">Withdrawn</option>
-      <option [ngValue]="''">All</option>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Request status</mat-label><select matNativeControl aria-label="Request status" [formField]="statusForm.status">
+      <option [value]="requestStatus.Pending">Pending</option>
+      <option [value]="requestStatus.Approved">Approved</option>
+      <option [value]="requestStatus.Rejected">Rejected</option>
+      <option [value]="requestStatus.Withdrawn">Withdrawn</option>
+      <option value="">All</option>
     </select></mat-form-field>
   <button mat-button (click)="refresh()" [disabled]="loading()">Refresh requests</button>
   @if (loading()) {

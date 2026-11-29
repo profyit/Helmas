@@ -54,5 +54,5 @@ function select(element: HTMLSelectElement, label: string): void {
   const option = Array.from(element.options).find((candidate) => candidate.label === label);
   if (!option) throw new Error(`Missing option ${label}.`);
   element.value = option.value;
-  element.dispatchEvent(new Event('change'));
+  element.dispatchEvent(new Event('input'));
 }
