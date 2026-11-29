@@ -10,7 +10,7 @@ public sealed class AssignmentRequestConfiguration : IEntityTypeConfiguration<As
 {
     public void Configure(EntityTypeBuilder<AssignmentRequest> builder)
     {
-        builder.ToTable("AssignmentRequests", table => table.HasCheckConstraint("CK_AssignmentRequests_Status", "[Status] BETWEEN 1 AND 4"));
+        builder.ToTable("AssignmentRequests");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.TechnicianId).HasMaxLength(EventLimits.UserId).IsRequired();
         builder.Property(x => x.DecidedByUserId).HasMaxLength(EventLimits.UserId);
@@ -21,6 +21,7 @@ public sealed class AssignmentRequestConfiguration : IEntityTypeConfiguration<As
         builder.HasOne<FieldEvent>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.TechnicianId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AssignmentRequestStatusLookup>().WithMany().HasForeignKey(x => x.Status).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

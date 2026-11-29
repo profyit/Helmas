@@ -34,6 +34,41 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         builder.Entity<IdentityUserLogin<string>>().Property(login => login.ProviderKey).HasMaxLength(EventLimits.UserId);
         builder.Entity<IdentityUserToken<string>>().Property(token => token.LoginProvider).HasMaxLength(EventLimits.UserId);
         builder.Entity<IdentityUserToken<string>>().Property(token => token.Name).HasMaxLength(EventLimits.UserId);
+        ConfigureLookup<EventStatusLookup, EventStatus>(builder, "EventStatuses");
+        ConfigureLookup<EventPriorityLookup, EventPriority>(builder, "EventPriorities");
+        ConfigureLookup<EventActionLookup, EventAction>(builder, "EventActions");
+        ConfigureLookup<AuditActorTypeLookup, AuditActorType>(builder, "AuditActorTypes");
+        ConfigureLookup<EventCommandKindLookup, EventCommandKind>(builder, "EventCommandKinds");
+        ConfigureLookup<CommandResultCodeLookup, CommandResultCode>(builder, "CommandResultCodes");
+        ConfigureLookup<AssignmentRequestStatusLookup, AssignmentRequestStatus>(builder, "AssignmentRequestStatuses");
+        ConfigureLookup<NotificationKindLookup, NotificationKind>(builder, "NotificationKinds");
+        ConfigureLookup<OutboxWorkKindLookup, OutboxWorkKind>(builder, "OutboxWorkKinds");
+        ConfigureLookup<OutboxStageLookup, OutboxStage>(builder, "OutboxStages");
+        ConfigureLookup<NotificationDeliveryStageLookup, NotificationDeliveryStage>(builder, "NotificationDeliveryStages");
+    }
+
+    /// <summary>
+    /// Reference table for a finite classification: fact tables keep the numeric enum
+    /// value and reference it, so reports join the row for code/display text while API
+    /// responses continue to carry only the number. Rows are seeded from the enum, so
+    /// the stored vocabulary cannot drift from the code.
+    /// </summary>
+    private static void ConfigureLookup<TEntity, TEnum>(ModelBuilder builder, string table)
+        where TEntity : LookupRow<TEnum>, new() where TEnum : struct, Enum
+    {
+        var lookup = builder.Entity<TEntity>();
+        lookup.ToTable(table);
+        lookup.HasKey(row => row.Id);
+        lookup.Property(row => row.Id).HasConversion<int>();
+        lookup.Property(row => row.Code).HasMaxLength(StorageLimits.LookupCode).IsRequired();
+        lookup.Property(row => row.DisplayName).HasMaxLength(StorageLimits.LookupDisplayName).IsRequired();
+        lookup.HasIndex(row => row.Code).IsUnique();
+        lookup.HasData(Enum.GetValues<TEnum>().Select(value => new TEntity
+        {
+            Id = value,
+            Code = value.ToString(),
+            DisplayName = value.ToString()
+        }));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>

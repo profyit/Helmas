@@ -10,8 +10,7 @@ public sealed class CommandReceiptConfiguration : IEntityTypeConfiguration<Comma
 {
     public void Configure(EntityTypeBuilder<CommandReceipt> builder)
     {
-        builder.ToTable("CommandReceipts", table =>
-            table.HasCheckConstraint("CK_CommandReceipts_CommandKind", "[CommandKind] BETWEEN 1 AND 9"));
+        builder.ToTable("CommandReceipts");
         builder.HasAlternateKey(x => x.Id);
         builder.Property(x => x.Id).HasDefaultValueSql("NEWID()");
         builder.HasKey(x => new { x.ActorUserId, x.OperationId });
@@ -20,6 +19,8 @@ public sealed class CommandReceiptConfiguration : IEntityTypeConfiguration<Comma
         builder.Property(x => x.RequestHash).HasMaxLength(IngestionLimits.Hash).IsUnicode(false).IsRequired();
         builder.Property(x => x.ResultCode).HasConversion<int>().IsRequired();
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<EventCommandKindLookup>().WithMany().HasForeignKey(x => x.CommandKind).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CommandResultCodeLookup>().WithMany().HasForeignKey(x => x.ResultCode).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

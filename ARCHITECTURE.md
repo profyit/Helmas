@@ -491,6 +491,13 @@ notification work references one.
 | PushSessionBindings | Subscription and validated session; revocation |
 | NotificationDeliveries | Unique notice/subscription; independent lease/retry/outcome |
 
+Finite classifications (status, priority, action, actor type, command kind, result
+code, request status, notification kind, outbox work kind/stage and delivery stage)
+are seeded type tables keyed by the numeric value. Fact rows reference them with
+restricted foreign keys, so SQL and reports join `Code`/`DisplayName` for text
+while API responses carry only the number; the wording a user sees stays in the
+client's label mapping.
+
 Command notices deduplicate by receipt/recipient/kind, matching actor-scoped operation
 IDs. Ingestion/legacy notices use a separate filtered operation/recipient/kind index.
 Different actors choosing the same UUID must not create a false conflict.
@@ -524,9 +531,11 @@ erDiagram
     }
 ```
 
-A composite FK binds payload and receipt identity. SQLite uses WAL, binary identity
-comparison, UTC-tick conversion and an application-managed GUID concurrency token.
-Delivered payload cleanup leaves receipts intact.
+A composite FK binds payload and receipt identity. Queue status and audit action are
+seeded type tables referenced by restricted foreign keys, so operational queries
+join `Code`/`DisplayName` for text while queue rows keep the numeric value. SQLite
+uses WAL, binary identity comparison, UTC-tick conversion and an application-managed
+GUID concurrency token. Delivered payload cleanup leaves receipts intact.
 
 ### Migrations and initialization
 

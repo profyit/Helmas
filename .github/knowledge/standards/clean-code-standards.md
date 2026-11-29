@@ -109,6 +109,10 @@ one global constants file containing unrelated limits, transport tokens and UI t
 - When two vocabularies meet, for example a state-machine trigger and the recorded
   action it produces, bridge them with an explicit mapping instead of assuming the
   values or names line up.
+- If the database must render the wording itself, for example in reports or ad-hoc
+  SQL, give the classification a seeded type table keyed by the numeric value with
+  a foreign key from the fact rows so joins resolve text from data. Application
+  responses still carry only the number; the view keeps the single label mapping.
 
 ## Change and review workflow
 

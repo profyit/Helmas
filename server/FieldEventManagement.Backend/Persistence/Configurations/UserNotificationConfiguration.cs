@@ -10,7 +10,7 @@ public sealed class UserNotificationConfiguration : IEntityTypeConfiguration<Use
 {
     public void Configure(EntityTypeBuilder<UserNotification> builder)
     {
-        builder.ToTable("UserNotifications", table => table.HasCheckConstraint("CK_UserNotifications_Kind", "[Kind] BETWEEN 1 AND 8"));
+        builder.ToTable("UserNotifications");
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.Id, x.UserId });
         builder.Property(x => x.UserId).HasMaxLength(EventLimits.UserId).IsRequired();
@@ -23,6 +23,7 @@ public sealed class UserNotificationConfiguration : IEntityTypeConfiguration<Use
         builder.HasIndex(x => new { x.UserId, x.CreatedAtUtc, x.Id });
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FieldEvent>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<NotificationKindLookup>().WithMany().HasForeignKey(x => x.Kind).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -102,6 +102,18 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Action");
+
+                    b.HasIndex("ActorType");
+
+                    b.HasIndex("NewPriority");
+
+                    b.HasIndex("NewStatus");
+
+                    b.HasIndex("OldPriority");
+
+                    b.HasIndex("OldStatus");
+
                     b.HasIndex("EventId", "CreatedAtUtc", "Id");
 
                     b.ToTable("EventHistory", (string)null);
@@ -195,6 +207,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                     b.HasIndex("MessageId")
                         .IsUnique();
 
+                    b.HasIndex("Priority");
+
                     b.HasIndex("SourceId", "ExternalEventId")
                         .IsUnique();
 
@@ -207,8 +221,6 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                             t.HasCheckConstraint("CK_Events_Assignment", "([Status] = 1 AND [AssignedTechnicianId] IS NULL) OR ([Status] IN (2,3,4,5) AND [AssignedTechnicianId] IS NOT NULL) OR [Status] = 6");
 
                             t.HasCheckConstraint("CK_Events_Coordinates", "([Latitude] IS NULL AND [Longitude] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL AND [Latitude] BETWEEN -90 AND 90 AND [Longitude] BETWEEN -180 AND 180)");
-
-                            t.HasCheckConstraint("CK_Events_State", "[Status] BETWEEN 1 AND 6 AND [Priority] BETWEEN 1 AND 4");
                         });
                 });
 
@@ -357,9 +369,92 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasIndex("Status", "RequestedAtUtc");
 
-                    b.ToTable("AssignmentRequests", null, t =>
+                    b.ToTable("AssignmentRequests", (string)null);
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.AssignmentRequestStatusLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentRequestStatuses", (string)null);
+
+                    b.HasData(
+                        new
                         {
-                            t.HasCheckConstraint("CK_AssignmentRequests_Status", "[Status] BETWEEN 1 AND 4");
+                            Id = 1,
+                            Code = "Pending",
+                            DisplayName = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Approved",
+                            DisplayName = "Approved"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Rejected",
+                            DisplayName = "Rejected"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "Withdrawn",
+                            DisplayName = "Withdrawn"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.AuditActorTypeLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("AuditActorTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Machine",
+                            DisplayName = "Machine"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Human",
+                            DisplayName = "Human"
                         });
                 });
 
@@ -400,9 +495,278 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasKey("ActorUserId", "OperationId");
 
-                    b.ToTable("CommandReceipts", null, t =>
+                    b.HasIndex("CommandKind");
+
+                    b.HasIndex("ResultCode");
+
+                    b.ToTable("CommandReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.CommandResultCodeLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("CommandResultCodes", (string)null);
+
+                    b.HasData(
+                        new
                         {
-                            t.HasCheckConstraint("CK_CommandReceipts_CommandKind", "[CommandKind] BETWEEN 1 AND 9");
+                            Id = 1,
+                            Code = "Completed",
+                            DisplayName = "Completed"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.EventActionLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EventActions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Created",
+                            DisplayName = "Created"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Assign",
+                            DisplayName = "Assign"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Reassign",
+                            DisplayName = "Reassign"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "Start",
+                            DisplayName = "Start"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "Wait",
+                            DisplayName = "Wait"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "Resume",
+                            DisplayName = "Resume"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Code = "Close",
+                            DisplayName = "Close"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Code = "Cancel",
+                            DisplayName = "Cancel"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Code = "ChangePriority",
+                            DisplayName = "ChangePriority"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Code = "AddComment",
+                            DisplayName = "AddComment"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Code = "RequestCreated",
+                            DisplayName = "RequestCreated"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Code = "RequestApproved",
+                            DisplayName = "RequestApproved"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Code = "RequestRejected",
+                            DisplayName = "RequestRejected"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Code = "RequestWithdrawn",
+                            DisplayName = "RequestWithdrawn"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.EventCommandKindLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EventCommandKinds", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Assign",
+                            DisplayName = "Assign"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Reassign",
+                            DisplayName = "Reassign"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Transition",
+                            DisplayName = "Transition"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "ChangePriority",
+                            DisplayName = "ChangePriority"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "AddComment",
+                            DisplayName = "AddComment"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "CreateRequest",
+                            DisplayName = "CreateRequest"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Code = "ApproveRequest",
+                            DisplayName = "ApproveRequest"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Code = "RejectRequest",
+                            DisplayName = "RejectRequest"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Code = "WithdrawRequest",
+                            DisplayName = "WithdrawRequest"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.EventPriorityLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EventPriorities", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Low",
+                            DisplayName = "Low"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Normal",
+                            DisplayName = "Normal"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "High",
+                            DisplayName = "High"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "Critical",
+                            DisplayName = "Critical"
                         });
                 });
 
@@ -424,6 +788,67 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EventSources", (string)null);
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.EventStatusLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("EventStatuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "New",
+                            DisplayName = "New"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Assigned",
+                            DisplayName = "Assigned"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "InProgress",
+                            DisplayName = "InProgress"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "Waiting",
+                            DisplayName = "Waiting"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "Closed",
+                            DisplayName = "Closed"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "Cancelled",
+                            DisplayName = "Cancelled"
+                        });
                 });
 
             modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.NotificationDelivery", b =>
@@ -488,7 +913,135 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.ToTable("NotificationDeliveries", null, t =>
                         {
-                            t.HasCheckConstraint("CK_NotificationDeliveries_Stage", "[Stage] BETWEEN 1 AND 5 AND [Attempts] >= 0");
+                            t.HasCheckConstraint("CK_NotificationDeliveries_Attempts", "[Attempts] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.NotificationDeliveryStageLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("NotificationDeliveryStages", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Pending",
+                            DisplayName = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Processing",
+                            DisplayName = "Processing"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Sent",
+                            DisplayName = "Sent"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "Disabled",
+                            DisplayName = "Disabled"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "Failed",
+                            DisplayName = "Failed"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.NotificationKindLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("NotificationKinds", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "EventCreated",
+                            DisplayName = "EventCreated"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "AssignmentChanged",
+                            DisplayName = "AssignmentChanged"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "StatusChanged",
+                            DisplayName = "StatusChanged"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "AssignmentRequested",
+                            DisplayName = "AssignmentRequested"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "CommentAdded",
+                            DisplayName = "CommentAdded"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "RequestDecided",
+                            DisplayName = "RequestDecided"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Code = "PriorityChanged",
+                            DisplayName = "PriorityChanged"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Code = "EventRemoved",
+                            DisplayName = "EventRemoved"
                         });
                 });
 
@@ -561,13 +1114,113 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[NotificationId] IS NOT NULL");
 
+                    b.HasIndex("WorkKind");
+
                     b.HasIndex("Stage", "NextAttemptAtUtc", "LeaseExpiresAtUtc");
 
                     b.ToTable("OutboxMessages", null, t =>
                         {
-                            t.HasCheckConstraint("CK_OutboxMessages_Stage", "[Stage] BETWEEN 1 AND 6 AND [Attempts] >= 0");
+                            t.HasCheckConstraint("CK_OutboxMessages_Attempts", "[Attempts] >= 0");
 
                             t.HasCheckConstraint("CK_OutboxMessages_WorkKind", "([WorkKind] = 1 AND [NotificationId] IS NOT NULL) OR ([WorkKind] = 2 AND [NotificationId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.OutboxStageLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("OutboxStages", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Pending",
+                            DisplayName = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Processing",
+                            DisplayName = "Processing"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "AwaitingAcknowledgement",
+                            DisplayName = "AwaitingAcknowledgement"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "PushPending",
+                            DisplayName = "PushPending"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "Completed",
+                            DisplayName = "Completed"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "DeadLetter",
+                            DisplayName = "DeadLetter"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.OutboxWorkKindLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("OutboxWorkKinds", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "NotificationDelivery",
+                            DisplayName = "NotificationDelivery"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "LiveInvalidation",
+                            DisplayName = "LiveInvalidation"
                         });
                 });
 
@@ -711,6 +1364,8 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasIndex("EventId");
 
+                    b.HasIndex("Kind");
+
                     b.HasIndex("CommandReceiptId", "UserId", "Kind")
                         .IsUnique()
                         .HasFilter("[CommandReceiptId] IS NOT NULL");
@@ -721,10 +1376,7 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
                     b.HasIndex("UserId", "CreatedAtUtc", "Id");
 
-                    b.ToTable("UserNotifications", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_UserNotifications_Kind", "[Kind] BETWEEN 1 AND 8");
-                        });
+                    b.ToTable("UserNotifications", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -1093,11 +1745,45 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
 
             modelBuilder.Entity("FieldEventManagement.Backend.Domain.Events.EventHistory", b =>
                 {
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventActionLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Action")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.AuditActorTypeLookup", null)
+                        .WithMany()
+                        .HasForeignKey("ActorType")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Backend.Domain.Events.FieldEvent", null)
                         .WithMany("History")
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventPriorityLookup", null)
+                        .WithMany()
+                        .HasForeignKey("NewPriority")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventStatusLookup", null)
+                        .WithMany()
+                        .HasForeignKey("NewStatus")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventPriorityLookup", null)
+                        .WithMany()
+                        .HasForeignKey("OldPriority")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventStatusLookup", null)
+                        .WithMany()
+                        .HasForeignKey("OldStatus")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FieldEventManagement.Backend.Domain.Events.FieldEvent", b =>
@@ -1107,9 +1793,21 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .HasForeignKey("AssignedTechnicianId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventPriorityLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Priority")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventSource", null)
                         .WithMany()
                         .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventStatusLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Status")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1142,6 +1840,12 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.AssignmentRequestStatusLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Backend.Persistence.Entities.AppUser", null)
                         .WithMany()
                         .HasForeignKey("TechnicianId")
@@ -1156,10 +1860,28 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .HasForeignKey("ActorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.EventCommandKindLookup", null)
+                        .WithMany()
+                        .HasForeignKey("CommandKind")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.CommandResultCodeLookup", null)
+                        .WithMany()
+                        .HasForeignKey("ResultCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.NotificationDelivery", b =>
                 {
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.NotificationDeliveryStageLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Stage")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Backend.Persistence.Entities.UserNotification", null)
                         .WithMany()
                         .HasForeignKey("NotificationId", "UserId")
@@ -1181,6 +1903,18 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("NotificationId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.OutboxStageLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Stage")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.OutboxWorkKindLookup", null)
+                        .WithMany()
+                        .HasForeignKey("WorkKind")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FieldEventManagement.Backend.Persistence.Entities.PushSessionBinding", b =>
@@ -1214,6 +1948,12 @@ namespace FieldEventManagement.Backend.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FieldEventManagement.Backend.Persistence.Entities.NotificationKindLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Kind")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("FieldEventManagement.Backend.Persistence.Entities.AppUser", null)
                         .WithMany()

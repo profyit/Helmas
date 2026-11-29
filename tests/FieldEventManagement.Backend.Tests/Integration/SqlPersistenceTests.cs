@@ -136,6 +136,22 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
     }
 
     [Fact]
+    public async Task LookupTablesJoinForDisplayAndRejectUndefinedClassificationValues()
+    {
+        Guid id;
+        await using (var setup = fixture.CreateContext()) { id = NewEvent(setup).Id; await setup.SaveChangesAsync(CancellationToken.None); }
+        await using var context = fixture.CreateContext();
+        // A stored numeric classification resolves to its display row by join.
+        var display = await context.Database.SqlQuery<string>(
+            $"SELECT TOP(1) [s].[DisplayName] FROM [Events] [e] JOIN [EventStatuses] [s] ON [s].[Id] = [e].[Status] WHERE [e].[Id] = {id}")
+            .ToListAsync(CancellationToken.None);
+        Assert.Equal("New", Assert.Single(display));
+        // Values outside the seeded vocabulary are rejected by the foreign key, not stored.
+        await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() =>
+            context.Database.ExecuteSqlAsync($"UPDATE [Events] SET [Status] = 99 WHERE [Id] = {id}"));
+    }
+
+    [Fact]
     public async Task HistoryAndCommentsAreAppendOnly()
     {
         await using var context = fixture.CreateContext();

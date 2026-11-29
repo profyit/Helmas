@@ -10,7 +10,7 @@ public sealed class NotificationDeliveryConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<NotificationDelivery> builder)
     {
-        builder.ToTable("NotificationDeliveries", table => table.HasCheckConstraint("CK_NotificationDeliveries_Stage", "[Stage] BETWEEN 1 AND 5 AND [Attempts] >= 0"));
+        builder.ToTable("NotificationDeliveries", table => table.HasCheckConstraint("CK_NotificationDeliveries_Attempts", "[Attempts] >= 0"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.UserId).HasMaxLength(EventLimits.UserId).IsRequired();
         builder.Property(x => x.Stage).HasConversion<int>();
@@ -21,6 +21,7 @@ public sealed class NotificationDeliveryConfiguration : IEntityTypeConfiguration
         builder.HasIndex(x => new { x.Stage, x.NextAttemptAtUtc });
         builder.HasOne<UserNotification>().WithMany().HasForeignKey(x => new { x.NotificationId, x.UserId }).HasPrincipalKey(x => new { x.Id, x.UserId }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PushSubscription>().WithMany().HasForeignKey(x => new { x.SubscriptionId, x.UserId }).HasPrincipalKey(x => new { x.Id, x.UserId }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<NotificationDeliveryStageLookup>().WithMany().HasForeignKey(x => x.Stage).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

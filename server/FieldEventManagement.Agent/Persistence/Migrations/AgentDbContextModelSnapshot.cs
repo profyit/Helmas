@@ -86,11 +86,114 @@ namespace FieldEventManagement.Agent.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Action");
+
                     b.HasIndex("MessageId", "AtUtc", "Id");
 
-                    b.ToTable("QueueAudits", null, t =>
+                    b.ToTable("QueueAudits", (string)null);
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Agent.Persistence.QueueAuditActionLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("QueueAuditActions", (string)null);
+
+                    b.HasData(
+                        new
                         {
-                            t.HasCheckConstraint("CK_QueueAudits_Action", "Action BETWEEN 1 AND 5");
+                            Id = 1,
+                            Code = "Claimed",
+                            DisplayName = "Claimed"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "RetryScheduled",
+                            DisplayName = "RetryScheduled"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Delivered",
+                            DisplayName = "Delivered"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "DeadLettered",
+                            DisplayName = "DeadLettered"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "OperatorReplayed",
+                            DisplayName = "OperatorReplayed"
+                        });
+                });
+
+            modelBuilder.Entity("FieldEventManagement.Agent.Persistence.QueueStatusLookup", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("QueueStatuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "Pending",
+                            DisplayName = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "Processing",
+                            DisplayName = "Processing"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "Delivered",
+                            DisplayName = "Delivered"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "DeadLetter",
+                            DisplayName = "DeadLetter"
                         });
                 });
 
@@ -161,13 +264,17 @@ namespace FieldEventManagement.Agent.Persistence.Migrations
                             t.HasCheckConstraint("CK_Queue_Lease", "(Status = 2 AND LeaseOwner IS NOT NULL AND LeaseExpiresAtUtc IS NOT NULL) OR (Status <> 2 AND LeaseOwner IS NULL AND LeaseExpiresAtUtc IS NULL)");
 
                             t.HasCheckConstraint("CK_Queue_Payload", "PayloadBytes > 0 AND PayloadBytes = length(CAST(PayloadJson AS BLOB))");
-
-                            t.HasCheckConstraint("CK_Queue_Status", "Status BETWEEN 1 AND 4");
                         });
                 });
 
             modelBuilder.Entity("FieldEventManagement.Agent.Persistence.QueueAudit", b =>
                 {
+                    b.HasOne("FieldEventManagement.Agent.Persistence.QueueAuditActionLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Action")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Agent.Persistence.IngestionReceipt", null)
                         .WithMany()
                         .HasForeignKey("MessageId")
@@ -177,6 +284,12 @@ namespace FieldEventManagement.Agent.Persistence.Migrations
 
             modelBuilder.Entity("FieldEventManagement.Agent.Persistence.QueuedEvent", b =>
                 {
+                    b.HasOne("FieldEventManagement.Agent.Persistence.QueueStatusLookup", null)
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FieldEventManagement.Agent.Persistence.IngestionReceipt", null)
                         .WithMany()
                         .HasForeignKey("MessageId", "SourceId", "ExternalEventId")

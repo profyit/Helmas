@@ -1,5 +1,6 @@
 using System.Text;
 using FieldEventManagement.Agent.Persistence;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,6 +132,22 @@ public sealed class AgentPersistenceTests : IAsyncLifetime
         item = Add(context, "source", "different");
         item.ExternalEventId = "mismatched";
         await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task LookupTablesJoinForDisplayAndRejectUndefinedStatusValues()
+    {
+        await using var context = CreateContext();
+        Add(context, "source", "id");
+        await context.SaveChangesAsync(CancellationToken.None);
+        // A stored numeric status resolves to its display row by join.
+        var display = await context.Database.SqlQueryRaw<string>(
+            "SELECT [l].[DisplayName] FROM [QueuedEvents] [q] JOIN [QueueStatuses] [l] ON [l].[Id] = [q].[Status] WHERE [q].[SourceId] = 'source'")
+            .ToListAsync(CancellationToken.None);
+        Assert.Equal("Pending", Assert.Single(display));
+        // Values outside the seeded vocabulary are rejected by the foreign key, not stored.
+        await Assert.ThrowsAsync<SqliteException>(() =>
+            context.Database.ExecuteSqlRawAsync("UPDATE [QueuedEvents] SET [Status] = 99 WHERE [SourceId] = 'source'", CancellationToken.None));
     }
 
     [Fact]

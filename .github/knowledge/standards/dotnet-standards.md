@@ -82,6 +82,13 @@ use only APIs supported by the pinned SDK and installed dependencies.
   can only emit untyped numbers or `NUMBER_1` members. Regenerate the client with
   the pinned tooling and never hand-edit generated output; prove the contract with
   the exported host document and a real consumer build.
+- When the database itself must produce display text, for example reporting or
+  ad-hoc joins, model the classification as a seeded type table keyed by the enum
+  value with a restricted foreign key from the fact rows instead of a range check
+  constraint. Seed the rows from the enum (`Enum.GetValues` through `HasData`) so
+  the stored vocabulary cannot drift from the code, order creation/seed before
+  adding keys in the migration, and keep the checks that encode business rules
+  beyond membership, such as assignment or lease consistency.
 - When a column changes representation, for example an enum previously stored as
   text, convert existing values inside the same reviewed migration in both `Up`
   and `Down` so no row is silently lost or fails conversion. Prove the upgrade

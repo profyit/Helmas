@@ -15,4 +15,6 @@ public static class StorageLimits
     public const int ProtectedPushEndpoint = 8192;
     public const int ProtectedPushKey = 1024;
     public const int PushKey = 256;
+    public const int LookupCode = 64;
+    public const int LookupDisplayName = 64;
 }

@@ -12,7 +12,6 @@ public sealed class FieldEventConfiguration : IEntityTypeConfiguration<FieldEven
     {
         builder.ToTable("Events", table =>
         {
-            table.HasCheckConstraint("CK_Events_State", "[Status] BETWEEN 1 AND 6 AND [Priority] BETWEEN 1 AND 4");
             table.HasCheckConstraint("CK_Events_Assignment", "([Status] = 1 AND [AssignedTechnicianId] IS NULL) OR ([Status] IN (2,3,4,5) AND [AssignedTechnicianId] IS NOT NULL) OR [Status] = 6");
             table.HasCheckConstraint("CK_Events_Coordinates", "([Latitude] IS NULL AND [Longitude] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL AND [Latitude] BETWEEN -90 AND 90 AND [Longitude] BETWEEN -180 AND 180)");
         });
@@ -37,6 +36,8 @@ public sealed class FieldEventConfiguration : IEntityTypeConfiguration<FieldEven
         builder.HasIndex(value => new { value.AssignedTechnicianId, value.Status, value.UpdatedAtUtc });
         builder.HasOne<EventSource>().WithMany().HasForeignKey(value => value.SourceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(value => value.AssignedTechnicianId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<EventStatusLookup>().WithMany().HasForeignKey(value => value.Status).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<EventPriorityLookup>().WithMany().HasForeignKey(value => value.Priority).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(value => value.History).WithOne().HasForeignKey(value => value.EventId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(value => value.History).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(value => value.Comments).WithOne().HasForeignKey(value => value.EventId).OnDelete(DeleteBehavior.Restrict);

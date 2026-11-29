@@ -13,7 +13,7 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.ToTable("OutboxMessages", table =>
         {
             table.HasCheckConstraint("CK_OutboxMessages_WorkKind", "([WorkKind] = 1 AND [NotificationId] IS NOT NULL) OR ([WorkKind] = 2 AND [NotificationId] IS NULL)");
-            table.HasCheckConstraint("CK_OutboxMessages_Stage", "[Stage] BETWEEN 1 AND 6 AND [Attempts] >= 0");
+            table.HasCheckConstraint("CK_OutboxMessages_Attempts", "[Attempts] >= 0");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.WorkKind).HasConversion<int>();
@@ -26,6 +26,8 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.HasIndex(x => x.NotificationId).IsUnique().HasFilter("[NotificationId] IS NOT NULL");
         builder.HasIndex(x => new { x.Stage, x.NextAttemptAtUtc, x.LeaseExpiresAtUtc });
         builder.HasOne<UserNotification>().WithMany().HasForeignKey(x => x.NotificationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<OutboxWorkKindLookup>().WithMany().HasForeignKey(x => x.WorkKind).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<OutboxStageLookup>().WithMany().HasForeignKey(x => x.Stage).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

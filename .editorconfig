@@ -25,3 +25,9 @@ dotnet_diagnostic.CA5394.severity = error
 
 [*.md]
 trim_trailing_whitespace = false
+
+# EF scaffolds InsertData value arrays inline in migration bodies. Up() runs once per
+# migration, so CA1861's repeated-allocation premise does not apply to generated code;
+# owned application code stays subject to the rule.
+[server/**/Persistence/Migrations/*.cs]
+dotnet_diagnostic.CA1861.severity = none

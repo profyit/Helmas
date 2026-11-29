@@ -13,7 +13,6 @@ public sealed class QueuedEventConfiguration : IEntityTypeConfiguration<QueuedEv
     {
         builder.ToTable("QueuedEvents", table =>
         {
-            table.HasCheckConstraint("CK_Queue_Status", "Status BETWEEN 1 AND 4");
             table.HasCheckConstraint("CK_Queue_Attempts", "Attempts >= 0");
             table.HasCheckConstraint("CK_Queue_Payload", "PayloadBytes > 0 AND PayloadBytes = length(CAST(PayloadJson AS BLOB))");
             table.HasCheckConstraint("CK_Queue_Lease", "(Status = 2 AND LeaseOwner IS NOT NULL AND LeaseExpiresAtUtc IS NOT NULL) OR (Status <> 2 AND LeaseOwner IS NULL AND LeaseExpiresAtUtc IS NULL)");
@@ -29,5 +28,6 @@ public sealed class QueuedEventConfiguration : IEntityTypeConfiguration<QueuedEv
         builder.HasIndex(item => new { item.Status, item.NextAttemptAtUtc, item.LeaseExpiresAtUtc });
         builder.HasOne<IngestionReceipt>().WithMany().HasForeignKey(item => new { item.MessageId, item.SourceId, item.ExternalEventId })
             .HasPrincipalKey(receipt => new { receipt.MessageId, receipt.SourceId, receipt.ExternalEventId }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<QueueStatusLookup>().WithMany().HasForeignKey(item => item.Status).OnDelete(DeleteBehavior.Restrict);
     }
 }

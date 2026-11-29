@@ -7,12 +7,13 @@ public sealed class QueueAuditConfiguration : IEntityTypeConfiguration<QueueAudi
 {
     public void Configure(EntityTypeBuilder<QueueAudit> builder)
     {
-        builder.ToTable("QueueAudits", table => table.HasCheckConstraint("CK_QueueAudits_Action", "Action BETWEEN 1 AND 5"));
+        builder.ToTable("QueueAudits");
         builder.HasKey(value => value.Id);
         builder.Property(value => value.Action).HasConversion<int>();
         builder.Property(value => value.Actor).HasMaxLength(128);
         builder.Property(value => value.ErrorCode).HasMaxLength(128);
         builder.HasIndex(value => new { value.MessageId, value.AtUtc, value.Id });
         builder.HasOne<IngestionReceipt>().WithMany().HasForeignKey(value => value.MessageId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<QueueAuditActionLookup>().WithMany().HasForeignKey(value => value.Action).OnDelete(DeleteBehavior.Restrict);
     }
 }
