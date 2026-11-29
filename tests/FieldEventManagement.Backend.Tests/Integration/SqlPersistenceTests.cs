@@ -75,8 +75,8 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
         var a = await first.Events.SingleAsync(row => row.Id == id, CancellationToken.None);
         var b = await second.Events.SingleAsync(row => row.Id == id, CancellationToken.None);
         var originalVersion = a.RowVersion.ToArray();
-        a.ChangePriority(Dispatcher, EventPriority.High, TimeProvider.System);
-        b.ChangePriority(Dispatcher, EventPriority.Critical, TimeProvider.System);
+        a.ChangePriority(new(Dispatcher, TimeProvider.System), EventPriority.High);
+        b.ChangePriority(new(Dispatcher, TimeProvider.System), EventPriority.Critical);
         await first.SaveChangesAsync(CancellationToken.None);
         Assert.False(originalVersion.SequenceEqual(a.RowVersion));
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(CancellationToken.None));
@@ -157,7 +157,7 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
         await using var context = fixture.CreateContext();
         var value = NewEvent(context);
         var user = await context.Users.FirstAsync(CancellationToken.None);
-        value.AddComment(new EventActor(user.Id, ActorRole.Dispatcher, true), "immutable", TimeProvider.System);
+        value.AddComment(new EventMutation(new EventActor(user.Id, ActorRole.Dispatcher, true), TimeProvider.System), "immutable");
         await context.SaveChangesAsync(CancellationToken.None);
         context.EventHistory.Remove(value.History.First());
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));

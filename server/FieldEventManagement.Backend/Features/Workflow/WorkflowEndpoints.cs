@@ -20,7 +20,8 @@ public sealed class WorkflowEndpoints : ICarterModule
         var role = context.User.IsInRole(IdentityRoles.Dispatcher) ? ActorRole.Dispatcher : ActorRole.Technician;
         if (!context.User.IsInRole(IdentityRoles.Dispatcher) && !context.User.IsInRole(IdentityRoles.Technician))
             return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden);
-        var result = await service.ExecuteAsync(id, new(context.User.GetClaim(OpenIddictConstants.Claims.Subject)!, role, true), command, cancellationToken);
+        var result = await service.ExecuteAsync(new CommandRequest(id,
+            new(context.User.GetClaim(OpenIddictConstants.Claims.Subject)!, role, true), command), cancellationToken);
         if (result.Response is { } response) return TypedResults.Ok(response);
         return TypedResults.Problem(statusCode: result.Disposition switch
         {

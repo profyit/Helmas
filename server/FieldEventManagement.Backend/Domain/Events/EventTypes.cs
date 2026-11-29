@@ -20,6 +20,17 @@ public sealed record EventOrigin(Guid MessageId, string SourceId, string Externa
 public sealed record EventDetails(string Type, string Title, string? Description, string? LocationLabel,
     decimal? Latitude, decimal? Longitude, EventPriority Priority, DateTimeOffset OccurredAtUtc);
 
+/// <summary>
+/// The shared inputs of one domain mutation: who performs it, when it runs and
+/// which history entry records it. Built once per command and reused by every
+/// <see cref="FieldEvent"/> method it drives.
+/// </summary>
+public sealed record EventMutation(EventActor Actor, TimeProvider Clock, Guid? HistoryId = null);
+
+/// <summary>What a history entry records: the action plus the state it replaced.</summary>
+public sealed record EventChange(EventAction Action, EventStatus? OldStatus, string? OldAssignee,
+    EventPriority? OldPriority, string? Reason = null);
+
 public static class EventLimits
 {
     public const int UserId = 128;

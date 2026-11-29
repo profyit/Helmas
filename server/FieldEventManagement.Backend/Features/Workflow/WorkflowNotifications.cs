@@ -9,9 +9,12 @@ namespace FieldEventManagement.Backend.Features.Workflow;
 
 public sealed class WorkflowNotifications(AppDbContext database, TimeProvider clock)
 {
-    public async Task AddAsync(FieldEvent value, string? oldTechnician, EventStatus oldStatus, EventActor actor,
-        EventCommand command, CommandIdentifiers ids, CancellationToken cancellationToken)
+    public async Task AddAsync(CommandContext context, string? oldTechnician, EventStatus oldStatus, CancellationToken cancellationToken)
     {
+        var value = context.Value;
+        var ids = context.Ids;
+        var actor = context.Request.Actor;
+        var command = context.Request.Command;
         var dispatchers = await (from user in database.Users
                                  join membership in database.UserRoles on user.Id equals membership.UserId
                                  join role in database.Roles on membership.RoleId equals role.Id

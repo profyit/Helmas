@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using FieldEventManagement.Backend.Domain.Events;
 using FluentValidation;
 
@@ -6,6 +9,20 @@ namespace FieldEventManagement.Backend.Features.Workflow;
 public sealed record EventCommand(Guid OperationId, string ExpectedVersion, EventCommandKind Kind,
     string? TechnicianId = null, EventTrigger? Trigger = null, EventPriority? Priority = null,
     string? Text = null, Guid? RequestId = null, string? RequestVersion = null);
+
+/// <summary>
+/// One command execution request. The idempotency hash is derived here instead of
+/// being threaded through the service methods that compare it.
+/// </summary>
+public sealed record CommandRequest(Guid EventId, EventActor Actor, EventCommand Command)
+{
+    public string Hash => Convert.ToHexStringLower(SHA256.HashData(
+        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { eventId = EventId, command = Command }, JsonSerializerOptions.Web))));
+}
+
+/// <summary>The loaded event, its request and the identifiers an application step shares.</summary>
+public sealed record CommandContext(FieldEvent Value, CommandRequest Request, CommandIdentifiers Ids);
+
 public sealed record CommandResponse(Guid EventId, Guid? ResultId, CommandResultCode ResultCode);
 public enum CommandDisposition { Completed, Invalid, Forbidden, NotFound, Conflict }
 public sealed record CommandResult(CommandDisposition Disposition, CommandResponse? Response = null, string? Error = null);

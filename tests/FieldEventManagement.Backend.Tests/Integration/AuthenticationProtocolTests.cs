@@ -212,11 +212,11 @@ public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticatio
         var value = FieldEvent.Create(new EventOrigin(Guid.NewGuid(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString("N"), new string('a', 64), "agent"),
             new EventDetails("type", "title", null, null, null, null, EventPriority.Normal,
                 DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())), TimeProvider.System);
-        value.Assign(new EventActor("dispatcher", ActorRole.Dispatcher, true), user.Id, true, TimeProvider.System);
+        value.Assign(new(new EventActor("dispatcher", ActorRole.Dispatcher, true), TimeProvider.System), user.Id, true);
         database.Events.Add(value); await database.SaveChangesAsync(CancellationToken.None);
         using var own = await GetAsync(browser, $"api/v1/auth/probes/events/{value.Id}", tokens);
         Assert.Equal(HttpStatusCode.NoContent, own.StatusCode);
-        value.Reassign(new EventActor("dispatcher", ActorRole.Dispatcher, true), other.Id, true, TimeProvider.System);
+        value.Reassign(new(new EventActor("dispatcher", ActorRole.Dispatcher, true), TimeProvider.System), other.Id, true);
         await database.SaveChangesAsync(CancellationToken.None);
         using var removed = await GetAsync(browser, $"api/v1/auth/probes/events/{value.Id}", tokens);
         Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);

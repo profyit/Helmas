@@ -7,8 +7,13 @@ namespace FieldEventManagement.Backend.Features.Workflow;
 
 public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow events, TimeProvider clock)
 {
-    public async Task<Guid> ApplyAsync(FieldEvent value, EventActor actor, EventCommand command, CommandIdentifiers ids, CancellationToken cancellationToken)
+    public async Task<Guid> ApplyAsync(CommandContext context, CancellationToken cancellationToken)
     {
+        var value = context.Value;
+        var ids = context.Ids;
+        var actor = context.Request.Actor;
+        var command = context.Request.Command;
+        var mutation = new EventMutation(actor, clock, ids.HistoryId);
         if (command.Kind == EventCommandKind.CreateRequest)
         {
             if (actor.Role != ActorRole.Technician) throw new UnauthorizedAccessException("Only technicians request assignment.");
@@ -23,7 +28,7 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
                 TechnicianId = actor.UserId,
                 RequestedAtUtc = clock.GetUtcNow()
             });
-            value.RecordRequest(actor, EventAction.RequestCreated, clock, ids.HistoryId);
+            value.RecordRequest(mutation, EventAction.RequestCreated);
             return ids.RequestId;
         }
         var request = await database.AssignmentRequests.SingleOrDefaultAsync(request => request.Id == command.RequestId
@@ -40,14 +45,14 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
         if (command.Kind == EventCommandKind.ApproveRequest)
         {
             var enabled = await events.IsTechnicianAsync(request.TechnicianId, cancellationToken);
-            EventWorkflow.ApplyDomain(() => value.Assign(actor, request.TechnicianId, enabled, clock, ids.HistoryId));
-            value.RecordRequest(actor, EventAction.RequestApproved, clock, ids.RequestHistoryId);
+            EventWorkflow.ApplyDomain(() => value.Assign(mutation, request.TechnicianId, enabled));
+            value.RecordRequest(mutation with { HistoryId = ids.RequestHistoryId }, EventAction.RequestApproved);
             Decide(request, AssignmentRequestStatus.Approved, actor.UserId);
         }
         else
         {
             Decide(request, command.Kind == EventCommandKind.WithdrawRequest ? AssignmentRequestStatus.Withdrawn : AssignmentRequestStatus.Rejected, actor.UserId);
-            value.RecordRequest(actor, command.Kind == EventCommandKind.WithdrawRequest ? EventAction.RequestWithdrawn : EventAction.RequestRejected, clock, ids.HistoryId);
+            value.RecordRequest(mutation, command.Kind == EventCommandKind.WithdrawRequest ? EventAction.RequestWithdrawn : EventAction.RequestRejected);
         }
         return request.Id;
     }

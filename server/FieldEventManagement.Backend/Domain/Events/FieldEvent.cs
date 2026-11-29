@@ -75,27 +75,26 @@ public sealed class FieldEvent
             UpdatedAtUtc = now,
             Revision = 1
         };
-        value.history.Add(EventHistory.Create(value, EventAction.Created, null, null, null,
-            AuditActorType.Machine, origin.MachineActorId, now, null));
+        value.history.Add(EventHistory.Creation(value, origin, now));
         return value;
     }
 
     public IReadOnlyCollection<EventTrigger> AllowedTriggers(EventActor actor) =>
         EventStateMachine.Create(Status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, AssignedTechnicianId)).ToArray();
 
-    public void Assign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, Guid? historyId = null)
+    public void Assign(EventMutation mutation, string technicianId, bool technicianEnabled)
     {
-        Require(actor, EventTrigger.Assign);
+        Require(mutation.Actor, EventTrigger.Assign);
         Technician(technicianId, technicianEnabled);
         var old = Status;
         AssignedTechnicianId = technicianId;
         EventStateMachine.Create(() => Status, status => Status = status).Fire(EventTrigger.Assign);
-        Record(EventAction.Assign, old, null, Priority, actor, clock, null, historyId);
+        Record(mutation, new(EventAction.Assign, old, null, Priority));
     }
 
-    public void Reassign(EventActor actor, string technicianId, bool technicianEnabled, TimeProvider clock, string? reason = null, Guid? historyId = null)
+    public void Reassign(EventMutation mutation, string technicianId, bool technicianEnabled, string? reason = null)
     {
-        RequireDispatcher(actor);
+        RequireDispatcher(mutation.Actor);
         if (Status is not (EventStatus.Assigned or EventStatus.InProgress or EventStatus.Waiting))
             throw new InvalidOperationException("Reassignment requires an assigned active event.");
         Technician(technicianId, technicianEnabled);
@@ -103,40 +102,39 @@ public sealed class FieldEvent
         OptionalText(reason, EventLimits.Reason);
         var old = AssignedTechnicianId;
         AssignedTechnicianId = technicianId;
-        Record(EventAction.Reassign, Status, old, Priority, actor, clock, reason, historyId);
+        Record(mutation, new(EventAction.Reassign, Status, old, Priority, reason));
     }
 
-    public void Transition(EventActor actor, EventTrigger trigger, TimeProvider clock, string? reason = null, Guid? historyId = null)
+    public void Transition(EventMutation mutation, EventTrigger trigger, string? reason = null)
     {
         if (trigger == EventTrigger.Assign) throw new InvalidOperationException("Use Assign to set the technician atomically.");
-        Require(actor, trigger);
+        Require(mutation.Actor, trigger);
         OptionalText(reason, EventLimits.Reason);
         var old = Status;
         EventStateMachine.Create(() => Status, status => Status = status).Fire(trigger);
-        var action = Action(trigger);
-        Record(action, old, AssignedTechnicianId, Priority, actor, clock, reason, historyId);
+        Record(mutation, new(Action(trigger), old, AssignedTechnicianId, Priority, reason));
     }
 
-    public void ChangePriority(EventActor actor, EventPriority priority, TimeProvider clock, Guid? historyId = null)
+    public void ChangePriority(EventMutation mutation, EventPriority priority)
     {
-        RequireDispatcher(actor);
+        RequireDispatcher(mutation.Actor);
         Active();
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
         if (priority == Priority) return;
         var old = Priority;
         Priority = priority;
-        Record(EventAction.ChangePriority, Status, AssignedTechnicianId, old, actor, clock, null, historyId);
+        Record(mutation, new(EventAction.ChangePriority, Status, AssignedTechnicianId, old, null));
     }
 
-    public EventComment AddComment(EventActor actor, string text, TimeProvider clock, Guid? historyId = null, Guid? commentId = null)
+    public EventComment AddComment(EventMutation mutation, string text, Guid? commentId = null)
     {
         Active();
-        if (!Human(actor) || (actor.Role != ActorRole.Dispatcher && actor.UserId != AssignedTechnicianId))
+        if (!Human(mutation.Actor) || (mutation.Actor.Role != ActorRole.Dispatcher && mutation.Actor.UserId != AssignedTechnicianId))
             throw new UnauthorizedAccessException("The actor cannot comment on this event.");
         Text(text, EventLimits.Comment);
-        var comment = EventComment.Create(Id, actor.UserId, text, clock.GetUtcNow().ToUniversalTime(), commentId);
+        var comment = EventComment.Create(Id, mutation.Actor.UserId, text, mutation.Clock.GetUtcNow().ToUniversalTime(), commentId);
         comments.Add(comment);
-        Record(EventAction.AddComment, Status, AssignedTechnicianId, Priority, actor, clock, null, historyId);
+        Record(mutation, new(EventAction.AddComment, Status, AssignedTechnicianId, Priority, null));
         return comment;
     }
 
@@ -168,15 +166,15 @@ public sealed class FieldEvent
         _ => throw new ArgumentOutOfRangeException(nameof(trigger))
     };
 
-    public void RecordRequest(EventActor actor, EventAction action, TimeProvider clock, Guid historyId)
+    public void RecordRequest(EventMutation mutation, EventAction action)
     {
         var technicianAction = action is EventAction.RequestCreated or EventAction.RequestWithdrawn;
         var dispatcherAction = action is EventAction.RequestApproved or EventAction.RequestRejected;
-        if (!Human(actor) || !(technicianAction && actor.Role == ActorRole.Technician || dispatcherAction && actor.Role == ActorRole.Dispatcher))
+        if (!Human(mutation.Actor) || !(technicianAction && mutation.Actor.Role == ActorRole.Technician || dispatcherAction && mutation.Actor.Role == ActorRole.Dispatcher))
             throw new UnauthorizedAccessException("The request action is not permitted.");
         if (action == EventAction.RequestApproved ? Status != EventStatus.Assigned : Status != EventStatus.New || AssignedTechnicianId is not null)
             throw new InvalidOperationException("The request action is not valid for this event state.");
-        Record(action, Status, AssignedTechnicianId, Priority, actor, clock, null, historyId);
+        Record(mutation, new(action, Status, AssignedTechnicianId, Priority, null));
     }
 
     private void Require(EventActor actor, EventTrigger trigger)
@@ -208,13 +206,12 @@ public sealed class FieldEvent
         if (!enabled) throw new InvalidOperationException("The technician is disabled.");
     }
 
-    private void Record(EventAction action, EventStatus oldStatus, string? oldAssignee, EventPriority oldPriority,
-        EventActor actor, TimeProvider clock, string? reason, Guid? historyId = null)
+    private void Record(EventMutation mutation, EventChange change)
     {
-        UpdatedAtUtc = clock.GetUtcNow().ToUniversalTime();
+        var entry = EventHistory.Create(this, mutation, change);
+        UpdatedAtUtc = entry.CreatedAtUtc;
         Revision = checked(Revision + 1);
-        history.Add(EventHistory.Create(this, action, oldStatus, oldAssignee, oldPriority,
-            AuditActorType.Human, actor.UserId, UpdatedAtUtc, reason, historyId));
+        history.Add(entry);
     }
 
     private static void Identifier(string value, int maximum)

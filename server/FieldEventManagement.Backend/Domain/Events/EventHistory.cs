@@ -17,21 +17,39 @@ public sealed class EventHistory
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public string? Reason { get; private set; }
 
-    internal static EventHistory Create(FieldEvent value, EventAction action, EventStatus? oldStatus,
-        string? oldAssignee, EventPriority? oldPriority, AuditActorType actorType, string actorId, DateTimeOffset now, string? reason, Guid? id = null) => new()
+    /// <summary>Records a mutation: actor identity, timestamp and history id come from the mutation.</summary>
+    internal static EventHistory Create(FieldEvent value, EventMutation mutation, EventChange change)
+    {
+        var now = mutation.Clock.GetUtcNow().ToUniversalTime();
+        return new()
         {
-            Id = id ?? Guid.CreateVersion7(now),
+            Id = mutation.HistoryId ?? Guid.CreateVersion7(now),
             EventId = value.Id,
-            Action = action,
-            OldStatus = oldStatus,
+            Action = change.Action,
+            OldStatus = change.OldStatus,
             NewStatus = value.Status,
-            OldTechnicianId = oldAssignee,
+            OldTechnicianId = change.OldAssignee,
             NewTechnicianId = value.AssignedTechnicianId,
-            OldPriority = oldPriority,
+            OldPriority = change.OldPriority,
             NewPriority = value.Priority,
-            ActorType = actorType,
-            ActorId = actorId,
+            ActorType = AuditActorType.Human,
+            ActorId = mutation.Actor.UserId,
             CreatedAtUtc = now,
-            Reason = reason
+            Reason = change.Reason
         };
+    }
+
+    /// <summary>Records the machine-stamped entry written when the event is created.</summary>
+    internal static EventHistory Creation(FieldEvent value, EventOrigin origin, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(now),
+        EventId = value.Id,
+        Action = EventAction.Created,
+        NewStatus = value.Status,
+        NewTechnicianId = value.AssignedTechnicianId,
+        NewPriority = value.Priority,
+        ActorType = AuditActorType.Machine,
+        ActorId = origin.MachineActorId,
+        CreatedAtUtc = now
+    };
 }

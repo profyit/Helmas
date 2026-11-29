@@ -97,6 +97,21 @@ stay with its view. Extract shared meaning rather than every visible character.
 Before extracting a constant, explain its unit, owner and reason to change. Avoid
 one global constants file containing unrelated limits, transport tokens and UI text.
 
+### Parameter objects
+
+- When the same group of arguments is computed once and then passed through several
+  methods or call sites — an actor with its clock and history id, a request with its
+  derived hash, a loaded aggregate with its command — give it a named record and pass
+  that instead. One object owns the group, call sites get shorter, and derived values
+  (hashes, identifiers) are computed by their owner rather than threaded as extra
+  parameters.
+- Keep arguments that genuinely vary at the call site, and keep a cancellation token
+  as the separate last parameter. Do not wrap distinct scalars that never travel
+  together, do not smuggle infrastructure (a DbContext, an HttpClient) into a value
+  object, and do not bundle parameters of a framework-imposed signature: interface
+  implementations, endpoint handlers, dependency-injection constructors and test
+  theory data keep their flat shapes.
+
 ### Enumerations across boundaries
 
 - Give each finite classification one owner next to its domain or persistence

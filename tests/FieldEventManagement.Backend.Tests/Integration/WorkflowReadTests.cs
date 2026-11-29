@@ -59,19 +59,19 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         Assert.Contains(available!.Items, item => item.Id == id && item.AllowedActions.Contains(EventAction.RequestCreated));
         var raw = await technician.GetStringAsync("/api/v1/available-events?take=100", CancellationToken.None);
         Assert.DoesNotContain("Private description", raw); Assert.DoesNotContain("Private location", raw);
-        var request = await SubmitAsync(technician, id, EventCommandKind.CreateRequest);
+        var request = await SubmitAsync(technician, id, new(EventCommandKind.CreateRequest));
         var mine = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
         Assert.Single(mine!.Items); Assert.Equal(technicianId, mine.Items[0].TechnicianId);
         Assert.Equal(request.ResultId, mine.Items[0].Id);
-        await SubmitAsync(dispatcher, id, EventCommandKind.Assign, technicianId);
+        await SubmitAsync(dispatcher, id, new(EventCommandKind.Assign, Technician: technicianId));
         var own = await technician.GetFromJsonAsync<EventDetail>($"/api/v1/events/{id}", CancellationToken.None);
         Assert.Equal("Private description", own!.Description);
-        await SubmitAsync(technician, id, EventCommandKind.AddComment, text: "Immutable comment");
+        await SubmitAsync(technician, id, new(EventCommandKind.AddComment, Text: "Immutable comment"));
         var comments = await technician.GetFromJsonAsync<CommentPage>($"/api/v1/events/{id}/comments", CancellationToken.None);
         Assert.Equal(fixture.Database.Demo.TechnicianEmail, Assert.Single(comments!.Items).AuthorName);
         var history = await technician.GetFromJsonAsync<HistoryPage>($"/api/v1/events/{id}/history", CancellationToken.None);
         Assert.Contains(history!.Items, entry => entry.ActorName == fixture.Database.Demo.DispatcherEmail);
-        await SubmitAsync(dispatcher, id, EventCommandKind.Reassign, secondId);
+        await SubmitAsync(dispatcher, id, new(EventCommandKind.Reassign, Technician: secondId));
         foreach (var suffix in new[] { "", "/history", "/comments" })
         {
             using var denied = await technician.GetAsync($"/api/v1/events/{id}{suffix}", CancellationToken.None);
@@ -95,12 +95,12 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         var browser = fixture.Browser(); var token = await fixture.HumanTokensAsync(browser, technician);
         browser.DefaultRequestHeaders.Authorization = new("Bearer", token.GetProperty("access_token").GetString()); return browser;
     }
-    private async Task<CommandResponse> SubmitAsync(HttpClient client, Guid id, EventCommandKind kind, string? technician = null, string? text = null)
+    private async Task<CommandResponse> SubmitAsync(HttpClient client, Guid id, CommandInput input)
     {
         await using var database = fixture.Database.CreateContext();
         var version = (await database.Events.AsNoTracking().SingleAsync(value => value.Id == id, CancellationToken.None)).RowVersion;
         using var response = await client.PostAsJsonAsync($"/api/v1/events/{id}/commands",
-            new EventCommand(Guid.NewGuid(), Convert.ToBase64String(version), kind, TechnicianId: technician, Text: text), CancellationToken.None);
+            new EventCommand(Guid.NewGuid(), Convert.ToBase64String(version), input.Kind, TechnicianId: input.Technician, Text: input.Text), CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CommandResponse>(CancellationToken.None))!;
     }

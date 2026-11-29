@@ -6,25 +6,30 @@ namespace FieldEventManagement.Backend.Features.Workflow;
 
 public sealed class EventWorkflow(AppDbContext database, TimeProvider clock)
 {
-    public async Task<Guid?> ApplyAsync(FieldEvent value, EventActor actor, EventCommand command, CommandIdentifiers ids, CancellationToken cancellationToken)
+    public async Task<Guid?> ApplyAsync(CommandContext context, CancellationToken cancellationToken)
     {
+        var value = context.Value;
+        var ids = context.Ids;
+        var actor = context.Request.Actor;
+        var command = context.Request.Command;
+        var mutation = new EventMutation(actor, clock, ids.HistoryId);
         switch (command.Kind)
         {
             case EventCommandKind.Assign:
             case EventCommandKind.Reassign:
                 var enabled = await IsTechnicianAsync(command.TechnicianId!, cancellationToken);
-                if (command.Kind == EventCommandKind.Assign) ApplyDomain(() => value.Assign(actor, command.TechnicianId!, enabled, clock, ids.HistoryId));
-                else ApplyDomain(() => value.Reassign(actor, command.TechnicianId!, enabled, clock, command.Text, ids.HistoryId));
+                if (command.Kind == EventCommandKind.Assign) ApplyDomain(() => value.Assign(mutation, command.TechnicianId!, enabled));
+                else ApplyDomain(() => value.Reassign(mutation, command.TechnicianId!, enabled, command.Text));
                 break;
             case EventCommandKind.Transition:
-                ApplyDomain(() => value.Transition(actor, command.Trigger!.Value, clock, command.Text, ids.HistoryId));
+                ApplyDomain(() => value.Transition(mutation, command.Trigger!.Value, command.Text));
                 break;
             case EventCommandKind.ChangePriority:
-                ApplyDomain(() => value.ChangePriority(actor, command.Priority!.Value, clock, ids.HistoryId));
+                ApplyDomain(() => value.ChangePriority(mutation, command.Priority!.Value));
                 break;
             case EventCommandKind.AddComment:
                 Guid? comment = null;
-                ApplyDomain(() => comment = value.AddComment(actor, command.Text!, clock, ids.HistoryId, ids.CommentId).Id);
+                ApplyDomain(() => comment = value.AddComment(mutation, command.Text!, ids.CommentId).Id);
                 return comment;
             default: throw new InvalidOperationException("Unsupported event workflow command.");
         }

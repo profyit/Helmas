@@ -42,8 +42,8 @@ public sealed partial class EventDomainTests
         var count = value.History.Count;
         void Act()
         {
-            if (trigger == EventTrigger.Assign) value.Assign(Dispatcher, Technician.UserId, true, Clock);
-            else value.Transition(Dispatcher, trigger, Clock);
+            if (trigger == EventTrigger.Assign) value.Assign(new(Dispatcher, Clock), Technician.UserId, true);
+            else value.Transition(new(Dispatcher, Clock), trigger);
         }
         Assert.Equal(target.HasValue, value.AllowedTriggers(Dispatcher).Contains(trigger));
         if (target.HasValue)
@@ -74,12 +74,12 @@ public sealed partial class EventDomainTests
         foreach (var actor in new[] { Technician with { UserId = "other" }, Technician with { IsEnabled = false }, Dispatcher with { IsEnabled = false } })
         {
             Assert.Empty(value.AllowedTriggers(actor));
-            Assert.Throws<UnauthorizedAccessException>(() => value.Transition(actor, trigger, Clock));
-            Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(actor, "comment", Clock));
+            Assert.Throws<UnauthorizedAccessException>(() => value.Transition(new(actor, Clock), trigger));
+            Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(new(actor, Clock), "comment"));
         }
-        Assert.Throws<UnauthorizedAccessException>(() => value.Transition(Technician, EventTrigger.Cancel, Clock));
-        Assert.Throws<UnauthorizedAccessException>(() => value.ChangePriority(Technician, EventPriority.High, Clock));
-        value.Transition(Technician, trigger, Clock);
+        Assert.Throws<UnauthorizedAccessException>(() => value.Transition(new(Technician, Clock), EventTrigger.Cancel));
+        Assert.Throws<UnauthorizedAccessException>(() => value.ChangePriority(new(Technician, Clock), EventPriority.High));
+        value.Transition(new(Technician, Clock), trigger);
         Assert.Equal(Technician.UserId, value.History.Last().ActorId);
     }
 
@@ -90,13 +90,13 @@ public sealed partial class EventDomainTests
     public void ReassignmentPreservesStateAndImmediatelyRevokesPreviousOwner(EventStatus status)
     {
         var value = At(status);
-        Assert.Throws<UnauthorizedAccessException>(() => value.Reassign(Technician, "replacement", true, Clock));
-        Assert.Throws<InvalidOperationException>(() => value.Reassign(Dispatcher, "replacement", false, Clock));
-        Assert.Throws<InvalidOperationException>(() => value.Reassign(Dispatcher, Technician.UserId, true, Clock));
-        value.Reassign(Dispatcher, "replacement", true, Clock, "handover");
+        Assert.Throws<UnauthorizedAccessException>(() => value.Reassign(new(Technician, Clock), "replacement", true));
+        Assert.Throws<InvalidOperationException>(() => value.Reassign(new(Dispatcher, Clock), "replacement", false));
+        Assert.Throws<InvalidOperationException>(() => value.Reassign(new(Dispatcher, Clock), Technician.UserId, true));
+        value.Reassign(new(Dispatcher, Clock), "replacement", true, "handover");
         Assert.Equal(status, value.Status);
         Assert.Empty(value.AllowedTriggers(Technician));
-        Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(Technician, "stale owner", Clock));
+        Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(new(Technician, Clock), "stale owner"));
         Assert.Equal(Technician.UserId, value.History.Last().OldTechnicianId);
         Assert.Equal("replacement", value.History.Last().NewTechnicianId);
         Assert.Equal("handover", value.History.Last().Reason);
@@ -108,9 +108,9 @@ public sealed partial class EventDomainTests
     public void TerminalEventsAreReadOnly(EventStatus status)
     {
         var value = At(status);
-        Assert.Throws<InvalidOperationException>(() => value.Reassign(Dispatcher, "replacement", true, Clock));
-        Assert.Throws<InvalidOperationException>(() => value.ChangePriority(Dispatcher, EventPriority.Critical, Clock));
-        Assert.Throws<InvalidOperationException>(() => value.AddComment(Dispatcher, "late", Clock));
+        Assert.Throws<InvalidOperationException>(() => value.Reassign(new(Dispatcher, Clock), "replacement", true));
+        Assert.Throws<InvalidOperationException>(() => value.ChangePriority(new(Dispatcher, Clock), EventPriority.Critical));
+        Assert.Throws<InvalidOperationException>(() => value.AddComment(new(Dispatcher, Clock), "late"));
         Assert.Empty(value.AllowedTriggers(Dispatcher));
     }
 
@@ -120,12 +120,12 @@ public sealed partial class EventDomainTests
         var value = At(EventStatus.Assigned);
         var revision = value.Revision;
         var updated = value.UpdatedAtUtc;
-        value.AddComment(Technician, "  preserved text  ", Clock);
+        value.AddComment(new(Technician, Clock), "  preserved text  ");
         Assert.Equal(revision + 1, value.Revision);
         Assert.Equal(updated, value.UpdatedAtUtc);
         Assert.Equal(TimeSpan.Zero, value.Comments.Single().CreatedAtUtc.Offset);
         Assert.Equal("  preserved text  ", value.Comments.Single().Text);
-        value.ChangePriority(Dispatcher, EventPriority.Critical, Clock);
+        value.ChangePriority(new(Dispatcher, Clock), EventPriority.Critical);
         Assert.Equal(EventPriority.Normal, value.History.Last().OldPriority);
         Assert.Equal(EventPriority.Critical, value.History.Last().NewPriority);
         Assert.Equal(AuditActorType.Machine, value.History.First().ActorType);
@@ -187,12 +187,12 @@ public sealed partial class EventDomainTests
     {
         var value = Create();
         if (status == EventStatus.New) return value;
-        if (status == EventStatus.Cancelled) { value.Transition(Dispatcher, EventTrigger.Cancel, Clock); return value; }
-        value.Assign(Dispatcher, Technician.UserId, true, Clock);
+        if (status == EventStatus.Cancelled) { value.Transition(new(Dispatcher, Clock), EventTrigger.Cancel); return value; }
+        value.Assign(new(Dispatcher, Clock), Technician.UserId, true);
         if (status == EventStatus.Assigned) return value;
-        value.Transition(Technician, EventTrigger.Start, Clock);
-        if (status == EventStatus.Waiting) value.Transition(Technician, EventTrigger.Wait, Clock);
-        if (status == EventStatus.Closed) value.Transition(Dispatcher, EventTrigger.Close, Clock);
+        value.Transition(new(Technician, Clock), EventTrigger.Start);
+        if (status == EventStatus.Waiting) value.Transition(new(Technician, Clock), EventTrigger.Wait);
+        if (status == EventStatus.Closed) value.Transition(new(Dispatcher, Clock), EventTrigger.Close);
         return value;
     }
 
