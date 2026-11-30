@@ -1,6 +1,5 @@
 using Carter;
 using FieldEventManagement.Backend.Authentication;
-using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -22,10 +21,6 @@ public sealed class PushEndpoints : ICarterModule
         group.MapPost("/subscriptions", EnrollAsync).WithName("EnrollPushSubscription")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapDelete("/subscriptions/{id:guid}", RevokeAsync).WithName("RevokePushSubscription");
-        app.MapPost("/api/v1/notifications/{id:guid}/ack", AckAsync).WithTags("Notifications").WithName("AcknowledgeNotification").RequireAuthorization(AuthPolicies.Human)
-            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        app.MapPost("/api/v1/notifications/{id:guid}/read", ReadAsync).WithTags("Notifications").WithName("MarkNotificationRead").RequireAuthorization(AuthPolicies.Human)
-            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound);
     }
     private static async Task<Ok<PushSubscriptionView[]>> ListAsync(HttpContext context, AppDbContext database, CancellationToken cancellationToken)
     {
@@ -54,16 +49,5 @@ public sealed class PushEndpoints : ICarterModule
         if (session is null) return TypedResults.Forbid();
         var result = await subscriptions.RevokeAsync(session, id, cancellationToken);
         return result is null ? TypedResults.NotFound() : TypedResults.Ok(result);
-    }
-    private static async Task<Results<NoContent, NotFound, Conflict>> AckAsync(Guid id, HttpContext context,
-        NotificationAcknowledgements acknowledgements, CancellationToken cancellationToken) =>
-        await acknowledgements.AcknowledgeAsync(id, context.User.GetClaim(OpenIddictConstants.Claims.Subject)!, cancellationToken) switch
-        { AcknowledgementResult.Accepted => TypedResults.NoContent(), AcknowledgementResult.NotFound => TypedResults.NotFound(), _ => TypedResults.Conflict() };
-    private static async Task<Results<NoContent, NotFound>> ReadAsync(Guid id, HttpContext context, AppDbContext database, TimeProvider clock, CancellationToken cancellationToken)
-    {
-        var query = database.UserNotifications.Where(value => value.Id == id && value.UserId == context.User.GetClaim(OpenIddictConstants.Claims.Subject));
-        if (!await query.AnyAsync(cancellationToken)) return TypedResults.NotFound();
-        await query.Where(value => value.ReadAtUtc == null).ExecuteUpdateAsync(setters => setters.SetProperty(value => value.ReadAtUtc, clock.GetUtcNow()), cancellationToken);
-        return TypedResults.NoContent();
     }
 }

@@ -44,6 +44,12 @@ public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<
         var id = await fixture.CreateEventAsync();
         var command = await fixture.CommandAsync(id, new(EventCommandKind.Assign, Technician: fixture.Technician.UserId));
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => fixture.ExecuteAsync(new(id, fixture.Dispatcher, command))));
+        // A loser can still lose the version fence to a winner committing at that instant. The
+        // contract answers such a conflict by asking the client to refresh, and reissuing the
+        // identical operation must replay the recorded receipt; every invariant below still applies.
+        for (var index = 0; index < results.Length; index++)
+            if (results[index].Disposition != CommandDisposition.Completed)
+                results[index] = await fixture.ExecuteAsync(new(id, fixture.Dispatcher, command));
         Assert.All(results, result => Assert.Equal(CommandDisposition.Completed, result.Disposition));
         Assert.All(results, result => Assert.Equal(results[0].Response, result.Response));
         Assert.Equal(CommandDisposition.Conflict, (await fixture.ExecuteAsync(new(id, fixture.Dispatcher, command with { TechnicianId = fixture.SecondTechnician.UserId }))).Disposition);

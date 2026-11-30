@@ -88,7 +88,7 @@ public sealed class HostSmokeTests
                     && service.ImplementationType == typeof(BackendDatabaseInitializer));
                 services.Remove(initializer);
                 var outbox = services.Single(service => service.ServiceType == typeof(IHostedService)
-                    && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Realtime.OutboxWorker));
+                    && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Outbox.OutboxWorker));
                 services.Remove(outbox);
                 var push = services.Single(service => service.ServiceType == typeof(IHostedService)
                     && service.ImplementationType == typeof(FieldEventManagement.Backend.Features.Push.PushDeliveryWorker));

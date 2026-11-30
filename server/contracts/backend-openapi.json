@@ -101,104 +101,6 @@
         }
       }
     },
-    "/api/v1/notifications/{id}/ack": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "operationId": "AcknowledgeNotification",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/notifications/{id}/read": {
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "operationId": "MarkNotificationRead",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/ingestion/events": {
       "post": {
         "tags": [
@@ -455,6 +357,104 @@
         }
       }
     },
+    "/api/v1/notifications/{id}/ack": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "AcknowledgeNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/antiforgery": {
       "get": {
         "tags": [
@@ -548,7 +548,7 @@
     "/api/v1/auth/session": {
       "get": {
         "tags": [
-          "FieldEventManagement.Backend"
+          "IdentityEndpoints"
         ],
         "responses": {
           "200": {
@@ -560,7 +560,7 @@
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
-          "FieldEventManagement.Backend"
+          "IdentityEndpoints"
         ],
         "responses": {
           "200": {
@@ -608,7 +608,7 @@
     "/api/v1/auth/probes/events/{id}": {
       "get": {
         "tags": [
-          "FieldEventManagement.Backend"
+          "IdentityEndpoints"
         ],
         "parameters": [
           {
@@ -631,7 +631,7 @@
     "/api/v1/auth/probes/sources/{sourceId}": {
       "get": {
         "tags": [
-          "FieldEventManagement.Backend"
+          "IdentityEndpoints"
         ],
         "parameters": [
           {
@@ -2535,9 +2535,6 @@
       "name": "Workflow"
     },
     {
-      "name": "Notifications"
-    },
-    {
       "name": "Ingestion"
     },
     {
@@ -2545,6 +2542,9 @@
     },
     {
       "name": "Assignments"
+    },
+    {
+      "name": "Notifications"
     },
     {
       "name": "AccountEndpoints"

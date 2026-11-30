@@ -24,6 +24,25 @@ or security bypasses.
 
 ## Confirmed repository lessons
 
+### Idempotent replay must be re-checked when the version fence rejects a retry - 2026-11-29
+
+- Subjects: command receipts, optimistic concurrency, idempotency; path:
+  `Features/Workflow/EventCommandService`.
+- Cause/impact: a replay check that runs only before the aggregate read leaves a
+  window: a concurrent identical operation can commit between that check and the
+  read, so the loser observes a new row version and answers with a conflict even
+  though its own receipt exists. The workflow's eight-way concurrency test failed
+  intermittently under full-suite load for exactly this reason.
+- Prevention: when the version fence rejects a request, query the receipt again
+  before returning a conflict - a matching receipt means the identical operation
+  already completed and its recorded result is the answer. A test may reissue a
+  fenced loser once (the documented client conflict path) but must keep asserting
+  equal responses and a single receipt; never drop an invariant to get to green.
+- Evidence: two consecutive full-suite runs and the browser suite pass after the
+  re-check; the receipt's `(ActorUserId, OperationId)` primary key keeps the
+  single-receipt assertion unbreakable.
+
+
 ### Numeric enums need OpenAPI enum metadata to reach the client — 2026-11-29
 
 - Subjects: ASP.NET Core OpenAPI 10.0.15, Generator 7.27.0 typescript-angular;

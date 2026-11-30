@@ -1,4 +1,4 @@
-using FieldEventManagement.Backend.Features.Realtime;
+using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;

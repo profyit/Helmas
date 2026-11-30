@@ -46,7 +46,14 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         if (value is null) return new(CommandDisposition.NotFound);
         var context = new CommandContext(value, request, ids);
         if (!await CanCommandAsync(database, context, request.Command.RequestId, cancellationToken)) return new(CommandDisposition.NotFound);
-        if (Convert.ToBase64String(value.RowVersion) != request.Command.ExpectedVersion) return new(CommandDisposition.Conflict, Error: "The event changed. Refresh before retrying.");
+        if (Convert.ToBase64String(value.RowVersion) != request.Command.ExpectedVersion)
+        {
+            // The winner may have committed between this operation's replay check and this read;
+            // an identical operation then replays its recorded result instead of conflicting.
+            var completed = await ReplayAsync(database, request, ids, cancellationToken);
+            if (completed is not null) return completed;
+            return new(CommandDisposition.Conflict, Error: "The event changed. Refresh before retrying.");
+        }
         var oldTechnician = value.AssignedTechnicianId;
         var oldStatus = value.Status;
         Guid? resultId;

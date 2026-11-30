@@ -1,11 +1,12 @@
 using System.Text.Json;
 using FieldEventManagement.Backend.Features.Push;
+using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
-namespace FieldEventManagement.Backend.Features.Realtime;
+namespace FieldEventManagement.Backend.Features.Outbox;
 
 public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recipients, IHubContext<EventHub, IEventClient> hub, OutboxStore store, PushFallback fallback)
 {

@@ -1,10 +1,11 @@
+using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Features.Push;
 
-public sealed class PushDelivery(AppDbContext database, PushSubscriptions subscriptions, IPushSender sender, Microsoft.Extensions.Options.IOptions<Realtime.OutboxOptions> options, TimeProvider clock)
+public sealed class PushDelivery(AppDbContext database, PushSubscriptions subscriptions, IPushSender sender, Microsoft.Extensions.Options.IOptions<OutboxOptions> options, TimeProvider clock)
 {
     public async Task<PushSendResult> SendAsync(NotificationDelivery row, CancellationToken cancellationToken)
     {

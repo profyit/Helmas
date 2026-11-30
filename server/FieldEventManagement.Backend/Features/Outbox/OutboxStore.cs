@@ -1,9 +1,10 @@
+using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace FieldEventManagement.Backend.Features.Realtime;
+namespace FieldEventManagement.Backend.Features.Outbox;
 
 public sealed class OutboxStore(AppDbContext database, IOptions<OutboxOptions> options, TimeProvider clock)
 {

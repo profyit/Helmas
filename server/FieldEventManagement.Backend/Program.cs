@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using Carter;
 using FieldEventManagement.Backend.Authentication;
+using FieldEventManagement.Backend.Features.Events;
 using FieldEventManagement.Backend.Features.Ingestion;
+using FieldEventManagement.Backend.Features.Outbox;
 using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
+using FieldEventManagement.Backend.Features.Workflow;
 using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
@@ -42,7 +45,13 @@ builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddHostedService<BackendDatabaseInitializer>();
-builder.Services.AddLiveEventFlow();
+// Each feature slice owns its own wiring; the host only composes the flows.
+builder.Services.AddIngestionFlow();
+builder.Services.AddWorkflowFlow();
+builder.Services.AddEventFlow();
+builder.Services.AddPushFlow();
+builder.Services.AddOutboxFlow();
+builder.Services.AddRealtimeFlow();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     var settings = builder.Configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();

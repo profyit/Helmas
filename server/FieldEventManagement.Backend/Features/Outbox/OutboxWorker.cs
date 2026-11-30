@@ -1,8 +1,9 @@
+using FieldEventManagement.Backend.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace FieldEventManagement.Backend.Features.Realtime;
+namespace FieldEventManagement.Backend.Features.Outbox;
 
 public sealed partial class OutboxWorker(IServiceScopeFactory scopes, IOptions<OutboxOptions> options,
     TimeProvider clock, ILogger<OutboxWorker> logger) : BackgroundService

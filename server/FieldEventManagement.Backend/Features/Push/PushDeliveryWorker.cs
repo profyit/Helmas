@@ -1,4 +1,4 @@
-using FieldEventManagement.Backend.Features.Realtime;
+using FieldEventManagement.Backend.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;

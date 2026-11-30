@@ -1,4 +1,4 @@
-namespace FieldEventManagement.Backend.Features.Realtime;
+namespace FieldEventManagement.Backend.Infrastructure;
 
 public sealed class OutboxOptions
 {

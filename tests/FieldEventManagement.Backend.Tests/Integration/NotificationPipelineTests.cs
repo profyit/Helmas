@@ -1,4 +1,6 @@
 using FieldEventManagement.Backend.Authentication;
+using FieldEventManagement.Backend.Features.Events;
+using FieldEventManagement.Backend.Features.Outbox;
 using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence;

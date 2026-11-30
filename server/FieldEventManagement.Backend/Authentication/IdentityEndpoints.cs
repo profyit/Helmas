@@ -23,46 +23,51 @@ public sealed class IdentityEndpoints : ICarterModule
         app.MapMethods("/connect/authorize", ["GET", "POST"], AuthorizeAsync).AllowAnonymous();
         app.MapPost("/connect/token", ExchangeAsync).AllowAnonymous().RequireRateLimiting("token-exchange").WithRequestTimeout("token-exchange");
         app.MapMethods("/connect/logout", ["GET", "POST"], LogoutAsync).AllowAnonymous();
-        app.MapGet("/api/v1/auth/session", async (HttpContext context, HumanSessions sessions) =>
-        {
-            var session = await sessions.FindEligibleAsync(context.User, context.RequestAborted);
-            return session is null ? Results.Unauthorized() : Results.Ok(new
-            {
-                userId = session.User.Id,
-                name = session.User.UserName,
-                sessionId = session.Id,
-                expiresAtUtc = session.ExpiresAtUtc,
-                roles = context.User.GetClaims(Claims.Role)
-            });
-        }).RequireAuthorization(AuthPolicies.Human);
-        app.MapPost("/api/v1/auth/logout", async (HttpContext context, HumanSessions sessions, PushSubscriptions subscriptions) =>
-        {
-            var session = await sessions.FindEligibleAsync(context.User, context.RequestAborted);
-            await sessions.RevokeAsync(context.User, context.RequestAborted);
-            if (session is not null)
-            {
-                var result = await subscriptions.RevokeAsync(session, null, context.RequestAborted);
-                context.Response.Headers[PushSubscriptions.UnsubscribeAllowedHeader] = result!.UnsubscribeAllowed ? "true" : "false";
-            }
-            return Results.NoContent();
-        }).RequireAuthorization(AuthPolicies.Human);
+        app.MapGet("/api/v1/auth/session", SessionAsync).RequireAuthorization(AuthPolicies.Human);
+        app.MapPost("/api/v1/auth/logout", RevokeSessionAsync).RequireAuthorization(AuthPolicies.Human);
         app.MapGet("/api/v1/auth/probes/dispatcher", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Dispatcher);
         app.MapGet("/api/v1/auth/probes/technician", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Technician);
         app.MapGet("/api/v1/auth/probes/machine", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Machine);
-        app.MapGet("/api/v1/auth/probes/events/{id:guid}", async (Guid id, HttpContext context, AppDbContext database) =>
+        app.MapGet("/api/v1/auth/probes/events/{id:guid}", EventAccessAsync).RequireAuthorization(AuthPolicies.Human);
+        app.MapGet("/api/v1/auth/probes/sources/{sourceId}", SourceAccessAsync).RequireAuthorization(AuthPolicies.Machine);
+    }
+
+    private static async Task<IResult> SessionAsync(HttpContext context, HumanSessions sessions)
+    {
+        var session = await sessions.FindEligibleAsync(context.User, context.RequestAborted);
+        return session is null ? Results.Unauthorized() : Results.Ok(new
         {
-            var subject = context.User.GetClaim(Claims.Subject);
-            var allowed = await database.Events.AnyAsync(value => value.Id == id
-                && (context.User.IsInRole(IdentityRoles.Dispatcher) || value.AssignedTechnicianId == subject), context.RequestAborted);
-            return allowed ? Results.NoContent() : Results.NotFound();
-        }).RequireAuthorization(AuthPolicies.Human);
-        app.MapGet("/api/v1/auth/probes/sources/{sourceId}", async (string sourceId, HttpContext context, AppDbContext database) =>
+            userId = session.User.Id,
+            name = session.User.UserName,
+            sessionId = session.Id,
+            expiresAtUtc = session.ExpiresAtUtc,
+            roles = context.User.GetClaims(Claims.Role)
+        });
+    }
+    private static async Task<IResult> RevokeSessionAsync(HttpContext context, HumanSessions sessions, PushSubscriptions subscriptions)
+    {
+        var session = await sessions.FindEligibleAsync(context.User, context.RequestAborted);
+        await sessions.RevokeAsync(context.User, context.RequestAborted);
+        if (session is not null)
         {
-            var client = context.User.GetClaim(Claims.Subject);
-            var allowed = await database.AgentSourceGrants.AnyAsync(grant => grant.AgentClientId == client && grant.SourceId == sourceId
-                && grant.IsEnabled && database.EventSources.Any(source => source.Id == grant.SourceId && source.IsEnabled), context.RequestAborted);
-            return allowed ? Results.NoContent() : Results.Forbid();
-        }).RequireAuthorization(AuthPolicies.Machine);
+            var result = await subscriptions.RevokeAsync(session, null, context.RequestAborted);
+            context.Response.Headers[PushSubscriptions.UnsubscribeAllowedHeader] = result!.UnsubscribeAllowed ? "true" : "false";
+        }
+        return Results.NoContent();
+    }
+    private static async Task<IResult> EventAccessAsync(Guid id, HttpContext context, AppDbContext database)
+    {
+        var subject = context.User.GetClaim(Claims.Subject);
+        var allowed = await database.Events.AnyAsync(value => value.Id == id
+            && (context.User.IsInRole(IdentityRoles.Dispatcher) || value.AssignedTechnicianId == subject), context.RequestAborted);
+        return allowed ? Results.NoContent() : Results.NotFound();
+    }
+    private static async Task<IResult> SourceAccessAsync(string sourceId, HttpContext context, AppDbContext database)
+    {
+        var client = context.User.GetClaim(Claims.Subject);
+        var allowed = await database.AgentSourceGrants.AnyAsync(grant => grant.AgentClientId == client && grant.SourceId == sourceId
+            && grant.IsEnabled && database.EventSources.Any(source => source.Id == grant.SourceId && source.IsEnabled), context.RequestAborted);
+        return allowed ? Results.NoContent() : Results.Forbid();
     }
 
     private static async Task<IResult> AuthorizeAsync(HttpContext context, HumanSessions sessions,

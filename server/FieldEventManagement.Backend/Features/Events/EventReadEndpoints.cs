@@ -19,8 +19,6 @@ public sealed class EventReadEndpoints : ICarterModule
         group.MapGet("/{id:guid}", DetailAsync).WithName("GetEvent").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetEventHistory").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/comments", CommentsAsync).WithName("GetEventComments").ProducesProblem(StatusCodes.Status404NotFound);
-        app.MapGet("/api/v1/notifications", InboxAsync).WithTags("Notifications").WithName("ListNotifications")
-            .RequireAuthorization(AuthPolicies.Human);
     }
     internal static EventActor Actor(HttpContext context) => new(context.User.GetClaim(OpenIddictConstants.Claims.Subject)!,
         context.User.IsInRole(IdentityRoles.Dispatcher) ? ActorRole.Dispatcher : ActorRole.Technician, true);
@@ -97,18 +95,5 @@ public sealed class EventReadEndpoints : ICarterModule
         var items = await query.OrderBy(value => value.CreatedAtUtc).ThenBy(value => value.Id).Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize)
             .Select(value => new CommentSummary(value.Id, value.AuthorUserId, value.Text, value.CreatedAtUtc, database.Users.Where(user => user.Id == value.AuthorUserId).Select(user => user.UserName).FirstOrDefault() ?? value.AuthorUserId)).ToArrayAsync(cancellationToken);
         return TypedResults.Ok(new CommentPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
-    }
-    private static async Task<Results<Ok<InboxPage>, BadRequest>> InboxAsync(HttpContext context, AppDbContext database,
-        int? skip, int? take, CancellationToken cancellationToken)
-    {
-        if (!EventQueries.ValidPage(skip, take)) return TypedResults.BadRequest();
-        var user = context.User.GetClaim(OpenIddictConstants.Claims.Subject)!;
-        var query = database.UserNotifications.AsNoTracking().Where(value => value.UserId == user);
-        var items = await query.OrderByDescending(value => value.CreatedAtUtc).ThenByDescending(value => value.Id)
-            .Skip(skip ?? 0).Take(take ?? EventQueries.DefaultPageSize).Select(value => new InboxItem(value.Id,
-                context.User.IsInRole(IdentityRoles.Dispatcher) || database.Events.Any(item => item.Id == value.EventId && item.AssignedTechnicianId == user) ? value.EventId : null, value.Kind,
-                value.Title, value.Message, value.CreatedAtUtc, value.ReadAtUtc, value.AcknowledgedAtUtc,
-                database.OutboxMessages.Any(work => work.NotificationId == value.Id && work.AcknowledgementEligibleAtUtc != null))).ToArrayAsync(cancellationToken);
-        return TypedResults.Ok(new InboxPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
     }
 }

@@ -2,7 +2,7 @@ using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace FieldEventManagement.Backend.Features.Realtime;
+namespace FieldEventManagement.Backend.Features.Events;
 
 public enum AcknowledgementResult { Accepted, NotEligible, NotFound }
 public sealed class NotificationAcknowledgements(AppDbContext database, TimeProvider clock)
