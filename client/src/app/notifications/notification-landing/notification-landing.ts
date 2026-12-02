@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '@app/authentication/auth.service';
-import { ROLES } from '@app/authentication/roles';
 
 @Component({
   selector: 'app-notification-landing',
@@ -13,11 +12,10 @@ export class NotificationLanding {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   constructor() {
+    // A signed-in visitor followed a notice, so take them to the inbox itself.
     effect(() => {
       if (this.auth.status() === 'authenticated')
-        void this.router.navigateByUrl(
-          this.auth.roles().includes(ROLES.dispatcher) ? '/dispatcher/events' : '/technician/events',
-        );
+        void this.router.navigateByUrl(this.auth.inboxPath());
     });
   }
 }

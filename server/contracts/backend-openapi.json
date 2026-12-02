@@ -524,16 +524,6 @@
       }
     },
     "/connect/logout": {
-      "get": {
-        "tags": [
-          "IdentityEndpoints"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      },
       "post": {
         "tags": [
           "IdentityEndpoints"

@@ -1,29 +1,42 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
-import type { EventPriority } from '@app/api/generated/model/eventPriority';
-import type { EventStatus } from '@app/api/generated/model/eventStatus';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
+import type { SummaryCounts } from '@app/api/generated/model/summaryCounts';
 import { EventFilters } from '@app/events/event-filters/event-filters';
-import { labels } from '@app/events/event-labels';
+import {
+  eventColumns,
+  eventDefaultColumn,
+  eventRowId,
+  receivedAtColumn,
+} from '@app/events/event-grid';
 import { EventStore } from '@app/events/event-store';
 import { AgGridAngular } from 'ag-grid-angular';
-import type {
-  CellKeyDownEvent,
-  ColDef,
-  FullWidthCellKeyDownEvent,
-  GetRowIdParams,
-  ValueFormatterParams,
-} from 'ag-grid-community';
+import type { CellKeyDownEvent, ColDef, FullWidthCellKeyDownEvent, GridReadyEvent } from 'ag-grid-community';
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
 
-const priorityText = (parameters: ValueFormatterParams<EventSummary, EventPriority>): string =>
-  parameters.value === undefined || parameters.value === null
-    ? ''
-    : labels.priority(parameters.value);
-const statusText = (parameters: ValueFormatterParams<EventSummary, EventStatus>): string =>
-  parameters.value === undefined || parameters.value === null ? '' : labels.status(parameters.value);
+/** One bordered statistic card shown below the grid; `icon` names a sprite symbol. */
+interface MetricCard {
+  readonly label: string;
+  readonly value: number;
+  readonly icon: string;
+}
+
+const metricCards = (summary: SummaryCounts): MetricCard[] => [
+  { label: 'Total', value: summary.total, icon: 'metric-total' },
+  { label: 'Active', value: summary.active, icon: 'metric-active' },
+  { label: 'New', value: summary.new, icon: 'metric-new' },
+  { label: 'Assigned', value: summary.assigned, icon: 'metric-assigned' },
+  { label: 'In progress', value: summary.inProgress, icon: 'metric-progress' },
+  { label: 'Waiting', value: summary.waiting, icon: 'metric-waiting' },
+  { label: 'Closed', value: summary.closed, icon: 'metric-closed' },
+  { label: 'Cancelled', value: summary.cancelled, icon: 'metric-cancelled' },
+  { label: 'Low', value: summary.low, icon: 'metric-low' },
+  { label: 'Normal', value: summary.normal, icon: 'metric-normal' },
+  { label: 'High', value: summary.high, icon: 'metric-high' },
+  { label: 'Critical', value: summary.critical, icon: 'metric-critical' },
+];
 
 @Component({
   selector: 'app-dispatcher-events',
@@ -38,18 +51,19 @@ export class DispatcherEvents {
   private readonly router = inject(Router);
   protected readonly modules = [AllCommunityModule];
   protected readonly theme = themeQuartz;
-  protected readonly defaultColumn: ColDef<EventSummary> = { sortable: false, resizable: true };
-  protected readonly columns: ColDef<EventSummary>[] = [
-    { field: 'title', headerName: 'Event', flex: 2, minWidth: 200 },
-    { field: 'priority', minWidth: 110, valueFormatter: priorityText },
-    { field: 'status', minWidth: 110, valueFormatter: statusText },
-    { field: 'type', minWidth: 120 },
-    { field: 'receivedAtUtc', headerName: 'Received (UTC)', minWidth: 210 },
-  ];
-  protected readonly rowId = (parameters: GetRowIdParams<EventSummary>): string =>
-    parameters.data.id;
+  protected readonly defaultColumn: ColDef<EventSummary> = eventDefaultColumn;
+  protected readonly columns = eventColumns(receivedAtColumn);
+  protected readonly metrics = computed(() => {
+    const summary = this.store.summary();
+    return summary === null ? [] : metricCards(summary);
+  });
+  protected readonly rowId = eventRowId;
   constructor() {
     this.store.refresh();
+  }
+  /** AG Grid puts role="grid" on its internal viewport, so the name goes through the API. */
+  protected gridReady(parameters: GridReadyEvent<EventSummary>): void {
+    parameters.api.setGridAriaProperty('label', 'Field events');
   }
   protected openRow(data: EventSummary | undefined): void {
     if (data) void this.router.navigate(['/dispatcher/events', data.id]);

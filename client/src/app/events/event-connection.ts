@@ -5,7 +5,7 @@ import { environment } from '@environments/environment';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { fromEvent, Subject } from 'rxjs';
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class EventConnection {
   private readonly auth = inject(AuthService);
   private readonly changed = new Subject<void>();
@@ -18,6 +18,7 @@ export class EventConnection {
   private readonly state = signal('Connecting live updates…');
   private readonly retryDelayMs = 2000;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private started = false;
   private stopped = false;
   private readonly connection = new HubConnectionBuilder()
     .withUrl(environment.hubUrl, { accessTokenFactory: () => this.auth.token() })
@@ -32,14 +33,11 @@ export class EventConnection {
       .subscribe(() => {
         if (!this.stopped && this.auth.status() === 'authenticated') this.changed.next();
       });
+    // The header owns the connection indicator, so the lifecycle follows the session
+    // wherever the user is instead of only while a workspace page is mounted.
     effect(() => {
-      if (this.auth.status() !== 'authenticated') {
-        this.stopped = true;
-        clearTimeout(this.retryTimer);
-        this.reset.next();
-        this.state.set('Sign in to receive live updates.');
-        void this.connection.stop();
-      }
+      if (this.auth.status() === 'authenticated') this.start();
+      else this.endSession();
     });
     this.connection.on('PresenceChanged', () => {
       this.changed.next();
@@ -78,7 +76,21 @@ export class EventConnection {
     this.changed.next();
   }
   start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.stopped = false;
     void this.connect();
+  }
+  private endSession(): void {
+    const wasStarted = this.started;
+    this.started = false;
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
+    this.state.set('Sign in to receive live updates.');
+    if (wasStarted) {
+      this.reset.next();
+      void this.connection.stop();
+    }
   }
   private async connect(): Promise<void> {
     try {

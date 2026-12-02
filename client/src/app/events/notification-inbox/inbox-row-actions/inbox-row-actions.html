@@ -1,0 +1,8 @@
+@if (item(); as current) {
+  @if (current.eventId) {
+    <a [routerLink]="[eventPath(), current.eventId]">Open event</a>
+  }
+  @if (!current.readAtUtc) {
+    <button mat-button type="button" (click)="markRead()">Mark read</button>
+  }
+}

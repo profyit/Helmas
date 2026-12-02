@@ -12,11 +12,8 @@ async function login(page: Page, technician = false): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const email = page.getByLabel('Email', { exact: true });
-  const workspace = page.getByRole('link', {
-    name: technician ? 'Open technician workspace' : 'Open dispatcher',
-    exact: true,
-  });
-  await expect(email.or(workspace).first()).toBeVisible();
+  const live = page.getByText('Live updates connected', { exact: true });
+  await expect(email.or(live).first()).toBeVisible();
   if (await email.isVisible()) {
     // The full suite shares the real per-IP login limit; retry only an explicit
     // 429 after the server window, without raising limits or bypassing login.
@@ -44,8 +41,7 @@ async function login(page: Page, technician = false): Promise<void> {
       )
       .toBe(204);
   }
-  await workspace.click();
-  await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
+  await expect(live).toBeVisible();
 }
 async function create(request: APIRequestContext): Promise<string> {
   const title = `Notifications ${randomUUID()}`;
@@ -118,24 +114,22 @@ test('merged inbox ACKs are separate from read markers and survive a fresh snaps
   await expect(page.getByRole('heading', { name: title, exact: true, level: 2 })).toBeVisible();
   const eventId = new URL(page.url()).pathname.split('/').at(-1);
   if (!eventId) throw new Error('Missing event detail');
-  const item = page
-    .getByRole('list', { name: 'Notifications' })
-    .getByRole('listitem')
-    .filter({ has: page.locator(`a[href$="/${eventId}"]`) });
-  await expect(item).toBeVisible();
+  await page.getByRole('link', { name: 'Notifications', exact: true }).click();
+  const row = page.getByRole('row').filter({ has: page.locator(`a[href$="/${eventId}"]`) });
+  await expect(row).toBeVisible();
   const read = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/read'),
   );
-  await item.getByRole('button', { name: 'Mark read', exact: true }).click();
+  await row.getByRole('button', { name: 'Mark read', exact: true }).click();
   const response = await read;
   expect(response.status()).toBe(204);
   const notificationId = new URL(response.url()).pathname.split('/').at(-2);
   await expect
     .poll(() => notificationId !== undefined && acknowledgements.has(notificationId))
     .toBe(true);
-  await expect(item.getByText('Read', { exact: true })).toBeVisible();
+  await expect(row.getByRole('gridcell', { name: 'Read', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Refresh notifications', exact: true }).click();
-  await expect(item.getByText('Read', { exact: true })).toBeVisible();
+  await expect(row.getByRole('gridcell', { name: 'Read', exact: true })).toBeVisible();
 });
 
 test(
@@ -270,8 +264,8 @@ test(
         ).toBeVisible();
         await probe.getByRole('button', { name: 'Sign in', exact: true }).click();
         const email = probe.getByLabel('Email', { exact: true });
-        const inbox = probe.getByRole('list', { name: 'Notifications' });
-        await expect(email.or(inbox).first()).toBeVisible();
+        const live = probe.getByText('Live updates connected', { exact: true });
+        await expect(email.or(live).first()).toBeVisible();
         if (await email.isVisible()) {
           await email.fill(required('DEMO_DISPATCHER_EMAIL'));
           await probe
@@ -279,8 +273,11 @@ test(
             .fill(required('DEMO_DISPATCHER_PASSWORD'));
           await probe.getByRole('button', { name: 'Continue securely', exact: true }).click();
         }
+        await expect(live).toBeVisible();
+        await probe.getByRole('link', { name: 'Notifications', exact: true }).click();
+        const inbox = probe.getByRole('grid', { name: 'Notifications' });
         await expect(inbox).toBeVisible();
-        await expect(probe.getByRole('list', { name: 'Notifications' })).toContainText('New event');
+        await expect(inbox).toContainText('New event');
       } finally {
         if (!probe.isClosed()) {
           const disable = probe.getByRole('button', {

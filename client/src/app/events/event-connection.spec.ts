@@ -102,7 +102,8 @@ describe('live connection lifecycle', () => {
     status.set('signed-out');
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(10000);
-    expect(hub.start).not.toHaveBeenCalled();
+    // The session started once on authentication; logout must not restart it.
+    expect(hub.start).toHaveBeenCalledTimes(1);
     expect(ended).toHaveBeenCalledTimes(1);
     changed.mockClear();
     window.dispatchEvent(new Event('focus'));

@@ -91,17 +91,34 @@ describe('authentication renewal', () => {
       .mockRejectedValueOnce(new Error('unsubscribe failed'));
     vi.spyOn(TestBed.inject(BrowserPush), 'captureCleanup').mockReturnValue(cleanup);
     const redirect = vi.spyOn(oauth, 'logOut').mockImplementation(() => undefined);
+    const http = TestBed.inject(HttpTestingController);
     const operation = auth.logout();
-    TestBed.inject(HttpTestingController)
+    http
       .expectOne((request) => request.url.endsWith('/auth/logout'))
       .flush(null, {
         status: 204,
         statusText: 'No Content',
         headers: { 'X-Push-Unsubscribe-Allowed': 'true' },
       });
+    // The identity session ends through the antiforgery-protected POST the old
+    // confirmation page used, so the local token cleanup never redirects.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    http
+      .expectOne((request) => request.url.endsWith('/account/antiforgery'))
+      .flush({ requestToken: 'request-token' });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    const identity = http.expectOne((request) => request.url.endsWith('/connect/logout'));
+    expect(identity.request.headers.get('X-CSRF-TOKEN')).toBe('request-token');
+    expect(identity.request.withCredentials).toBe(true);
+    identity.flush('');
     await operation;
     expect(cleanup).toHaveBeenCalledOnce();
-    expect(redirect).toHaveBeenCalledWith(false);
+    expect(redirect).toHaveBeenCalledWith(true);
     expect(auth.status()).toBe('signed-out');
+    expect(auth.message()).toBe('Signed out.');
   });
 });

@@ -40,12 +40,6 @@ async function login(page: Page, technician = false): Promise<void> {
       { timeout: 75_000, intervals: [5000] },
     )
     .toBe(204);
-  await page
-    .getByRole('link', {
-      name: technician ? 'Open technician workspace' : 'Open dispatcher',
-      exact: true,
-    })
-    .click();
   await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
 }
 async function fits(page: Page): Promise<void> {
@@ -126,7 +120,8 @@ test('dispatcher grid themes, keyboard detail navigation, dialog focus and API r
     .poll(() => grid.evaluate((element) => getComputedStyle(element).backgroundColor))
     .not.toBe(light);
   await fits(page);
-  const cell = page.getByRole('gridcell').first();
+  // Floating-filter header cells also expose role=gridcell, so target the first body cell.
+  const cell = page.locator('.ag-row').first().getByRole('gridcell').first();
   await expect(cell).toBeVisible();
   const title = await cell.innerText();
   await cell.focus();
@@ -150,7 +145,7 @@ test('dispatcher grid themes, keyboard detail navigation, dialog focus and API r
   await expect(page.getByRole('alert')).toContainText('Events could not be loaded');
   await page.unroute('**/api/v1/events?**');
   await page.getByRole('button', { name: 'Refresh events', exact: true }).click();
-  await expect(page.getByRole('gridcell').first()).toBeVisible();
+  await expect(page.locator('.ag-row').first().getByRole('gridcell').first()).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

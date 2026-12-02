@@ -5,6 +5,7 @@ import { BrowserPush } from '@app/notifications/browser-push';
 import { environment } from '@environments/environment';
 import type { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { filter, firstValueFrom } from 'rxjs';
+import { ROLES } from './roles';
 
 interface HumanSession {
   userId: string;
@@ -33,6 +34,18 @@ export class AuthService {
   readonly message = this.messageState.asReadonly();
   readonly displayName = computed(() => this.session()?.name ?? '');
   readonly roles = computed(() => this.session()?.roles ?? []);
+  /** The signed-in user's workspace root; '/' when no workspace role applies. */
+  readonly homePath = computed(() => {
+    if (this.roles().includes(ROLES.dispatcher)) return '/dispatcher/events';
+    if (this.roles().includes(ROLES.technician)) return '/technician/events';
+    return '/';
+  });
+  /** The signed-in user's notification inbox; '/' when no workspace role applies. */
+  readonly inboxPath = computed(() => {
+    if (this.roles().includes(ROLES.dispatcher)) return '/dispatcher/inbox';
+    if (this.roles().includes(ROLES.technician)) return '/technician/inbox';
+    return '/';
+  });
 
   private get client(): OAuthService {
     if (!this.oauth) throw new Error('Authentication has not initialized.');
@@ -177,12 +190,45 @@ export class AuthService {
       );
     }
     this.browserPush.clearOwner();
+    if (revoked) {
+      try {
+        await this.endIdentitySession();
+        this.messageState.set('Signed out.');
+      } catch {
+        this.messageState.set(
+          'Signed out of the workspace. The identity service session could not be cleared; sign in again to finish sign-out.',
+        );
+      }
+    }
     this.statusState.set('signed-out');
-    if (revoked)
-      this.messageState.set(
-        'The server session and push bindings were revoked. Confirm identity sign-out.',
-      );
-    this.client.logOut(!revoked);
+    this.client.logOut(true);
+  }
+
+  /** Ends the Identity SSO session with the same antiforgery-protected POST the confirmation page used. */
+  private async endIdentitySession(): Promise<void> {
+    const parameters = new URLSearchParams({ client_id: environment.oidcClientId });
+    const idToken = this.client.getIdToken();
+    if (idToken) {
+      parameters.set('id_token_hint', idToken);
+      parameters.set('post_logout_redirect_uri', `${location.origin}/`);
+    }
+    const requestToken = await this.csrfToken();
+    await firstValueFrom(
+      this.http.post<string>(
+        new URL('/connect/logout', environment.oidcAuthority).href,
+        parameters.toString(),
+        {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRF-TOKEN': requestToken,
+          },
+          withCredentials: true,
+          observe: 'response',
+          responseType: 'text',
+          timeout: 5000,
+        },
+      ),
+    );
   }
 
   private clear(): void {

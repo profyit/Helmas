@@ -19,7 +19,6 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email', { exact: true }).fill(required('DEMO_DISPATCHER_EMAIL'));
   await page.getByLabel('Password', { exact: true }).fill(required('DEMO_DISPATCHER_PASSWORD'));
   await page.getByRole('button', { name: 'Continue securely' }).click();
-  await page.getByRole('link', { name: 'Open dispatcher' }).click();
   await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
 }
 function sourcePayload(): { schemaVersion: number; externalEventId: string; type: string; title: string; priority: number; occurredAtUtc: string } {
@@ -39,7 +38,6 @@ test('external source reaches SQL, dispatcher grid, inbox and snackbar without r
   const accepted: unknown = await receipt.json();
   await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('simple-snack-bar')).toContainText('A new field event is available.');
-  await expect(page.getByRole('list', { name: 'Notifications' })).toContainText('New event');
   const duplicate = await request.post(sourceUrl, { headers, data });
   expect(duplicate.status()).toBe(202);
   expect(await duplicate.json()).toEqual(accepted);
@@ -50,6 +48,8 @@ test('external source reaches SQL, dispatcher grid, inbox and snackbar without r
   await page.getByRole('gridcell', { name: data.title, exact: true }).press('Enter');
   await expect(page.getByRole('heading', { name: data.title, exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Event history' })).toContainText('Created → New');
+  await page.getByRole('link', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'Notifications' })).toContainText('New event');
 });
 
 test('durable source backlog survives Agent and Backend restart and reconciles on reconnect', async ({ page, request }) => {

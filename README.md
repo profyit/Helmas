@@ -230,11 +230,13 @@ and Compose require their own correctly configured trust stores.
 ## Authentication
 
 Open Angular and select **Sign in**, using a configured demo email/password from
-the ignored operator `.env`. Sign-in and sign-out confirmation are Angular
-components in named folders with separate TypeScript, HTML and SCSS files; there are no Razor
-pages. CSRF-protected Identity account APIs establish a Secure, HttpOnly cookie
-for server SSO. Operational APIs require JWT bearer credentials. Code + S256
-PKCE handles token issuance; there is no OAuth password grant or registration API.
+the ignored operator `.env`. Sign-in is an Angular component in a named folder
+with separate TypeScript, HTML and SCSS files; sign-out runs directly from the
+header through the antiforgery-protected Identity logout endpoint, and there are
+no Razor pages. CSRF-protected Identity account APIs establish a Secure, HttpOnly
+cookie for server SSO. Operational APIs require JWT bearer credentials. Code +
+S256 PKCE handles token issuance; there is no OAuth password grant or
+registration API.
 
 For native development, configure `Authentication:Issuer`, `SpaClientId` and
 `SpaOrigin` alongside the Backend settings. Match CORS, SPA origin and registered
@@ -360,7 +362,9 @@ backup/archival policy; do not delete outstanding work or reset the database.
 
 ## Backend ingestion and live dispatcher flow
 
-Sign in as a dispatcher and select **Open dispatcher**. The lazy Angular page
+Sign in as a dispatcher; the header's side menu opens the dispatcher workspace
+directly, and every section (events, assignment requests, technicians,
+notifications) is its own route. The lazy Angular page
 uses generated Events/Notifications clients, a signal store and AG Grid Community
 with stable event IDs. Select a row, or focus a cell and press Enter, for event
 detail, history and comments. Paging, supported sorting and filters are server-owned;
@@ -709,11 +713,11 @@ Bootstrap remains layout/grid-only. No Enterprise grid features are used.
 Keyboard users can activate **Skip to content**, open a focused grid cell with
 Enter and cancel assignment with Escape, returning focus to the trigger. Workspace
 navigation focuses its routed content; active links identify the current page.
-Technician cards and controls wrap on mobile, while the dispatcher grid handles
-its own horizontal scroll. Focus/reconnect/live changes re-fetch authorized
+Both role event grids scroll horizontally inside their own viewport on mobile,
+and their controls wrap. Focus/reconnect/live changes re-fetch authorized
 snapshots, cancel stale reads and clear private state on logout. Available-title
-search uses native stable Signal Forms submission and schema validation; command/
-authentication/selection forms keep typed Reactive Forms.
+search uses native stable Signal Forms submission and schema validation;
+command/authentication/selection forms are typed Signal Forms.
 
 Run the normal `npm ci --prefix client` and `npm run verify --prefix client` gates.
 For the focused production browser suite, populate the same demo environment as

@@ -4,6 +4,7 @@ import { EventAction } from '@app/api/generated/model/eventAction';
 import { EventPriority } from '@app/api/generated/model/eventPriority';
 import { EventStatus } from '@app/api/generated/model/eventStatus';
 import { EventTrigger } from '@app/api/generated/model/eventTrigger';
+import { NotificationKind } from '@app/api/generated/model/notificationKind';
 
 const STATUS: Record<EventStatus, string> = {
   [EventStatus.New]: 'New',
@@ -50,6 +51,17 @@ const ACTOR_TYPE: Record<AuditActorType, string> = {
   [AuditActorType.Human]: 'Human',
 };
 
+const NOTIFICATION_KIND: Record<NotificationKind, string> = {
+  [NotificationKind.EventCreated]: 'Event created',
+  [NotificationKind.AssignmentChanged]: 'Assignment changed',
+  [NotificationKind.StatusChanged]: 'Status changed',
+  [NotificationKind.AssignmentRequested]: 'Assignment requested',
+  [NotificationKind.CommentAdded]: 'Comment added',
+  [NotificationKind.RequestDecided]: 'Request decided',
+  [NotificationKind.PriorityChanged]: 'Priority changed',
+  [NotificationKind.EventRemoved]: 'Event removed',
+};
+
 const TRIGGER: Record<EventTrigger, string> = {
   [EventTrigger.Assign]: 'Assign',
   [EventTrigger.Start]: 'Start',
@@ -70,5 +82,6 @@ export const labels = {
   trigger: (value: EventTrigger): string => TRIGGER[value],
   requestStatus: (value: AssignmentRequestStatus): string => REQUEST_STATUS[value],
   actorType: (value: AuditActorType): string => ACTOR_TYPE[value],
+  notificationKind: (value: NotificationKind): string => NOTIFICATION_KIND[value],
   presence: (online: boolean): string => (online ? 'Online' : 'Offline'),
 };

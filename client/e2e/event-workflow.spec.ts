@@ -17,12 +17,6 @@ async function login(
   await page.getByLabel('Email', { exact: true }).fill(required(`DEMO_${role}_EMAIL`));
   await page.getByLabel('Password', { exact: true }).fill(required(`DEMO_${role}_PASSWORD`));
   await page.getByRole('button', { name: 'Continue securely' }).click();
-  await page
-    .getByRole('link', {
-      name: role === 'DISPATCHER' ? 'Open dispatcher' : 'Open technician workspace',
-      exact: true,
-    })
-    .click();
   await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
 }
 async function create(request: APIRequestContext): Promise<string> {
@@ -113,7 +107,7 @@ test('two technicians complete offline assignment, lost response recovery, work 
       'Assign → Assigned',
     );
     await login(first.page, 'TECHNICIAN');
-    await first.page.getByRole('link', { name: title, exact: true }).click();
+    await first.page.getByRole('gridcell', { name: title, exact: true }).click();
     let loseResponse = true;
     await first.page.route('**/api/v1/events/*/commands', async (route) => {
       if (!loseResponse) {
@@ -155,8 +149,8 @@ test('two technicians complete offline assignment, lost response recovery, work 
     await assign(dispatcher.page, required('DEMO_SECOND_TECHNICIAN_EMAIL'), true);
     await expect(first.page.getByRole('alert')).toContainText('no longer have access');
     await expect(first.page.getByLabel('Comment', { exact: true })).toHaveCount(0);
-    await expect(second.page.getByRole('link', { name: title, exact: true })).toBeVisible();
-    await second.page.getByRole('link', { name: title, exact: true }).click();
+    await expect(second.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
+    await second.page.getByRole('gridcell', { name: title, exact: true }).click();
     await action(second.page, 'Wait', 'Waiting');
     await action(second.page, 'Resume', 'InProgress');
     await expect(
@@ -203,9 +197,12 @@ test('two technicians complete offline assignment, lost response recovery, work 
     await dispatcher.page.getByRole('button', { name: 'Use technician', exact: true }).click();
     await dispatcher.page.getByRole('button', { name: 'Apply filters', exact: true }).click();
     await expect(dispatcher.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
-    await expect(dispatcher.page.getByRole('region', { name: 'Event totals' })).toContainText(
-      'Total: 1',
-    );
+    await expect(
+      dispatcher.page.getByRole('region', { name: 'Event totals' }).getByRole('article', {
+        name: 'Total: 1',
+        exact: true,
+      }),
+    ).toBeVisible();
     await dispatcher.page.getByRole('link', { name: 'Technicians', exact: true }).click();
     await expect(dispatcher.page.getByRole('table')).toContainText(
       required('DEMO_SECOND_TECHNICIAN_EMAIL'),
@@ -254,13 +251,13 @@ test('request withdrawal, rejection, approval and cancellation reconcile both av
     await expect(secondRow).toHaveCount(0);
     await expect(firstRow).toHaveCount(0);
     await first.page.getByRole('link', { name: 'My events', exact: true }).click();
-    await expect(first.page.getByRole('link', { name: title, exact: true })).toBeVisible();
+    await expect(first.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
     await dispatcher.page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await dispatcher.page
       .getByRole('dialog')
       .getByRole('button', { name: 'Confirm Cancel', exact: true })
       .click();
-    await expect(first.page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
+    await expect(first.page.getByRole('gridcell', { name: title, exact: true })).toHaveCount(0);
     const unassigned = await create(request);
     await available(second.page, unassigned);
     await openDispatcher(dispatcher.page, unassigned);

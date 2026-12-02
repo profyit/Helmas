@@ -1,17 +1,9 @@
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block: 1rem;
-}
-.active {
-  font-weight: bold;
-  text-decoration: underline;
-}
-li {
-  margin-block: 0.75rem;
-}
-time {
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.875rem;
+/* Route activation focuses this container (tabindex="-1", not tabbable) so
+ * assistive technology announces the new view. On a fresh page open the browser
+ * treats that programmatic focus as keyboard-modality, so the global focus
+ * frame would paint around the entire routed view until the first click.
+ * Focus itself stays; only the frame is suppressed for this target. */
+div[tabindex='-1']:focus,
+div[tabindex='-1']:focus-visible {
+  outline: none;
 }

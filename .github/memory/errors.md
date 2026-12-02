@@ -197,3 +197,23 @@ or security bypasses.
 - Evidence: strongly typed Events/Notifications clients compile under unchanged
   strict settings; exported host paths/schemas match the snapshot; two generation
   runs produce identical files. Phase 4 browser flows exercise both transports.
+### Reconfiguring angular-oauth2-oidc resets discovery-derived endpoints - 2026-11-30
+
+- Subjects: angular-oauth2-oidc 22.0.2 `OAuthService.configure`, client route
+  guards and automatic token renewal.
+- Cause/impact: `configure()` assigns `new AuthConfig()` over the service, and
+  `AuthConfig` initializes `tokenEndpoint` to null. Every later
+  `initializeAuthentication()` call (route guards run on each navigation) therefore
+  wiped the discovery document's token endpoint; the next `refreshToken()` threw
+  synchronously with `'tokenEndpoint' should not be null` before issuing any
+  request, so renewal silently never happened and sessions expired after the
+  access-token lifetime. The failure escaped `.catch()` because the throw was
+  synchronous, leaving the status authenticated and only a console error behind.
+- Prevention: configure and initialize the OAuth client exactly once behind one
+  memoized promise shared by the shell and all guards. Cover renewal with a test
+  that navigates through a guard after login; a test that stops at the callback
+  never exercises the post-navigation reconfiguration path, which is why this
+  latent break stayed hidden while the old test passed.
+- Evidence: the fake-clock renewal e2e issues a real `grant_type=refresh_token`
+  request after direct workspace navigation; full e2e 19/19 and client verify
+  green after the fix.

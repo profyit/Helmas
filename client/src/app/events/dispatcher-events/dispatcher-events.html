@@ -1,22 +1,5 @@
 <section aria-labelledby="events-title">
   <app-event-filters [dispatcher]="true" (applied)="store.filter($event)" />
-  @if (store.summary(); as summary) {
-    <section aria-label="Event totals" class="metrics">
-      <p>
-        Total: {{ summary.total }} · Active: {{ summary.active }} · New: {{ summary.new }} ·
-        Assigned: {{ summary.assigned }} · In progress: {{ summary.inProgress }} · Waiting:
-        {{ summary.waiting }} · Closed: {{ summary.closed }} · Cancelled: {{ summary.cancelled }}
-      </p>
-      <p>
-        Low: {{ summary.low }} · Normal: {{ summary.normal }} · High: {{ summary.high }} · Critical:
-        {{ summary.critical }}
-      </p>
-      <p>Totals for this filter as of {{ summary.asOfUtc | date: 'medium' }}.</p>
-      <p>
-        Totals and the grid are separate snapshots; concurrent changes can cause a brief difference.
-      </p>
-    </section>
-  }
   <header>
     <div><h2 id="events-title">Dispatcher events</h2></div>
     <button mat-stroked-button type="button" (click)="store.refresh()" [disabled]="store.loading()">
@@ -33,7 +16,7 @@
     <p>No events have arrived yet.</p>
   }
   <ag-grid-angular
-    aria-label="Field events"
+    (gridReady)="gridReady($event)"
     [theme]="theme"
     [modules]="modules"
     [columnDefs]="columns"
@@ -63,4 +46,71 @@
       Next
     </button>
   </nav>
+  @if (store.summary(); as summary) {
+    <section aria-label="Event totals" class="metrics">
+      <svg class="metrics-sprite" aria-hidden="true">
+        <symbol id="metric-total" viewBox="0 0 24 24">
+          <rect x="4" y="4" width="7" height="7" rx="1.5" />
+          <rect x="13" y="4" width="7" height="7" rx="1.5" />
+          <rect x="4" y="13" width="7" height="7" rx="1.5" />
+          <rect x="13" y="13" width="7" height="7" rx="1.5" />
+        </symbol>
+        <symbol id="metric-active" viewBox="0 0 24 24">
+          <path d="M3 12h4l3-7 4 14 3-7h4" />
+        </symbol>
+        <symbol id="metric-new" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 8.5v7M8.5 12h7" />
+        </symbol>
+        <symbol id="metric-assigned" viewBox="0 0 24 24">
+          <circle cx="12" cy="8.5" r="3.5" />
+          <path d="M5 19.5c1.5-3.5 4-5.2 7-5.2s5.5 1.7 7 5.2" />
+        </symbol>
+        <symbol id="metric-progress" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 7.5V12l3 1.8" />
+        </symbol>
+        <symbol id="metric-waiting" viewBox="0 0 24 24">
+          <path
+            d="M7 4h10M7 20h10M7 4v2.8c0 2.4 5 3.6 5 5.2s-5 2.8-5 5.2V20M17 4v2.8c0 2.4-5 3.6-5 5.2s5 2.8 5 5.2V20"
+          />
+        </symbol>
+        <symbol id="metric-closed" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <path d="m8.5 12.3 2.4 2.4 4.6-5.2" />
+        </symbol>
+        <symbol id="metric-cancelled" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
+        </symbol>
+        <symbol id="metric-low" viewBox="0 0 24 24">
+          <path d="M12 5.5v13M7 13.5l5 5 5-5" />
+        </symbol>
+        <symbol id="metric-normal" viewBox="0 0 24 24">
+          <path d="M5.5 12h13" />
+        </symbol>
+        <symbol id="metric-high" viewBox="0 0 24 24">
+          <path d="M12 18.5v-13M7 10.5l5-5 5 5" />
+        </symbol>
+        <symbol id="metric-critical" viewBox="0 0 24 24">
+          <path d="M12 4.5 3.8 19.5h16.4L12 4.5z" />
+          <path d="M12 10.2v3.6" />
+          <path d="M12 16.8h.01" />
+        </symbol>
+      </svg>
+      @for (metric of metrics(); track metric.label) {
+        <article class="metric" [attr.aria-label]="metric.label + ': ' + metric.value">
+          <svg class="metric-icon" aria-hidden="true">
+            <use [attr.href]="'#' + metric.icon" />
+          </svg>
+          <span class="metric-value">{{ metric.value }}</span>
+          <span class="metric-label">{{ metric.label }}</span>
+        </article>
+      }
+      <p class="metrics-note">Totals for this filter as of {{ summary.asOfUtc | date: 'medium' }}.</p>
+      <p class="metrics-note">
+        Totals and the grid are separate snapshots; concurrent changes can cause a brief difference.
+      </p>
+    </section>
+  }
 </section>

@@ -22,7 +22,7 @@ public sealed class IdentityEndpoints : ICarterModule
     {
         app.MapMethods("/connect/authorize", ["GET", "POST"], AuthorizeAsync).AllowAnonymous();
         app.MapPost("/connect/token", ExchangeAsync).AllowAnonymous().RequireRateLimiting("token-exchange").WithRequestTimeout("token-exchange");
-        app.MapMethods("/connect/logout", ["GET", "POST"], LogoutAsync).AllowAnonymous();
+        app.MapPost("/connect/logout", LogoutAsync).AllowAnonymous();
         app.MapGet("/api/v1/auth/session", SessionAsync).RequireAuthorization(AuthPolicies.Human);
         app.MapPost("/api/v1/auth/logout", RevokeSessionAsync).RequireAuthorization(AuthPolicies.Human);
         app.MapGet("/api/v1/auth/probes/dispatcher", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Dispatcher);
@@ -137,12 +137,8 @@ public sealed class IdentityEndpoints : ICarterModule
     private static async Task<IResult> LogoutAsync(HttpContext context, HumanSessions sessions,
         IAntiforgery antiforgery, IOptions<AuthenticationOptions> settings)
     {
-        var request = context.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("A validated end-session request is required.");
-        if (HttpMethods.IsGet(context.Request.Method))
-        {
-            var parameters = request.GetParameters().ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString());
-            return Results.Redirect(QueryHelpers.AddQueryString(settings.Value.SpaOrigin.TrimEnd('/') + "/sign-out", parameters));
-        }
+        // Only a validated end-session request may reach the antiforgery-protected POST.
+        _ = context.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("A validated end-session request is required.");
         try { await antiforgery.ValidateRequestAsync(context); }
         catch (AntiforgeryValidationException) { return Results.BadRequest(); }
         var cookie = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);

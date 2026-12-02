@@ -3,29 +3,60 @@
   <span class="brand-mark" aria-hidden="true">F</span>
   <span class="brand-name">Field Event Management</span>
   <span class="toolbar-spacer"></span>
-  <span class="workspace-label">Operations workspace</span>
+  @if (auth.status() === 'authenticated') {
+    <span class="connection-status" role="status">
+      <span class="connection-dot" aria-hidden="true"></span>{{ live.status() }}
+    </span>
+  }
   <button mat-stroked-button type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.mode() === 'dark'" aria-label="Dark theme">{{ theme.mode() === 'dark' ? 'Light appearance' : 'Dark appearance' }}</button>
+  @if (auth.status() === 'authenticated') {
+    <span class="user-summary">
+      <span class="user-avatar" aria-hidden="true">{{ userInitial() }}</span>
+      <span class="user-copy"><strong>{{ auth.displayName() }}</strong><small>{{ userRoles() }}</small></span>
+    </span>
+    <button mat-stroked-button type="button" (click)="logout()">Sign out</button>
+  } @else {
+    <button mat-flat-button type="button" [disabled]="auth.status() === 'loading'" (click)="login()">Sign in</button>
+  }
 </mat-toolbar>
-<main id="main-content" tabindex="-1" class="app-container">
-  @if (updates.available()) {
-    <section class="update-notice" role="status" aria-live="polite" aria-label="Application update">
-      <p>{{ updates.message() }}</p><button mat-flat-button type="button" (click)="updates.reload()">Reload</button>
-    </section>
+<div class="app-body">
+  @if (inWorkspace()) {
+    <nav class="side-menu" aria-label="Workspace">
+      @if (isDispatcher()) {
+        <a mat-button routerLink="/dispatcher/events" routerLinkActive="active" ariaCurrentWhenActive="page">Events</a>
+        <a mat-button routerLink="/dispatcher/requests" routerLinkActive="active" ariaCurrentWhenActive="page">Assignment requests</a>
+        <a mat-button routerLink="/dispatcher/technicians" routerLinkActive="active" ariaCurrentWhenActive="page">Technicians</a>
+        <a mat-button routerLink="/dispatcher/inbox" routerLinkActive="active" ariaCurrentWhenActive="page">Notifications</a>
+      } @else {
+        <a mat-button routerLink="/technician/events" routerLinkActive="active" ariaCurrentWhenActive="page">My events</a>
+        <a mat-button routerLink="/technician/available" routerLinkActive="active" ariaCurrentWhenActive="page">Available events</a>
+        <a mat-button routerLink="/technician/requests" routerLinkActive="active" ariaCurrentWhenActive="page">My requests</a>
+        <a mat-button routerLink="/technician/inbox" routerLinkActive="active" ariaCurrentWhenActive="page">Notifications</a>
+      }
+    </nav>
   }
-  @if (auth.status() !== 'authenticated') {
-    <header class="welcome">
-      <p class="eyebrow">FIELD OPERATIONS</p>
-      <h1>Keep every event in view.</h1>
-      <p class="intro">One place to coordinate your team, prioritize incidents and keep work moving.</p>
-      <div class="welcome-features"><span>Live event tracking</span><span>Coordinated assignments</span><span>Updates that follow you</span></div>
-    </header>
-  }
-  <mat-card appearance="outlined" class="connection-card">
-    <mat-card-content>
-      <div class="connection-summary"><span class="connection-indicator" aria-hidden="true"></span><div><strong>Workspace connection</strong><p role="status" aria-live="polite">{{ connection.message() }}</p></div></div>
-      <button mat-button type="button" (click)="connection.check()" [disabled]="connection.loading()">Check connection</button>
-      @if (connection.loading()) { <mat-progress-bar mode="indeterminate" aria-label="Checking workspace connection" /> }
-    </mat-card-content>
-  </mat-card>
-  <router-outlet />
-</main>
+  <main id="main-content" tabindex="-1" class="app-container">
+    @if (updates.available()) {
+      <section class="update-notice" role="status" aria-live="polite" aria-label="Application update">
+        <p>{{ updates.message() }}</p><button mat-flat-button type="button" (click)="updates.reload()">Reload</button>
+      </section>
+    }
+    @if (showWelcome()) {
+      <header class="welcome">
+        <p class="eyebrow">FIELD OPERATIONS</p>
+        <h1>Keep every event in view.</h1>
+        <p class="intro">One place to coordinate your team, prioritize incidents and keep work moving.</p>
+        <p class="auth-message" aria-live="polite">{{ auth.message() }}</p>
+        <div class="welcome-features"><span>Live event tracking</span><span>Coordinated assignments</span><span>Updates that follow you</span></div>
+      </header>
+      <mat-card appearance="outlined" class="connection-card">
+        <mat-card-content>
+          <div class="connection-summary"><span class="connection-indicator" aria-hidden="true"></span><div><strong>Workspace connection</strong><p role="status" aria-live="polite">{{ connection.message() }}</p></div></div>
+          <button mat-button type="button" (click)="connection.check()" [disabled]="connection.loading()">Check connection</button>
+          @if (connection.loading()) { <mat-progress-bar mode="indeterminate" aria-label="Checking workspace connection" /> }
+        </mat-card-content>
+      </mat-card>
+    }
+    <router-outlet />
+  </main>
+</div>

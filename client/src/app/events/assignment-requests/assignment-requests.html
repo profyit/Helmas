@@ -1,6 +1,6 @@
 <section aria-label="Assignment requests">
   <h2>Assignment requests</h2>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Request status</mat-label><select matNativeControl aria-label="Request status" [formField]="statusForm.status">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>Request status</mat-label><select matNativeControl aria-label="Request status" [formField]="statusForm.status">
       <option [value]="requestStatus.Pending">Pending</option>
       <option [value]="requestStatus.Approved">Approved</option>
       <option [value]="requestStatus.Rejected">Rejected</option>

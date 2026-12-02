@@ -5,11 +5,11 @@ import { provideApi } from '@app/api/generated/provide-api';
 import { EventPriority } from '@app/api/generated/model/eventPriority';
 import { EventSort } from '@app/api/generated/model/eventSort';
 import { EventStatusFilter } from '@app/api/generated/model/eventStatusFilter';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { EventFilters } from './event-filters';
 
 describe('event filter form', () => {
-  it('emits enum values as numbers instead of display text', async () => {
+  beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EventFilters],
       providers: [
@@ -18,6 +18,23 @@ describe('event filter form', () => {
         provideApi('https://api.tests.localhost'),
       ],
     });
+  });
+
+  it('floats select labels on first render so initial values are never overlapped', async () => {
+    const fixture = TestBed.createComponent(EventFilters);
+    await fixture.whenStable();
+    const host: unknown = fixture.nativeElement;
+    if (!(host instanceof HTMLElement)) throw new Error('Expected component host.');
+    for (const name of ['State', 'Priority', 'Sort', 'Direction']) {
+      const label = host
+        .querySelector(`select[aria-label="${name}"]`)
+        ?.closest('mat-form-field')
+        ?.querySelector('label[matformfieldfloatinglabel]');
+      expect(label?.classList.contains('mdc-floating-label--float-above'), name).toBe(true);
+    }
+  });
+
+  it('emits enum values as numbers instead of display text', async () => {
     const fixture = TestBed.createComponent(EventFilters);
     const applied: unknown[] = [];
     fixture.componentRef.instance.applied.subscribe((value) => applied.push(value));

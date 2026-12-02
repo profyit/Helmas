@@ -8,7 +8,7 @@
     <p role="alert">{{ error() }}</p>
     <button mat-button (click)="page(skip())">Retry technicians</button>
   }
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Technician</mat-label><select matNativeControl aria-label="Technician" [formField]="selectionForm.selected">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>Technician</mat-label><select matNativeControl aria-label="Technician" [formField]="selectionForm.selected">
       <option value="">Select a technician</option>
       @for (person of technicians(); track person.id) {
         <option [value]="person.id"

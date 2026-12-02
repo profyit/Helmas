@@ -86,6 +86,12 @@ versions, import names, global bans or deprecated-API assumptions.
   trust-bypass APIs without a narrowly documented and reviewed reason.
 - Use semantic HTML, labels, keyboard support, focus management and indicators
   independent of color. Scope styles and avoid conflicting UI resets.
+- Keep global navigation in the application shell: the header owns connection
+  status, user identity and sign-in/out controls, a side menu directly under the
+  header links to sections that are each their own route, and route pages render
+  only page content. Sign-in lands on the role's workspace root and sign-out ends
+  the Identity session in place, without intermediate landing or confirmation
+  pages.
 - Test user interactions, state races and cleanup through Angular's real
   injector/lifecycle. Use production-build browser checks for service workers and
   deployment routes. Mocks do not prove authentication or real delivery.

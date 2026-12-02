@@ -38,7 +38,7 @@
   </div>
   @if (allowed(actions.ChangePriority)) {
     <div class="actions">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>New priority</mat-label><select matNativeControl aria-label="New priority" [formField]="priorityForm.priority">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>New priority</mat-label><select matNativeControl aria-label="New priority" [formField]="priorityForm.priority">
           <option [value]="priorityOption.Low">Low</option>
           <option [value]="priorityOption.Normal">Normal</option>
           <option [value]="priorityOption.High">High</option>

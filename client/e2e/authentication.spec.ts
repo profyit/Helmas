@@ -41,9 +41,13 @@ test('Angular login, memory-only tokens, reload SSO and CSRF-protected logout', 
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toHaveCount(0);
+  // The end-session POST stays antiforgery-protected now that the confirmation page is gone.
+  const rejected = await context.request.post('https://localhost:5001/connect/logout', {
+    failOnStatusCode: false,
+    form: { client_id: 'field-events-client' },
+  });
+  expect(rejected.status()).toBe(400);
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Confirm sign out' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Confirm sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
