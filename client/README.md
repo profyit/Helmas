@@ -157,8 +157,8 @@ not become server filters.
 
 Dialog confirmations retain the reviewed event ID/version and stop waiting when their owning view
 is destroyed. Comment success clears only the draft that was submitted, preserving newer edits.
-The [quality review](../docs/QUALITY_REVIEW.md) records the original races and focused fix evidence;
-those regressions do not establish every possible live interleaving.
+See the [concurrency flows](../ARCHITECTURE.md#concurrency-and-recovery-flows) for dialog lifetime and
+pending-draft behavior.
 
 ## Generated API client
 

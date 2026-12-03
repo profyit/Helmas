@@ -1,6 +1,7 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.8. Phases 0–8 have dated completion records; later quality findings remain open.
+**Version:** 2.9. Phases 0–8 retain dated completion records; seven later standards findings are
+corrected with scoped verification and explicit remaining acceptance limits.
 
 **Documentation updated:** 3 December 2026.
 
@@ -22,26 +23,9 @@ Forms throughout the client, local AG Grid column filters over server pages, dis
 selection and separate full-set totals, session-owned live connections and memoized OAuth
 initialization. The [current client guide](client/README.md#event-paging-and-local-grid-filters)
 explains the filtering boundary; the [architecture](ARCHITECTURE.md) owns decisions and the
-[quality review](docs/QUALITY_REVIEW.md) owns four still-open findings.
+[quality review](docs/QUALITY_REVIEW.md) owns the four original findings and their current fix status.
 
-[![Current source and historical evidence](docs/diagrams/implementation/current-source-review.svg)](docs/diagrams/implementation/current-source-review.svg)
-
-<details>
-<summary>View editable Mermaid source</summary>
-
-```mermaid
-flowchart TB
-    Source[Current source and configuration] --> Review[Compare owning guides and documented flows]
-    History[November acceptance records] --> Scope[Retain original date and evidence scope]
-    Review --> Docs[Update current architecture and operating guides]
-    Review --> Findings[Keep four unresolved quality findings open]
-    Docs --> Verify[Validate Markdown, links and rendered SVGs]
-    Scope --> Handoff[Handoff with explicit limits]
-    Findings --> Handoff
-    Verify --> Handoff
-```
-
-</details>
+The [documentation ownership workflow](.github/knowledge/documentation-management.md#documentation-ownership-workflow) explains where current guides and execution records belong.
 
 This documentation refresh does not rerun the historical SQL outage, browser, provider or physical
 notification acceptance matrix. Hosted CI remains unclaimed; broker adapters remain skeletons and
@@ -56,6 +40,63 @@ pinned npm/NuGet versions without version drift. This is documentation/source ve
 new application build, test run, database failure exercise or delivery demonstration.
 
 ## 1. Scope, decisions and guardrails
+
+### Seven standards-review fixes — 3 December 2026
+
+**Status: seven code corrections implemented; targeted regressions passed.**
+
+| Finding                             | Correction                                                                                                                                                                                       | Scoped verification                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QR-01 / SQL retry exhaustion        | Outbox, push-delivery and presence storage loops catch `RetryLimitExceededException` alongside SQL/update failures; unrelated exceptions remain visible and shutdown cancellation remains intact | Three `WorkerRecoveryTests` cases inject exhaustion at the native EF command boundary, then observe successful real-SQL polling while each worker stays alive                                                                                                 |
+| QR-02 / enrollment-revocation race  | Revocation now uses an execution-strategy-owned serializable transaction across binding revocation, eligibility and disabling, matching enrollment isolation                                     | Controlled SQL eligibility/disable window blocks competing enrollment until cancellation; retry after cleanup restores the eligible binding. A second test lets normal simultaneous cleanup/enrollment both complete. Existing session/binding/API cases pass |
+| QR-03 / dialog version and lifetime | Capture target ID/version before opening assignment/reassignment or Close/Cancel dialogs. Bind pending confirmation subscriptions to component destruction and guard submission                  | DOM component cases replace inputs during confirmation and destroy owners before resolution for all four actions; commands retain the original target/version or do not run                                                                                   |
+| QR-04 / newer comment draft         | Clear a successful draft only when it still equals the submitted text                                                                                                                            | Deferred-result DOM/Signal Forms regression preserves a newer draft; ordinary success and rejected-draft checks remain passing                                                                                                                                |
+| Whole-user identifier preallocation | Remove the all-users query; memoize notification/invalidation IDs on first actual recipient use in the operation-scoped `CommandIdentifiers` instance                                            | Unit test checks stable retry identities and distinct recipients/kinds; real workflow/concurrent replay tests pass                                                                                                                                            |
+| Enum names in notification text     | Keep numeric `NotificationKind` as the contract vocabulary; use a generic update message instead of interpolating enum names                                                                     | Real multi-action SQL workflow asserts the generic notification message; existing client kind labels remain unchanged                                                                                                                                         |
+| Implicit persisted/public enum IDs  | Explicitly assign existing member values in domain, live-message, notification/outbox, request and Agent audit vocabularies                                                                      | All **89 members across seven files** retain their committed numeric values; native EF `has-pending-model-changes` reports no changes for Backend and Agent                                                                                                   |
+
+Commands/outcomes:
+
+- `dotnet test FieldEventManagement.slnx -c Release --no-restore --filter 'Category!=Integration'`:
+  **243 passed** (94 Agent, 149 Backend).
+- SQL tests used the existing trusted `tcp:127.0.0.1,14333` connection through process environment
+  and uniquely named disposable fixture databases. Worker recovery, controlled push concurrency,
+  existing notification pipeline, push API and event workflow selection passed **28 tests**.
+  After adding normal simultaneous enrollment and the generic-message assertion, the focused
+  push-concurrency/event-workflow selection passed **11 tests**. No shared service was stopped.
+- `npm test --prefix client -- --include=src/app/events/event-actions/event-actions.spec.ts`:
+  **6 passed**, including final destruction/subscription checks. Client strict lint, app/tooling
+  typecheck, production build and solution `dotnet format --verify-no-changes --no-restore` passed.
+- Both pinned EF context model checks report **no pending model changes**. No migration or generated
+  client modification is required because numeric contracts and schema did not change.
+- Final documentation checks passed: Prettier across nine owning Markdown files, 224 local links
+  and anchors, balanced fences and Git whitespace. All five edited SVGs rendered in headless Edge
+  without external assets or out-of-canvas text; their rendered layouts were visually inspected.
+
+The first full client run reported **75 passed, 1 failed** in the user's concurrently edited
+`push-preferences.spec.ts` (`turns push off through the store and follows the settled state`:
+expected `aria-checked=true`, received `false`). That unrelated UI/test work was preserved; a fully
+green client suite is not claimed. An early SQL test expectation was corrected after SqlClient
+surfaced cancellation during SaveChanges as `DbUpdateException` wrapping `SqlException`; the test
+still requires deadline cancellation and verifies the protected window and recovery. A concurrent
+test build hit a Windows testhost file lock; rerunning sequentially with `--no-build` passed.
+
+Verification does not establish sustained external SQL/host outage recovery, real native browser
+unsubscribe races, physical notification delivery or every live interleaving. No new production
+browser acceptance or deployment was performed. Existing user push-preferences/e2e changes remain
+outside these corrections. The quality illustrations were initially labelled as historical failure paths; the documentation
+separation pass below replaces them with current application flows.
+
+### Documentation ownership separation — 3 December 2026
+
+Guides, architecture and SVGs now describe current behavior/instructions rather than ongoing fixes.
+The four quality illustrations show current worker recovery, serializable push coordination, reviewed
+dialog targets and draft preservation; their editable Mermaid moves to architecture. The process
+illustration belongs to documentation management. Original findings and verification remain in
+`docs/QUALITY_REVIEW.md` and the fix section above; reusable lessons remain in error memory. Removed
+guide links/narration duplicated those records, so no unique acceptance evidence was discarded.
+Agent guidance explicitly enforces the same separation for future updates. This is documentation-only
+work and does not establish additional application acceptance.
 
 ### Offline bonus documentation — 3 December 2026
 
@@ -209,7 +250,7 @@ directory and excludes bearer tokens, credentials and endpoint capabilities. No 
 background-mode policy change, commit or deployment was performed.
 
 Post-implementation follow-up: [quality review — four deferred findings](docs/QUALITY_REVIEW.md).
-These findings remain open for a later fix pass; prior phase results are historical evidence.
+The later fix pass above records their current corrections; prior phase results remain historical evidence.
 
 | ID  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -281,7 +322,7 @@ evidence.
 
 The architecture owns the detailed contracts. This table tracks execution rather than duplicating
 those policies. These are the original phase-planning corrections; scoped implementation evidence
-appears in sections 6.2–6.12. They are separate from the four later open quality findings.
+appears in sections 6.2–6.12. They are separate from the later quality review and its fix verification.
 
 ## 2. Execution protocol for coding agents
 

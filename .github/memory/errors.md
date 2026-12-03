@@ -23,6 +23,48 @@ Historical advice does not authorize validation or security bypasses.
 
 ## Confirmed repository lessons
 
+### Exhausted SQL retries need their own worker boundary — 2026-12-03
+
+- Subjects: EF Core 10.0.15, outbox/push/presence workers, recovery.
+- Cause/impact: `RetryLimitExceededException` is not a `SqlException` or `DbUpdateException`;
+  filtering only those types lets exhausted retries escape a hosted storage loop.
+- Prevention: handle the classified exhausted-retry wrapper at each responsible storage boundary,
+  retain durable work, preserve shutdown cancellation and do not hide unrelated programming errors.
+- Evidence: three injected-exhaustion integration cases resume successful SQL polling with workers
+  still alive. This is not a sustained external SQL/host outage acceptance run. See the
+  [fix record](../../IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026).
+
+### Eligibility and disabling must share enrollment's transaction boundary — 2026-12-03
+
+- Subjects: SQL Server, push session bindings, logout/enrollment concurrency.
+- Cause/impact: a separate eligibility read and unconditional disable could overwrite a binding
+  committed by concurrent enrollment. Enrollment's serializable transaction alone did not protect
+  the revocation path.
+- Prevention: keep revocation, eligibility and disable decisions in a serializable transaction owned
+  by the EF retry strategy, matching enrollment. Clear tracking state on a repeated attempt.
+- Evidence: a controlled eligibility/disable window blocks concurrent enrollment; retry restores
+  eligibility, and normal simultaneous enrollment/cleanup both complete. Native browser unsubscribe
+  after a later enrollment remains outside the SQL snapshot's guarantee; see the fix record above.
+
+### Dialogs must retain the target and version the user reviewed — 2026-12-03
+
+- Subjects: Angular, event actions, live refresh, component destruction.
+- Cause/impact: reading inputs after asynchronous confirmation silently adopted a refreshed target
+  or rowversion, avoiding the intended stale-write conflict.
+- Prevention: capture target/version before opening the dialog, bind its pending subscription to
+  the owner's lifetime, and do not submit after destruction.
+- Evidence: component regressions cover assignment, reassignment, Close and Cancel after input
+  replacement and owner destruction; pending dialog observers are released.
+
+### A successful request must not clear a newer editable draft — 2026-12-03
+
+- Subjects: Signal Forms, comments, deferred command completion.
+- Cause/impact: unconditional reset after comment A succeeded erased draft B typed during the wait.
+- Prevention: retain the submitted value and clear only an unchanged draft; preserve later edits
+  and drafts on rejected/uncertain outcomes.
+- Evidence: real DOM/form regression submits A, edits B, resolves A successfully and retains B;
+  ordinary success and rejection behavior remain covered.
+
 ### Idempotent replay must be re-checked when the version fence rejects a retry - 2026-11-29
 
 - Subjects: command receipts, optimistic concurrency, idempotency; path:

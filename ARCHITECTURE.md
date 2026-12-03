@@ -1219,12 +1219,115 @@ discovery endpoints for renewal. The authenticated session owns the live connect
 workspace routes. Confirmations retain the reviewed target/version and stop on component destruction;
 successful comments preserve newer unsent drafts. Notification enrollment/revocation uses serializable
 SQL transactions, and hosted storage loops handle exhausted EF retries while retaining durable work.
-The [quality review](docs/QUALITY_REVIEW.md) separates these corrections and scoped regressions from
-broader outage/provider acceptance that was not rerun.
 
 Backend OpenAPI 3.0 and strict numeric JSON feed a pinned standard OpenAPI Generator image.
 `client/openapi-generator-config.json` owns Angular/enum/parameter generation settings. Generated
 services/models are neither hand-edited nor duplicated as DTOs.
+
+### Concurrency and recovery flows
+
+Hosted storage workers classify SQL failures at their polling boundaries. EF Core owns database
+retries; handled storage failures retain durable work and resume polling after the configured
+interval. Shutdown cancellation stops the loop, while unrelated exceptions remain visible to the
+host. Push revocation and enrollment coordinate using serializable SQL transactions. A returned
+unsubscribe decision is a committed snapshot, not a reservation against later enrollment.
+
+The client captures the event target/version before asynchronous confirmation. Pending dialog
+subscriptions follow the component lifetime, and Backend checks the submitted version and current
+access. Comment completion clears an unchanged submitted draft while preserving later edits.
+
+#### Hosted storage recovery
+
+EF Core owns database retries. Each worker handles SQL, update and retry-exhaustion exceptions at its storage boundary, logs the failure and waits before polling again. Unrelated exceptions propagate; shutdown cancellation exits the loop. Durable work remains in SQL.
+
+[![Hosted storage recovery](docs/diagrams/quality-review/sql-retry-exhaustion.svg)](docs/diagrams/quality-review/sql-retry-exhaustion.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Poll[Hosted worker polls SQL] --> SQL[EF Core execution strategy]
+    SQL -->|Successful iteration| Cadence[Continue worker polling cadence]
+    Cadence --> Poll
+    Wait[Wait configured interval] --> Poll
+    SQL -->|Classified storage failure| Handle[Log storage failure and retain durable work]
+    Handle --> Wait
+    SQL -->|Unrelated exception| Fault[Propagate to host policy]
+    Poll -->|Shutdown cancellation| Stop[Exit worker loop]
+```
+
+</details>
+
+#### Push binding coordination
+
+RevokeAsync runs inside the EF execution strategy, clears tracking on each attempt and holds binding/range locks through eligibility and disabling. EnrollAsync uses the same isolation. The unsubscribe response describes the committed decision; it cannot reserve the endpoint against future enrollment.
+
+[![Push binding coordination](docs/diagrams/quality-review/push-enrollment-race.svg)](docs/diagrams/quality-review/push-enrollment-race.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Start[EF execution strategy] --> Reset[Clear tracking for this attempt]
+    Reset --> Tx[Begin serializable transaction]
+    Tx --> Revoke[Revoke matching session bindings]
+    Revoke --> Eligible{Eligible binding remains?}
+    Eligible -->|Yes| Keep[Keep subscription enabled; disallow unsubscribe]
+    Eligible -->|No| Disable[Disable affected subscription]
+    Keep --> Commit[Commit transaction and return decision]
+    Disable --> Commit
+    Enroll[Concurrent enrollment uses serializable isolation] -.->|Coordinates through SQL locks| Tx
+```
+
+</details>
+
+#### Reviewed command targets
+
+EventActions captures the target before opening Material dialogs. takeUntilDestroyed releases pending dialog subscriptions. A cancelled dialog or destroyed owner sends no command. Confirmed actions submit the captured ID and expectedVersion; Backend remains responsible for authorization and stale-version rejection.
+
+[![Reviewed command targets](docs/diagrams/quality-review/dialog-version-race.svg)](docs/diagrams/quality-review/dialog-version-race.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Click[User opens an event action] --> Capture[Capture event ID and version]
+    Capture --> Dialog[Open Material dialog]
+    Dialog --> Wait[Await dialog result within owner lifetime]
+    Live[Live detail refresh] -.->|Updates view; captured target stays unchanged| Wait
+    Wait --> Check{Confirmed and owner alive?}
+    Check -->|No| End[Send no command]
+    Check -->|Yes| Submit[Send captured ID and version]
+    Submit --> Backend[Backend checks access and version]
+```
+
+</details>
+
+#### Pending comment drafts
+
+Signal Forms keeps the editable draft. EventActions captures its submitted text, then awaits EventCommands. On success, commentModel.update compares the current text with that submitted value. Later edits survive; rejected or uncertain results retain the draft.
+
+[![Pending comment drafts](docs/diagrams/quality-review/comment-draft-race.svg)](docs/diagrams/quality-review/comment-draft-race.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Edit[Edit Signal Forms comment draft] --> Capture[Capture submitted text]
+    Capture --> Send[Await command result]
+    New[User may edit the draft while waiting] -.-> Send
+    Send --> Result{Command succeeded?}
+    Result -->|No| Retain[Keep current draft]
+    Result -->|Yes| Match{Current text equals submitted text?}
+    Match -->|No| Retain
+    Match -->|Yes| Clear[Clear unchanged draft]
+```
+
+</details>
 
 ### App-shell versions and caching
 

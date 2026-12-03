@@ -43,6 +43,9 @@ instructions only point here; they do not create additional policy.
   confirmation for routine reversible steps.
 - Separate original requirements, approved extensions, proposed decisions, implemented behavior and
   verified acceptance. Plans are not runtime evidence.
+- Keep guides, architecture and their Mermaid/SVG diagrams about current behavior, instructions and
+  clearly labelled future designs. Put fix/review history and run results in the existing records,
+  changelog and admitted error-memory lessons; follow documentation management for ownership.
 - Search [error memory](.github/memory/errors.md) before planning, reviewing or developing. Verify
   that dated lessons apply to current source and dependencies.
 - Follow [clean-code standards](.github/knowledge/standards/clean-code-standards.md) and the

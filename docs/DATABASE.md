@@ -563,8 +563,10 @@ guards apply to tracked context writes, not arbitrary bulk/direct SQL operations
 There is no transaction spanning SQLite and SQL Server. At-least-once network delivery plus
 idempotent ingestion handles the gap; it does not create distributed exactly-once delivery. SQLite
 WAL supports the configured local store, but does not provide replication, backups or disk loss
-recovery. SQL execution retries are bounded; the sustained-outage worker issue remains open in the
-[quality review](QUALITY_REVIEW.md#qr-01--sustained-sql-outage-can-stop-the-backend).
+recovery. SQL execution retries are bounded. Outbox, push-delivery and presence workers handle
+classified storage failures, including exhausted EF retries, retain durable work and resume polling.
+See the [hosted storage recovery flow](../ARCHITECTURE.md#hosted-storage-recovery) for the boundary
+between retryable storage failures, shutdown cancellation and unrelated exceptions.
 
 ---
 

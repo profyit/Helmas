@@ -27,9 +27,8 @@ commands and SignalR. See the
 for when each path applies and what remains available during a Backend outage.
 
 The [diagram library](docs/diagrams/README.md) provides full-size SVGs and reading guides.
-[Quality findings and their fix verification](docs/QUALITY_REVIEW.md) distinguish the corrected
-failure paths from extended acceptance still pending. Push with every browser process exited remains
-unverified. Event notification clicks open the particular event in the role's workspace after sign-in
+Push with every browser process exited remains unverified. Event notification clicks open the
+particular event in the role's workspace after sign-in
 and a current authorization check. Notifications without an event retain the inbox fallback.
 
 ## Find the right instructions

@@ -50,6 +50,26 @@ flowchart TD
 - Update the narrowest owner when behavior or procedures change. Avoid unrelated rewrites and extra
   process files without a concrete consumer.
 
+## Keep guides and diagrams current
+
+Guides, architecture, database explanations, standards and diagram galleries describe the current
+application, its responsibilities and instructions. Explain what the code does and why the chosen
+design is used. Keep relevant operational limits and clearly labelled future designs visible.
+
+Do not append fix narratives, bug IDs, before/after implementation stories, dated review updates,
+test-run counts, passed/failed results or completion checklists to these documents or their diagrams.
+An SVG's title, description, badges, nodes, arrows and reading guide follow the same rule as its
+owning Markdown and editable Mermaid. Draw the current flow, including its actual failure handling;
+do not keep obsolete failure paths as the application's diagram after the behavior changes.
+
+Put task progress and exact verification in `IMPLEMENTATION_PLAN.md`, review findings and their
+disposition in the existing `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
+changelog, and significant reusable failure-prevention lessons in error memory under its admission
+policy. When cleaning a guide, move unique records to these owners before removing them. Do not
+duplicate records already preserved there. A concise navigation link to the record is sufficient;
+current guides must remain understandable without reading the work history. Business audit/event
+history and database migration history are application concepts and remain documented normally.
+
 ## Planning, review and evidence
 
 - Review requirements independently before evaluating a solution. Distinguish mandatory
@@ -120,3 +140,26 @@ belongs in the plan.
 A document/link check establishes document integrity. It does not establish runtime acceptance. Keep
 command, outcome and relevant limitations in the evidence owner, not appended to each guide that
 mentions the feature.
+
+## Documentation ownership workflow
+
+[![Documentation ownership workflow](../../docs/diagrams/implementation/current-source-review.svg)](../../docs/diagrams/implementation/current-source-review.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Source[Inspect current source and document purpose] --> Type{What belongs here?}
+    Type -->|Behavior and instructions| Guide[Update owning guide and current flow]
+    Type -->|Execution and results| Record[Plan or review record]
+    Type -->|Dated change| Log[Use monthly changelog]
+    Type -->|Reusable confirmed lesson| Memory[Apply error-memory admission policy]
+    Guide --> Diagrams[Align Mermaid and SVG]
+    Diagrams --> Verify[Verify links, formatting and rendering]
+    Record --> Verify
+    Log --> Verify
+    Memory --> Verify
+```
+
+</details>

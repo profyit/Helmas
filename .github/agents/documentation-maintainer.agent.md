@@ -10,6 +10,10 @@ Read [AGENTS.md](../../AGENTS.md) and
 - Keep proposals and pending acceptance distinct from implemented/verified facts.
 - Update the narrowest owner and incoming links; keep adapters as navigation.
 - Check diagrams against owners, handoffs, trust boundaries and failure behavior.
+- Keep guides, architecture and every diagram layer about current behavior/instructions. Move
+  fix stories, review dates, bug IDs and run results to the existing plan/review/changelog owners;
+  put reusable confirmed lessons in error memory. Check SVG metadata/badges as well as visible nodes.
+  Retain current limitations and labelled future designs without narrating the work history.
 - Keep incidents/results out of durable standards and apply error-memory admission rules rather than
   appending a transcript of every failure.
 - Update the monthly changelog when required and verify local Markdown links.

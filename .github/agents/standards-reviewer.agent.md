@@ -95,6 +95,10 @@ linked SVGs. Follow the existing ownership rules rather than creating a competin
 2. Compare each affected SVG's labels, arrows, trust/transport boundaries and reading guide with its
    owning Markdown/Mermaid and current source. Check diagram indexes/counts when assets change;
    selectable text, accessibility and readability matter as well as valid XML.
+   Check that guides, architecture and diagrams contain current instructions/flows rather than fix
+   narratives, bug IDs, dated updates or test-run results. Delegate misplaced history for relocation
+   to the existing plan/review/changelog and admitted error-memory owners under documentation
+   management; keep current limitations and future-design labels in the guide.
 3. Distinguish stale current guidance from preserved dated evidence, rejected alternatives and
    explicitly theoretical designs. Age alone is not a finding. A passing old test is not current
    acceptance; a source contradiction may be an implementation bug rather than a reason to change
