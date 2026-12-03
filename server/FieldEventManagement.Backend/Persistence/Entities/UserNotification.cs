@@ -1,6 +1,6 @@
 namespace FieldEventManagement.Backend.Persistence.Entities;
 
-public enum NotificationKind { EventCreated = 1, AssignmentChanged, StatusChanged, AssignmentRequested, CommentAdded, RequestDecided, PriorityChanged, EventRemoved }
+public enum NotificationKind { EventCreated = 1, AssignmentChanged = 2, StatusChanged = 3, AssignmentRequested = 4, CommentAdded = 5, RequestDecided = 6, PriorityChanged = 7, EventRemoved = 8 }
 public sealed class UserNotification
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

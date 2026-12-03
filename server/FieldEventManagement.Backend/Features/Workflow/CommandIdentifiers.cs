@@ -2,9 +2,9 @@ using FieldEventManagement.Backend.Persistence.Entities;
 
 namespace FieldEventManagement.Backend.Features.Workflow;
 
-// Generated once before EF execution-strategy retries. Current application users
-// are provisioned administratively; no user-registration business command exists.
-public sealed class CommandIdentifiers(IEnumerable<string> userIds, TimeProvider clock)
+// One instance survives EF execution-strategy retries. Allocate recipient identities
+// on first use, then reuse them if the same operation must be attempted again.
+public sealed class CommandIdentifiers(TimeProvider clock)
 {
     public Guid ReceiptId { get; } = Guid.CreateVersion7(clock.GetUtcNow());
     public Guid HistoryId { get; } = Guid.CreateVersion7(clock.GetUtcNow());
@@ -13,10 +13,19 @@ public sealed class CommandIdentifiers(IEnumerable<string> userIds, TimeProvider
     public Guid RequestId { get; } = Guid.CreateVersion7(clock.GetUtcNow());
     public Guid DispatcherInvalidationId { get; } = Guid.CreateVersion7(clock.GetUtcNow());
     public Guid AvailableInvalidationId { get; } = Guid.CreateVersion7(clock.GetUtcNow());
-    private readonly Dictionary<(string User, NotificationKind Kind), (Guid Notification, Guid Outbox)> notifications = userIds
-        .SelectMany(user => Enum.GetValues<NotificationKind>().Select(kind => (User: user, Kind: kind)))
-        .ToDictionary(key => key, _ => (Guid.CreateVersion7(clock.GetUtcNow()), Guid.CreateVersion7(clock.GetUtcNow())));
-    private readonly Dictionary<string, Guid> invalidations = userIds.ToDictionary(user => user, _ => Guid.CreateVersion7(clock.GetUtcNow()), StringComparer.Ordinal);
-    public (Guid Notification, Guid Outbox) Notification(string user, NotificationKind kind) => notifications[(user, kind)];
-    public Guid Invalidation(string user) => invalidations[user];
+    private readonly Dictionary<(string User, NotificationKind Kind), (Guid Notification, Guid Outbox)> notifications = [];
+    private readonly Dictionary<string, Guid> invalidations = new(StringComparer.Ordinal);
+    public (Guid Notification, Guid Outbox) Notification(string user, NotificationKind kind)
+    {
+        var key = (user, kind);
+        if (!notifications.TryGetValue(key, out var ids))
+            notifications.Add(key, ids = (Guid.CreateVersion7(clock.GetUtcNow()), Guid.CreateVersion7(clock.GetUtcNow())));
+        return ids;
+    }
+    public Guid Invalidation(string user)
+    {
+        if (!invalidations.TryGetValue(user, out var id))
+            invalidations.Add(user, id = Guid.CreateVersion7(clock.GetUtcNow()));
+        return id;
+    }
 }

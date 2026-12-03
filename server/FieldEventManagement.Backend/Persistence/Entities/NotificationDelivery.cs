@@ -1,6 +1,6 @@
 namespace FieldEventManagement.Backend.Persistence.Entities;
 
-public enum NotificationDeliveryStage { Pending = 1, Processing, Sent, Disabled, Failed }
+public enum NotificationDeliveryStage { Pending = 1, Processing = 2, Sent = 3, Disabled = 4, Failed = 5 }
 public sealed class NotificationDelivery
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

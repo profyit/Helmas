@@ -1,6 +1,6 @@
 namespace FieldEventManagement.Backend.Persistence.Entities;
 
-public enum AssignmentRequestStatus { Pending = 1, Approved, Rejected, Withdrawn }
+public enum AssignmentRequestStatus { Pending = 1, Approved = 2, Rejected = 3, Withdrawn = 4 }
 public sealed class AssignmentRequest
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

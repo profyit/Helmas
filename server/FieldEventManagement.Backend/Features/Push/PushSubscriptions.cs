@@ -80,22 +80,30 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
     }
     public async Task<PushRevocation?> RevokeAsync(HumanSession session, Guid? subscriptionId, CancellationToken cancellationToken)
     {
-        var query = database.PushSessionBindings.Where(value => value.UserId == session.User.Id);
-        Guid[] affected;
-        if (subscriptionId is { } target)
+        return await database.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            if (!await database.PushSubscriptions.AnyAsync(value => value.Id == target && value.UserId == session.User.Id, cancellationToken)) return null;
-            query = query.Where(value => value.SubscriptionId == target); affected = [target];
-        }
-        else { query = query.Where(value => value.SessionId == session.Id); affected = await query.Select(value => value.SubscriptionId).ToArrayAsync(cancellationToken); }
-        await query.Where(value => value.RevokedAtUtc == null).ExecuteUpdateAsync(setters => setters.SetProperty(value => value.RevokedAtUtc, clock.GetUtcNow()), cancellationToken);
-        var unsubscribeAllowed = affected.Length > 0;
-        foreach (var id in affected)
-        {
-            if (await EligibleAsync(id, session.User.Id, cancellationToken)) unsubscribeAllowed = false;
-            else await database.PushSubscriptions.Where(value => value.Id == id && value.UserId == session.User.Id)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.IsEnabled, false), cancellationToken);
-        }
-        return new(unsubscribeAllowed);
+            database.ChangeTracker.Clear();
+            // Hold binding/range locks through the disable decision. Enrollment uses the
+            // same isolation, so a new binding cannot commit between eligibility and disable.
+            await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+            var query = database.PushSessionBindings.Where(value => value.UserId == session.User.Id);
+            Guid[] affected;
+            if (subscriptionId is { } target)
+            {
+                if (!await database.PushSubscriptions.AnyAsync(value => value.Id == target && value.UserId == session.User.Id, cancellationToken)) return null;
+                query = query.Where(value => value.SubscriptionId == target); affected = [target];
+            }
+            else { query = query.Where(value => value.SessionId == session.Id); affected = await query.Select(value => value.SubscriptionId).ToArrayAsync(cancellationToken); }
+            await query.Where(value => value.RevokedAtUtc == null).ExecuteUpdateAsync(setters => setters.SetProperty(value => value.RevokedAtUtc, clock.GetUtcNow()), cancellationToken);
+            var unsubscribeAllowed = affected.Length > 0;
+            foreach (var id in affected)
+            {
+                if (await EligibleAsync(id, session.User.Id, cancellationToken)) unsubscribeAllowed = false;
+                else await database.PushSubscriptions.Where(value => value.Id == id && value.UserId == session.User.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.IsEnabled, false), cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
+            return new PushRevocation(unsubscribeAllowed);
+        });
     }
 }

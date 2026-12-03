@@ -1,6 +1,6 @@
 namespace FieldEventManagement.Agent.Persistence;
 
-public enum QueueAuditAction { Claimed = 1, RetryScheduled, Delivered, DeadLettered, OperatorReplayed }
+public enum QueueAuditAction { Claimed = 1, RetryScheduled = 2, Delivered = 3, DeadLettered = 4, OperatorReplayed = 5 }
 
 public sealed class QueueAudit
 {

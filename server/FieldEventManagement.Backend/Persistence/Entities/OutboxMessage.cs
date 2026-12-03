@@ -1,7 +1,7 @@
 namespace FieldEventManagement.Backend.Persistence.Entities;
 
-public enum OutboxWorkKind { NotificationDelivery = 1, LiveInvalidation }
-public enum OutboxStage { Pending = 1, Processing, AwaitingAcknowledgement, PushPending, Completed, DeadLetter }
+public enum OutboxWorkKind { NotificationDelivery = 1, LiveInvalidation = 2 }
+public enum OutboxStage { Pending = 1, Processing = 2, AwaitingAcknowledgement = 3, PushPending = 4, Completed = 5, DeadLetter = 6 }
 public sealed class OutboxMessage
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

@@ -27,8 +27,8 @@ commands and SignalR. See the
 for when each path applies and what remains available during a Backend outage.
 
 The [diagram library](docs/diagrams/README.md) provides full-size SVGs and reading guides.
-[Known quality findings](docs/QUALITY_REVIEW.md) remain open; completed phase records do not imply
-that those later findings have been fixed. Push with every browser process exited remains
+[Quality findings and their fix verification](docs/QUALITY_REVIEW.md) distinguish the corrected
+failure paths from extended acceptance still pending. Push with every browser process exited remains
 unverified. Event notification clicks open the particular event in the role's workspace after sign-in
 and a current authorization check. Notifications without an event retain the inbox fallback.
 
@@ -540,13 +540,17 @@ concurrency, rollback, ownership constraints, real identity/protected probes, he
 deep links/manifest and TLS rejection. Production browser scenarios exercise the source-to-workspace
 business flow.
 
-Run `npm run test:browser --prefix client` against the running production stack after the production
-build (`npm run build --prefix client`) and certificate setup. Set `FIELD_EVENTS_CLIENT_URL` for a
+Use the selected [routine QA groups](docs/QA_TEST_PLAN.md#smoke-and-routine-regression) against the
+running production stack after the production build (`npm run build --prefix client`) and certificate
+setup. Set `FIELD_EVENTS_CLIENT_URL` for a
 different client port. Browser checks cover connection, SPA deep links, keyboard entry,
 service-worker registration, HTTP cache/security headers, a real two-version deployment, Angular
 login/SSO/ logout, automatic renewal and negative state/nonce checks. The event-ingestion suite adds
 source → SQL/grid/inbox acceptance, duplicate/ conflict handling, Agent/Backend restart and SQL
-outage recovery.
+outage recovery. The full non-provider selection (`--grep-invert '@provider'`) includes those service
+interruptions; use an isolated stack or existing authorization for their impact, with one worker and
+no overlapping .NET integration run. An unfiltered browser run additionally selects real-provider
+and manual Windows scenarios; select those explicitly through the QA plan.
 
 Full `.NET` verification uses
 `dotnet test FieldEventManagement.slnx -c Release --settings .runsettings --logger trx`. Supply the
@@ -559,7 +563,7 @@ the real Backend; source tests call the real Agent.
 Authentication browser checks require `DEMO_DISPATCHER_EMAIL` and `DEMO_DISPATCHER_PASSWORD` in the
 test process environment. On Node 24, set `$env:NODE_OPTIONS='--use-system-ca'` to let Playwright's
 Node-side fault-injection requests use the already-approved Windows root CA. Certificate validation
-stays enabled. Run `npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1`.
+stays enabled. Run `npm run test:browser --prefix client -- authentication.spec.ts --workers=1`.
 Authentication tests disable traces/screenshots/video to avoid retaining credential exchanges.
 
 ## Application updates and caching
@@ -614,8 +618,8 @@ architecture decision 17; browser and machine profiles must preserve that same a
 CI builds .NET and Angular independently and defines isolated Grpc/Rest full-stack integration jobs.
 Package locks are committed inputs; newly generated locks are reviewed alongside package changes. No
 changes are automatically committed or published. The standard TRX logger writes into each .NET test
-project's `TestResults/`. For an ignored local browser report, run
-`npm run test:browser --prefix client -- --reporter=list,html` with `PLAYWRIGHT_HTML_OPEN=never`;
+project's `TestResults/`. For an ignored local browser smoke report, run
+`npm run test:browser --prefix client -- workspace.spec.ts --workers=1 --reporter=list,html` with `PLAYWRIGHT_HTML_OPEN=never`;
 Playwright uses its normal `client/playwright-report/` directory. These generated reports are local
 evidence, not repository sources.
 
@@ -666,7 +670,7 @@ production-browser checks, populate the documented demo account/source process e
 `FIELD_EVENTS_AGENT_URL=https://localhost:5002` and trusted Node CA settings, then run:
 
 ```powershell
-npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1
+npm run test:browser --prefix client -- notifications.spec.ts --grep-invert '@provider' --workers=1
 npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1
 ```
 

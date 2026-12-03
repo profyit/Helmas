@@ -155,9 +155,10 @@ values. The dispatcher resolves assignee names from the first technician page (u
 maximum) and falls back to IDs. The native pagination buttons fetch another page; grid filters do
 not become server filters.
 
-The [quality review](../docs/QUALITY_REVIEW.md) records open dialog-version and comment-draft races.
-These remain limitations of current code, not guarantees established by the general lifecycle
-guidance above.
+Dialog confirmations retain the reviewed event ID/version and stop waiting when their owning view
+is destroyed. Comment success clears only the draft that was submitted, preserving newer edits.
+The [quality review](../docs/QUALITY_REVIEW.md) records the original races and focused fix evidence;
+those regressions do not establish every possible live interleaving.
 
 ## Generated API client
 
@@ -177,19 +178,26 @@ checks, use the root guide.
 
 ## Verification
 
-| Command                                                         | Responsibility                                                     |
-| --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `npm run lint`                                                  | Strict TypeScript/template/tooling lint, zero warnings             |
-| `npm run typecheck`                                             | Angular template and tooling compilation checks                    |
-| `npm test`                                                      | CLI unit-test builder / Vitest, without watch mode                 |
-| `npm run build`                                                 | Production build and configured bundle/style budgets               |
-| `npm run verify`                                                | All four checks above in order                                     |
-| `npm run test:browser -- --grep-invert '@provider' --workers=1` | Deterministic Playwright checks against a running production stack |
+| Command                                                         | Responsibility                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`                                                  | Strict TypeScript/template/tooling lint, zero warnings                                                          |
+| `npm run typecheck`                                             | Angular template and tooling compilation checks                                                                 |
+| `npm test`                                                      | CLI unit-test builder / Vitest, without watch mode                                                              |
+| `npm run build`                                                 | Production build and configured bundle/style budgets                                                            |
+| `npm run verify`                                                | All four checks above in order                                                                                  |
+| `npm run test:browser -- --grep-invert '@provider' --workers=1` | Full non-provider regression, including service/SQL interruption; isolated or explicitly authorized target only |
 
 Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
 [playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured `ng e2e`
 target. Supply the accounts, source key and trusted CA process settings from the
 [root browser instructions](../README.md#verification).
+
+For routine smoke/regression, use the selected groups in the
+[application QA plan](../docs/QA_TEST_PLAN.md#smoke-and-routine-regression). The broad command above
+also selects fixtures that stop Backend/SQL and restart Agent; excluding `@provider` does not make
+the run non-disruptive. Run that full scope only on an isolated stack or with existing authorization
+for those interruptions, one worker at a time and separate from .NET integration suites. Provider
+and manual Windows acceptance remain separate groups in the same plan.
 
 Playwright defaults to `https://localhost:4300`; override `FIELD_EVENTS_CLIENT_URL` when your
 deployed port differs. Building alone does not start a production server; rebuild/serve the
@@ -229,7 +237,7 @@ physical-click checks.
 The separate [fully exited Edge scenario](../README.md#fully-exited-edge-acceptance-on-windows) is
 tagged `@provider @closed-browser @manual`. Select `closed-browser-push.spec.ts` explicitly; it
 requires foreground user permission setup and human receipt/click confirmations. It is not part of
-the deterministic command above. A pending or failed manual gate is not delivery acceptance.
+the full non-provider command above. A pending or failed manual gate is not delivery acceptance.
 
 ## Diagnosing common problems
 

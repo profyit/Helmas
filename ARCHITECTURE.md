@@ -1216,9 +1216,11 @@ inspection across terminal states.
 
 OAuth setup and session initialization are memoized across the shell and guards, preserving
 discovery endpoints for renewal. The authenticated session owns the live connection even outside
-workspace routes. Current source still has the dialog-version, draft-reset and notification/worker
-recovery risks recorded in the [quality review](docs/QUALITY_REVIEW.md); these general boundaries do
-not claim that those open interleavings are resolved.
+workspace routes. Confirmations retain the reviewed target/version and stop on component destruction;
+successful comments preserve newer unsent drafts. Notification enrollment/revocation uses serializable
+SQL transactions, and hosted storage loops handle exhausted EF retries while retaining durable work.
+The [quality review](docs/QUALITY_REVIEW.md) separates these corrections and scoped regressions from
+broader outage/provider acceptance that was not rerun.
 
 Backend OpenAPI 3.0 and strict numeric JSON feed a pinned standard OpenAPI Generator image.
 `client/openapi-generator-config.json` owns Angular/enum/parameter generation settings. Generated

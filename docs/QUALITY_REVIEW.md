@@ -1,12 +1,19 @@
-# Quality review — deferred findings
+# Quality review — findings and fix verification
 
 **Review date:** 28 November 2026  
-**Status:** Four open findings; fixes deferred by user request.
+**Current status — 3 December 2026:** All four code corrections are implemented and focused
+regressions pass. QR-01 has injected retry-exhaustion/recovery coverage against real SQL; a sustained
+external SQL outage and host-level recovery exercise was not performed in this fix pass.
 
-**Source recheck:** 3 December 2026. All four findings still apply to the inspected implementation.
+**Pre-fix source recheck:** 3 December 2026. All four findings applied to that inspected implementation.
 The outbox worker now lives under `Features/Outbox`; current form code uses Signal Forms, but still
 reads dialog targets after confirmation and unconditionally clears the comment model after success.
-This recheck does not claim a new live failure reproduction or close any finding.
+That recheck did not reproduce new live failures. The later fix pass is recorded separately below.
+
+The trigger descriptions and diagrams below preserve the **pre-fix failure paths**. They do not
+describe the corrected current implementation. See
+[fix verification](#fix-verification--3-december-2026) and the
+[owning implementation record](../IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026).
 
 This report records the review performed using the repository's
 [server](../.github/agents/server-architect.agent.md),
@@ -19,14 +26,14 @@ The findings are derived from source inspection. The failure scenarios below wer
 reproduced with live SQL outages or browser interactions during this review. No application files or
 live state were changed.
 
-## Open findings
+## Findings and current disposition
 
 | ID    | Priority    | Finding                                                       | Status  |
 | ----- | ----------- | ------------------------------------------------------------- | ------- |
-| QR-01 | P1 — high   | Sustained SQL outage can stop the Backend                     | Pending |
-| QR-02 | P2 — medium | Logout can disable a concurrently enrolled push session       | Pending |
-| QR-03 | P2 — medium | Dialog confirmation can replace the version the user reviewed | Pending |
-| QR-04 | P2 — medium | Comment success can erase a newer unsent draft                | Pending |
+| QR-01 | P1 — high   | Sustained SQL outage can stop the Backend                     | Fixed; retry-exhaustion boundary tested |
+| QR-02 | P2 — medium | Logout can disable a concurrently enrolled push session       | Fixed; SQL concurrency tested |
+| QR-03 | P2 — medium | Dialog confirmation can replace the version the user reviewed | Fixed; component races tested |
+| QR-04 | P2 — medium | Comment success can erase a newer unsent draft                | Fixed; deferred draft tested |
 
 ## QR-01 — Sustained SQL outage can stop the Backend
 
@@ -43,7 +50,7 @@ throws the separate `RetryLimitExceededException`. It can escape a hosted worker
 Backend under the default hosting policy. Compose has no restart policy to recover the process
 automatically when SQL returns.
 
-The diagram describes the unresolved source-derived failure path, not a new live reproduction.
+The diagram preserves the pre-fix source-derived failure path, not a new live reproduction.
 
 [![QR-01 / SQL retry exhaustion](diagrams/quality-review/sql-retry-exhaustion.svg)](diagrams/quality-review/sql-retry-exhaustion.svg)
 
@@ -230,13 +237,25 @@ Windows notification tests were not rerun in this review. No additional actionab
 confirmed in the cross-cutting god-class/literal review or documentation checks; that is a scoped
 review result, not proof that the entire system is defect-free.
 
-## Later fix pass
+## Fix verification — 3 December 2026
 
-- [ ] QR-01: implement worker recovery and verify sustained outage/recovery.
-- [ ] QR-02: coordinate enrollment/revocation and verify concurrent bindings.
-- [ ] QR-03: preserve confirmation target/version and verify lifecycle races.
-- [ ] QR-04: preserve newer comment drafts and verify deferred submission.
+- [x] QR-01: all three hosted storage boundaries catch `RetryLimitExceededException` without
+  suppressing unrelated exceptions. `WorkerRecoveryTests` injects that exception and verifies each
+  worker resumes successful SQL polling and remains alive. This does not simulate sustained external
+  SQL unavailability or certify host-level outage recovery.
+- [x] QR-02: revocation now holds a serializable transaction across binding changes, eligibility and
+  disable decisions, matching enrollment isolation. `PushConcurrencyTests` covers the controlled
+  eligibility/disable window and normal simultaneous cleanup/enrollment; existing binding/API tests
+  still pass. Unsubscribe permission describes the committed decision, not a reservation against
+  later enrollment or proof of native browser delivery.
+- [x] QR-03: assignment/reassignment and Close/Cancel keep the reviewed target/version; destroyed
+  owners release pending dialog subscriptions and never submit. Component tests replace input during
+  confirmation and destroy owners before resolution for all four actions.
+- [x] QR-04: deferred comment success clears only an unchanged submitted draft; a newer draft survives.
+  DOM/Signal Forms regressions cover ordinary success, rejection and editing during a pending result.
+- [ ] Extended acceptance: sustained external SQL outage/host recovery and real browser/provider
+  enrollment/unsubscribe races beyond the scoped SQL tests.
 
-For each fix, record the regression result and relevant broader checks in the
-[implementation plan](../IMPLEMENTATION_PLAN.md), then update this report's status with the evidence
-reference. Keep completion history out of permanent guides.
+Exact commands, outcomes, additional standards fixes and the unrelated working-tree client test
+failure are recorded in the [implementation plan](../IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026).
+The earlier check counts above remain historical review evidence.

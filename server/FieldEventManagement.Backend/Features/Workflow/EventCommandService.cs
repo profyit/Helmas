@@ -14,8 +14,7 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         if (!validation.IsValid) return new(CommandDisposition.Invalid, Error: "Invalid command fields or concurrency token.");
         await using var initial = scopes.CreateAsyncScope();
         var database = initial.ServiceProvider.GetRequiredService<AppDbContext>();
-        var users = await database.Users.AsNoTracking().Select(user => user.Id).ToArrayAsync(cancellationToken);
-        var ids = new CommandIdentifiers(users, clock);
+        var ids = new CommandIdentifiers(clock);
         var strategy = database.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {

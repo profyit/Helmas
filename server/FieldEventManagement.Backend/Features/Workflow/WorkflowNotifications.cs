@@ -51,7 +51,7 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
                 OperationId = command.OperationId,
                 CommandReceiptId = ids.ReceiptId,
                 Title = "Field event update",
-                Message = kind == NotificationKind.EventRemoved ? "An event is no longer assigned to you." : $"Field event update: {kind}.",
+                Message = kind == NotificationKind.EventRemoved ? "An event is no longer assigned to you." : "A field event was updated.",
                 CreatedAtUtc = clock.GetUtcNow()
             };
             database.UserNotifications.Add(notification);

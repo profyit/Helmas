@@ -182,18 +182,15 @@ test(
             enrollment.response = response;
         });
         await page.bringToFront();
-        await expect(
-          page.getByRole('button', { name: 'Enable push for this session', exact: true }),
-        ).toBeEnabled();
+        const toggle = page.getByRole('switch', { name: 'Push for this browser', exact: true });
+        await expect(toggle).toBeEnabled();
         const permission = await page.evaluate(() => Notification.permission);
         evidence.permissionBeforeEnable = permission;
         if (permission === 'granted') {
-          await page
-            .getByRole('button', { name: 'Enable push for this session', exact: true })
-            .click();
+          await toggle.click();
         } else {
           console.info(
-            'In the foreground Edge window, click Enable push for this session yourself, then choose Allow.',
+            'In the foreground Edge window, turn on "Push for this browser" yourself, then choose Allow.',
           );
         }
         await expect

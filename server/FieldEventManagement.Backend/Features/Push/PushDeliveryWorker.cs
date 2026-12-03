@@ -1,6 +1,7 @@
 using FieldEventManagement.Backend.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Features.Push;
@@ -28,7 +29,7 @@ public sealed partial class PushDeliveryWorker(IServiceScopeFactory scopes, IOpt
                 LogResult(logger, row.Id, result.Outcome, recorded);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception exception) when (exception is SqlException or DbUpdateException)
+            catch (Exception exception) when (exception is SqlException or DbUpdateException or RetryLimitExceededException)
             { LogStoreFailure(logger, exception.GetType().Name); await Task.Delay(options.Value.ScanInterval, clock, stoppingToken); }
         }
     }

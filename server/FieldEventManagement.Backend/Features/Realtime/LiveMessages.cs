@@ -13,7 +13,7 @@ public interface IEventClient
 }
 
 [JsonConverter(typeof(InvalidationKindConverter))]
-public enum InvalidationKind { EventCreated = 1, EventChanged, AvailableEventsChanged }
+public enum InvalidationKind { EventCreated = 1, EventChanged = 2, AvailableEventsChanged = 3 }
 
 // Outbox payloads written before invalidations carried the numeric enum still hold
 // the legacy name; read both so queued rows are not lost when the column changes.

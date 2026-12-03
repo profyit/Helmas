@@ -34,6 +34,9 @@ public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<
         Assert.Equal(10, history.Count);
         Assert.Contains(history, entry => entry.Action == EventAction.Reassign && entry.OldTechnicianId == fixture.Technician.UserId && entry.NewTechnicianId == fixture.SecondTechnician.UserId);
         Assert.Single(await database.EventComments.Where(value => value.EventId == id).ToListAsync(CancellationToken.None));
+        var notifications = await database.UserNotifications.Where(value => value.EventId == id).ToArrayAsync(CancellationToken.None);
+        Assert.NotEmpty(notifications);
+        Assert.All(notifications, notice => Assert.Equal("A field event was updated.", notice.Message));
         Assert.Contains(await database.UserNotifications.Where(value => value.Kind == NotificationKind.EventRemoved).ToListAsync(CancellationToken.None), value =>
             value.UserId == fixture.Technician.UserId && value.EventId == null);
     }

@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Features.Realtime;
@@ -22,7 +23,7 @@ public sealed partial class PresenceMonitor(IServiceScopeFactory scopes, IOption
                 await Task.Delay(options.Value.RefreshInterval, clock, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception exception) when (exception is SqlException or DbUpdateException)
+            catch (Exception exception) when (exception is SqlException or DbUpdateException or RetryLimitExceededException)
             { LogFailure(logger, exception.GetType().Name); await Task.Delay(options.Value.RefreshInterval, clock, stoppingToken); }
         }
     }

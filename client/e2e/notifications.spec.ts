@@ -154,10 +154,9 @@ test(
       await page.evaluate(async () => {
         await navigator.serviceWorker.ready;
       });
-      await expect(
-        page.getByRole('button', { name: 'Enable push for this session', exact: true }),
-      ).toBeEnabled();
-      await page.getByRole('button', { name: 'Enable push for this session', exact: true }).click();
+      const toggle = page.getByRole('switch', { name: 'Push for this browser', exact: true });
+      await expect(toggle).toBeEnabled();
+      await toggle.click();
       try {
         await expect(page.getByRole('region', { name: 'Browser push settings' })).toContainText(
           'Push is enabled for this browser and session.',
@@ -266,15 +265,14 @@ test(
         ).toBeVisible();
       } finally {
         if (!probe.isClosed()) {
-          const disable = probe.getByRole('button', {
-            name: 'Disable push on this browser',
-            exact: true,
-          });
-          if (await disable.isVisible()) {
-            await disable.click();
-            await expect(
-              probe.getByRole('region', { name: 'Browser push settings' }),
-            ).toContainText('Push disabled');
+          const toggle = probe.getByRole('switch', { name: 'Push for this browser', exact: true });
+          if (await toggle.isVisible()) {
+            if ((await toggle.getAttribute('aria-checked')) === 'true') {
+              await toggle.click();
+              await expect(
+                probe.getByRole('region', { name: 'Browser push settings' }),
+              ).toContainText('Push disabled');
+            }
           }
           await probe.evaluate(async () => {
             const registration = await navigator.serviceWorker.ready;

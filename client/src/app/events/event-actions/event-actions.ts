@@ -9,7 +9,15 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { apply, form, FormField, FormRoot, maxLength, required, schema } from '@angular/forms/signals';
+import {
+  apply,
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  required,
+  schema,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { EventAction } from '@app/api/generated/model/eventAction';
@@ -81,6 +89,7 @@ export class EventActions {
     return this.detail().event.allowedActions?.includes(action) ?? false;
   }
   protected async assign(reassign: boolean): Promise<void> {
+    const target = this.detail().event;
     this.preparing.set(true);
     this.error.set('');
     try {
@@ -100,10 +109,13 @@ export class EventActions {
         .subscribe(() => {
           this.preparing.set(false);
         });
-      const chosen = await firstValueFrom(dialog.afterClosed());
-      if (chosen)
-        await this.commands.execute(this.detail().event.id, {
-          expectedVersion: this.detail().event.version,
+      const chosen = await firstValueFrom(
+        dialog.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
+        { defaultValue: undefined },
+      );
+      if (chosen && !this.destroyRef.destroyed)
+        await this.commands.execute(target.id, {
+          expectedVersion: target.version,
           kind: reassign ? EventCommandKind.Reassign : EventCommandKind.Assign,
           technicianId: chosen.id,
         });
@@ -114,18 +126,23 @@ export class EventActions {
     }
   }
   protected async transition(trigger: EventTrigger): Promise<void> {
+    const target = this.detail().event;
     if (trigger === EventTrigger.Close || trigger === EventTrigger.Cancel) {
       const configuration = new MatDialogConfig<string>();
       configuration.data = labels.trigger(trigger);
+      const dialog = this.dialogs.open<ConfirmationDialog, string, boolean>(
+        ConfirmationDialog,
+        configuration,
+      );
       const confirmed = await firstValueFrom(
-        this.dialogs
-          .open<ConfirmationDialog, string, boolean>(ConfirmationDialog, configuration)
-          .afterClosed(),
+        dialog.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
+        { defaultValue: false },
       );
       if (!confirmed) return;
     }
-    await this.commands.execute(this.detail().event.id, {
-      expectedVersion: this.detail().event.version,
+    if (this.destroyRef.destroyed) return;
+    await this.commands.execute(target.id, {
+      expectedVersion: target.version,
       kind: EventCommandKind.Transition,
       trigger,
     });
@@ -134,17 +151,22 @@ export class EventActions {
     await this.commands.execute(this.detail().event.id, {
       expectedVersion: this.detail().event.version,
       kind: EventCommandKind.ChangePriority,
-      priority: enumValue<EventPriority>(EventPriority, this.priorityModel().priority) ?? EventPriority.High,
+      priority:
+        enumValue<EventPriority>(EventPriority, this.priorityModel().priority) ??
+        EventPriority.High,
     });
   }
   private async addComment(): Promise<void> {
+    const submitted = this.commentModel().comment;
     if (
       await this.commands.execute(this.detail().event.id, {
         expectedVersion: this.detail().event.version,
         kind: EventCommandKind.AddComment,
-        text: this.commentModel().comment,
+        text: submitted,
       })
     )
-      this.commentModel.update((value) => ({ ...value, comment: '' }));
+      this.commentModel.update((value) =>
+        value.comment === submitted ? { ...value, comment: '' } : value,
+      );
   }
 }

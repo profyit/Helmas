@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
@@ -29,6 +30,7 @@ public sealed class NotificationFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
     public RecordingHub Hub { get; } = new();
     public RecordingPushSender Sender { get; } = new();
+    public DbCommandInterceptor? CommandInterceptor { get; init; }
     public PushOptions Push { get; } = PushTestData.Options();
     public OutboxOptions Outbox { get; } = new()
     {
@@ -48,7 +50,11 @@ public sealed class NotificationFixture : IAsyncLifetime
         var services = new ServiceCollection().AddLogging();
         services.AddSingleton<TimeProvider>(Clock); services.AddSingleton(Options.Create(Push)); services.AddSingleton(Options.Create(Outbox));
         services.AddSingleton(Options.Create(new FieldEventManagement.Backend.Authentication.AuthenticationOptions { SessionLifetime = TimeSpan.FromDays(7), SpaClientId = Database.Demo.SpaClientId }));
-        services.AddDbContext<AppDbContext>(options => options.UseSqlServer(Database.ConnectionString, sql => sql.EnableRetryOnFailure(3)).UseOpenIddict());
+        services.AddDbContext<AppDbContext>(options =>
+        {
+            options.UseSqlServer(Database.ConnectionString, sql => sql.EnableRetryOnFailure(3)).UseOpenIddict();
+            if (CommandInterceptor is { } interceptor) options.AddInterceptors(interceptor);
+        });
         services.AddIdentityCore<AppUser>().AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>();
         services.AddOpenIddict().AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>());
         services.AddScoped<HumanSessions>(); services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
