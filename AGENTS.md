@@ -22,13 +22,16 @@ flowchart LR
 
 </details>
 
-| Task                   | Read next                                             |
-| ---------------------- | ----------------------------------------------------- |
-| Server behavior        | .NET standards and server review guide                |
-| Angular behavior       | Angular standards and client review guide             |
-| Cross-cutting refactor | Clean-code standards and code review guide            |
-| Documentation          | Documentation management and maintenance review guide |
-| Completion             | Meaningful-change checklist                           |
+| Task                           | Read next                                             |
+| ------------------------------ | ----------------------------------------------------- |
+| Server behavior                | .NET standards and server review guide                |
+| Angular behavior               | Angular standards and client review guide             |
+| Cross-cutting refactor         | Clean-code standards and code review guide            |
+| Documentation                  | Documentation management and maintenance review guide |
+| Repository standards audit     | Standards Reviewer agent and code review guide        |
+| Application QA planning        | QA Planner and application QA test plan               |
+| Playwright application testing | Playwright QA Tester and application QA test plan     |
+| Completion                     | Meaningful-change checklist                           |
 
 Use the linked ownership index below to open these files. Bridges in `.codex/` and Copilot
 instructions only point here; they do not create additional policy.
@@ -93,8 +96,20 @@ instructions only point here; they do not create additional policy.
 
 ## Focused review guides
 
-These are task checklists, not instructions to spawn agents or duplicate work.
+The architecture, code and documentation guides below are task checklists, not instructions to
+spawn agents or duplicate work. Selectable profiles apply these guides when explicitly invoked;
+adding them does not schedule background work. Standards Reviewer may delegate confirmed stale
+documentation corrections to Documentation Updater within the invoking user's scope.
 
+- [Standards Reviewer agent](.github/agents/standards-reviewer.agent.md): whole-repository coverage
+  by default, source/rule evidence, documentation relevance checks and scoped documentation-update
+  delegation; application code remains read-only.
+- [Documentation Updater agent](.github/agents/documentation-updater.agent.md): correct evidenced
+  stale Markdown/Mermaid/SVG together, verify links/rendering and return changes for reviewer recheck.
+- [QA Planner agent](.github/agents/qa-planner.agent.md): whole-application coverage, test cases and
+  prerequisites in the [QA test plan](docs/QA_TEST_PLAN.md).
+- [Playwright QA Tester agent](.github/agents/playwright-qa-tester.agent.md): execute selected plan
+  groups, investigate failures and report bugs with actual evidence; no production-code fixes.
 - [Server architecture](.github/agents/server-architect.agent.md)
 - [Client architecture](.github/agents/client-architect.agent.md)
 - [Code review](.github/agents/code-review.agent.md)

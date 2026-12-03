@@ -41,6 +41,7 @@ and a current authorization check. Notifications without an event retain the inb
 | Sign in or configure credentials     | [Authentication](#authentication)                                                                             |
 | Submit or recover a report           | [Agent intake and operations](#durable-agent-intake-and-operations)                                           |
 | Run checks or regenerate the SDK     | [Verification](#verification)                                                                                 |
+| Plan or execute application QA       | [QA test plan and agent workflow](docs/QA_TEST_PLAN.md)                                                       |
 | Configure browser notifications      | [Push and presence](#browser-push-and-presence)                                                               |
 | Demonstrate the workflow             | [Demo sequence](#demo-sequence-and-reproducible-acceptance)                                                   |
 | Diagnose a failure                   | [Health](#health-and-configuration-diagnostics) and [troubleshooting](#shell-equivalents-and-troubleshooting) |
