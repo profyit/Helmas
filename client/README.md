@@ -122,9 +122,9 @@ mounted.
 ### Event paging and local grid filters
 
 `EventStore` owns the server page, server total and summary. It starts with an empty server filter,
-loading all states in the server's newest-first order. The dispatcher technician selector changes
-the server query and resets `skip`; the technician receives only authorized assignments from the
-Backend.
+loading all states in the server's newest-first order. `filter()` narrows that query only when a
+view asks for it, such as the technician dashboard's scoped active list, and resets `skip`; the
+technician receives only authorized assignments from the Backend.
 
 `event-grid.ts` owns shared columns and native Community filters. Sorting and floating-column
 filters operate on rows already loaded into AG Grid. They do not issue new HTTP queries or narrow
@@ -139,7 +139,7 @@ on another server page.
 
 ```mermaid
 flowchart TB
-    Selection[Dispatcher technician selection or page change] --> Query[EventStore server query]
+    Selection[Page change or live refresh] --> Query[EventStore server query]
     Query --> Page[Authorized event page and server total]
     Query --> Totals[Role-scoped full-set summary]
     Page --> Grid[AG Grid loaded rows]

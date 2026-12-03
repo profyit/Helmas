@@ -21,8 +21,9 @@ export class EventStore {
   private readonly skipState = signal(0);
   private readonly loadingState = signal(false);
   private readonly errorState = signal('');
-  // The grid owns filtering and sorting: the first page loads every state, newest first, until
-  // the dispatcher form narrows it to one technician.
+  // The grid owns column filtering and sorting: the first page loads every state, newest first.
+  // `filter()` narrows the server query for views that ask for it, such as the technician
+  // dashboard's scoped active list.
   private filters: ListEventsRequestParams = {};
   readonly rows = this.rowsState.asReadonly();
   readonly total = this.totalState.asReadonly();

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas EF Change"
+  short_description: "Change SQL Server and SQLite models safely"

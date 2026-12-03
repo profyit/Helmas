@@ -98,6 +98,64 @@ guide links/narration duplicated those records, so no unique acceptance evidence
 Agent guidance explicitly enforces the same separation for future updates. This is documentation-only
 work and does not establish additional application acceptance.
 
+Verification: Prettier passed for 16 owning Markdown files; all 399 local links/anchors and code
+fences passed. Five current-flow Mermaid sources rendered with the installed Mermaid CLI; their
+SVGs passed XML, source/owner correspondence, text-bound and external-asset checks and visual Edge
+inspection. The 92-SVG library scan found no stale pre-fix/open-finding labels. Git whitespace checks
+passed. Application code and runtime state were not changed; application tests were not rerun.
+
+### Whole-library documentation ownership audit — 3 December 2026
+
+**Scope:** all 29 first-party guide/instruction Markdown files, all 92 SVGs and the five existing
+history Markdown files. This includes root/client guides, architecture, database documentation,
+the reusable QA plan, agent profiles, standards, adapters, checklists and every diagram gallery.
+Dependency/build/generated test artifacts are outside the maintained documentation inventory.
+
+The audit found two remaining stale claims: the `PushSessionBindings` explanation in
+`docs/DATABASE.md` and its table SVG described the enrollment/logout race as open. Current
+`PushSubscriptions` source uses execution-strategy-owned serializable transactions. Both
+explanations now describe that coordination and the committed-snapshot limit on unsubscribe
+decisions. The original race, fix evidence and prevention lesson already exist in the quality
+review, the seven-fix record above and error memory; they were not duplicated or discarded.
+
+The SQL examples' earlier statement that they had not been executed as acceptance checks is retained
+in this record. Their guide text now explains purpose and read-only operating permissions. No SQL
+example was executed during this audit. Runtime logging configuration and diagnostic commands,
+business audit history, migration history, current support limits and clearly labelled conceptual
+alternatives/future designs remain in guides because they explain the application and its operation.
+
+Validation: all 573 local links/anchors and Markdown fences passed across all 34 Markdown files;
+all 92 SVGs passed XML, accessible-title/description, external-asset and misplaced-history-marker
+checks. Prettier passed for all 34 Markdown files after formatting the client diagram gallery and
+the current changelog. The changed table SVG rendered in headless Edge with no out-of-canvas text;
+its caption and source footer remain separated, and its screenshot passed visual inspection. Git
+whitespace checks passed. No remaining misplaced fix/run history was found in the audited guides
+and SVGs. This is a documentation ownership/content audit, not a fresh code correctness audit or
+runtime acceptance run; no application tests were rerun.
+
+### Reusable project skills — 3 December 2026
+
+Added six instruction-only skills under `.agents/skills`: `helmas-docs-sync`, `helmas-api-contract`,
+`helmas-ef-change`, `helmas-durable-flow`, `helmas-playwright-qa` and `helmas-push-diagnostics`.
+Selection follows recurring project workflows and existing failure-prevention lessons. Broad
+language tutorials and a second standards-review procedure were omitted because canonical standards
+and reviewer profiles already own that guidance. AGENTS.md owns the invocation catalog and links
+the official OpenAI, VS Code and Agent Skills authoring references.
+
+The bundled initializer produced standard SKILL.md files and `agents/openai.yaml` UI metadata.
+Descriptions distinguish concrete triggers from unrelated work; skill bodies load existing owners
+and native tooling rather than duplicate policy, case matrices or custom runners. Default implicit
+selection remains enabled. No agents were spawned, and no application QA, schema migration,
+contract generation or provider-delivery workflow was executed by creating these skills.
+
+Verification: all six skills passed the bundled `quick_validate.py`; name/folder matching, UI
+metadata, default invocation policy, all 61 local links/anchors, fences and Prettier checks passed.
+Descriptions were reviewed for positive task routing and exclusions such as styling-only changes,
+database reads without schema changes and baseline QA without fault/provider expansion. This is
+authoring/structural validation, not an independent agent execution of each workflow. The system
+Python lacked PyYAML, so the validator dependency was installed only under ignored
+`artifacts/skill-validation/python`; application manifests and global Python packages were unchanged.
+
 ### Offline bonus documentation — 3 December 2026
 
 **Status: theoretical design expanded; offline runtime remains unimplemented.**

@@ -1203,10 +1203,10 @@ Enter and native dialog focus support keyboard navigation. Assignment preparatio
 trigger via Material `beforeClosed` before restoration. Mobile views use bounded cards/layouts.
 
 Event lists fetch bounded server pages with all states included by default. AG Grid column
-filtering/sorting operates only on the loaded page. The dispatcher technician selector changes the
-server query and full-set summary; local grid filters do not change the twelve summary cards. Both
-role pages render those cards over their own authorized scope. Separate list/summary reads can
-observe concurrent changes. Technician presence/workload counts have their own page. Each row can
+filtering/sorting operates only on the loaded page; there is no server-side filter form, so local
+grid filters do not change the twelve summary cards. Both role pages render those cards over their
+own authorized scope. Separate list/summary reads can observe concurrent changes. Technician
+presence/workload counts have their own page. Each row can
 expand into a bounded active-event list using the existing `EventStore` and authorized event APIs
 with `technicianId` and `EventStatusFilter.Active`. One row is expanded at a time; its store is
 destroyed on collapse, technician switch or parent pagination. Live invalidations reconcile both

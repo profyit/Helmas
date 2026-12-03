@@ -1,9 +1,0 @@
-<form [formRoot]="filters" aria-label="Event filters">
-  <fieldset>
-    <legend>Assigned technician</legend>
-    <p>{{ selectedTechnician() }}</p>
-    <button mat-button type="button" (click)="chooseTechnician()">Choose technician</button
-    ><button mat-button type="button" (click)="clearTechnician()">All technicians</button>
-  </fieldset>
-  <button mat-stroked-button type="submit" [disabled]="filters().invalid()">Apply filters</button>
-</form>

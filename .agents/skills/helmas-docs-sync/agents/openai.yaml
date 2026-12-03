@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas Docs Sync"
+  short_description: "Keep guides, Mermaid and SVG current"

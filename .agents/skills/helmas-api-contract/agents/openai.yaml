@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas API Contract"
+  short_description: "Update Backend contracts and Angular SDK"

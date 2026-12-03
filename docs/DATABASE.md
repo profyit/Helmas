@@ -335,8 +335,11 @@ this column to `OpenIddictAuthorizations`. Eligibility checks validate that rela
 authorization status, user enablement and session expiry in application code.
 
 Logout revokes the relevant session/bindings; explicit disable affects the browser's owned bindings.
-The enrollment-versus-logout interleaving remains an open
-[quality finding](QUALITY_REVIEW.md#qr-02--logout-can-disable-a-concurrently-enrolled-push-session).
+Enrollment and revocation run in serializable SQL transactions owned by the EF execution strategy.
+Revocation holds its transaction through binding changes, the remaining-eligibility check and the
+subscription-disable decision. The unsubscribe response describes the committed decision; it does
+not reserve the endpoint against later enrollment. See the
+[push binding coordination flow](../ARCHITECTURE.md#push-binding-coordination).
 
 ### NotificationDeliveries
 
@@ -598,9 +601,9 @@ source keys, endpoint capabilities or token payload examples.
 
 ## Safe read-only examples
 
-These queries explain relationships against the documented schema. They are not a new reporting API,
-have not been executed as acceptance checks, and should be run only through an appropriate
-operator/read-only account. They return counts and classifications rather than private payloads.
+These queries explain relationships against the documented schema. Run them only through an
+appropriately scoped operator/read-only account. They return counts and classifications rather
+than private payloads; application reporting uses the authorized APIs.
 
 SQL Server counts by current business state:
 

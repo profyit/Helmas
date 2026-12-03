@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas Push Diagnostics"
+  short_description: "Trace inbox, push and notification clicks"

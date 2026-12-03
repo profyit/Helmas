@@ -122,6 +122,30 @@ Existing requirements and architecture/implementation plans retain ownership of 
 decisions. These general standards do not choose an identity provider, database, framework version,
 project topology or business workflow.
 
+## Reusable project skills
+
+Repository skills live in `.agents/skills/<name>/SKILL.md`, using the standard discoverable layout.
+Invoke one with `$skill-name` or let a supporting host select it from its task description. Skills
+supply repeatable task methods; existing agent profiles and canonical guides retain their roles and
+policy ownership. Loading a skill does not launch a subagent or expand the user's authorized scope.
+
+| Skill                                                                      | Use when                                                                           |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [helmas-docs-sync](.agents/skills/helmas-docs-sync/SKILL.md)               | Synchronize current Markdown/Mermaid/SVG or audit misplaced fix history            |
+| [helmas-api-contract](.agents/skills/helmas-api-contract/SKILL.md)         | Change Backend REST/OpenAPI shapes and regenerate the Angular SDK                  |
+| [helmas-ef-change](.agents/skills/helmas-ef-change/SKILL.md)               | Change SQL Server/SQLite models, migrations, indexes or lookup membership          |
+| [helmas-durable-flow](.agents/skills/helmas-durable-flow/SKILL.md)         | Investigate or change replay, queue leases, retry/concurrency or commit boundaries |
+| [helmas-playwright-qa](.agents/skills/helmas-playwright-qa/SKILL.md)       | Execute baseline or selected browser QA and report reproducible defects            |
+| [helmas-push-diagnostics](.agents/skills/helmas-push-diagnostics/SKILL.md) | Trace permission, enrollment, fallback, provider delivery or notification clicks   |
+
+Example: `Use $helmas-playwright-qa to run the baseline plan and report bugs.` Each skill loads only
+the relevant linked owners and uses existing framework tools. Keep instructions focused, descriptions
+specific and supporting files optional. Do not duplicate standards, add a second QA matrix or put
+dated fix/run records in skills. Authoring references:
+[OpenAI skill guidance](https://learn.chatgpt.com/docs/build-skills),
+[VS Code skill discovery](https://code.visualstudio.com/docs/agent-customization/agent-skills), and
+the [Agent Skills specification](https://agentskills.io/specification).
+
 ## Source of the adaptation
 
 General practices were adapted from `C:/DevProjects/AutoAgent/AGENTS.md`, its `.codex/AGENTS.md`,

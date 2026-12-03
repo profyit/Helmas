@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas Durable Flow"
+  short_description: "Trace retries, receipts and concurrency"

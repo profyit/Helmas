@@ -181,22 +181,9 @@ test('two technicians complete offline assignment, lost response recovery, work 
     await expect(second.page.getByRole('button', { name: 'Wait', exact: true })).toHaveCount(0);
     await dispatcher.page.getByRole('link', { name: 'Events', exact: true }).click();
     await dispatcher.page.getByLabel('Event Filter Input', { exact: true }).fill(title);
-    await dispatcher.page.getByRole('button', { name: 'Choose technician', exact: true }).click();
-    const option = dispatcher.page
-      .getByRole('dialog')
-      .locator('option')
-      .filter({ hasText: required('DEMO_SECOND_TECHNICIAN_EMAIL') });
-    const selected = await option.getAttribute('value');
-    if (!selected) throw new Error('Filter technician unavailable');
-    await dispatcher.page
-      .getByRole('dialog')
-      .getByLabel('Technician', { exact: true })
-      .selectOption(selected);
-    await dispatcher.page.getByRole('button', { name: 'Use technician', exact: true }).click();
-    await dispatcher.page.getByRole('button', { name: 'Apply filters', exact: true }).click();
     await expect(dispatcher.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
-    // The title filter now lives in the grid, so the totals read the technician-filtered
-    // aggregates: the event closed above must be counted as closed.
+    // The title filter lives in the grid and never reaches the server, so the totals keep reading
+    // the full authorized set: the event closed above must be counted as closed.
     await expect(
       dispatcher.page.getByRole('region', { name: 'Event totals' }).getByRole('article', {
         name: /^Closed: [1-9]\d*$/,

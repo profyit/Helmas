@@ -761,11 +761,11 @@ Column filters and sorting in AG Grid operate on the **loaded page**, not the en
 database set. Use the page controls to retrieve other records; a title absent from the current page
 can still exist elsewhere.
 
-The dispatcher's separate **Assigned technician** form changes the server query and resets paging.
-Its twelve statistic cards below the grid count the full server-side result for that technician
-selection, independently of local column filters. Applying a grid title/state filter therefore does
-not narrow the cards. The technician page shows the same twelve cards over its own assigned events.
-List and summary are separate requests and may observe concurrent changes.
+There is no filter form above the grid: the grid is the only filter and sorting surface, and its
+column filters never reach the server. The twelve statistic cards below it therefore count the full
+server-side result for the role, independently of local column filters — applying a grid title/state
+filter does not narrow the cards. The technician page shows the same twelve cards over its own
+assigned events. List and summary are separate requests and may observe concurrent changes.
 
 State and priority render through client label mappings while their contracts remain numeric. Both
 grids show occurrence time; the dispatcher adds received time and assignee, and the technician adds

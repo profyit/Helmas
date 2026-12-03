@@ -1,0 +1,3 @@
+interface:
+  display_name: "Helmas Playwright QA"
+  short_description: "Run scoped application QA and report bugs"

@@ -4,7 +4,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
-import { EventFilters } from '@app/events/event-filters/event-filters';
 import {
   assignedTechnicianColumn,
   eventColumns,
@@ -21,7 +20,7 @@ import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
 
 @Component({
   selector: 'app-dispatcher-events',
-  imports: [AgGridAngular, EventFilters, EventMetrics, MatButtonModule],
+  imports: [AgGridAngular, EventMetrics, MatButtonModule],
   providers: [EventStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dispatcher-events.html',
