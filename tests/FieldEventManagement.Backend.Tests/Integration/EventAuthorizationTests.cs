@@ -101,7 +101,7 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
     }
 
     [Fact]
-    public async Task HumanReadsAreAuthenticatedPagedAndTechnicianCannotAccessDispatcherAggregates()
+    public async Task HumanReadsAreAuthenticatedPagedAndTechnicianAggregatesOnlyTheirOwnEvents()
     {
         using var client = fixture.Browser();
         using var missing = await client.GetAsync("/api/v1/events", CancellationToken.None);
@@ -128,7 +128,10 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
         var ownPage = await denied.Content.ReadFromJsonAsync<EventPage>(CancellationToken.None);
         Assert.Empty(ownPage!.Items);
         using var aggregate = await technician.GetAsync("/api/v1/events/summary", CancellationToken.None);
-        Assert.Equal(HttpStatusCode.Forbidden, aggregate.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, aggregate.StatusCode);
+        var totals = await aggregate.Content.ReadFromJsonAsync<SummaryCounts>(CancellationToken.None);
+        // The aggregate covers only the technician's own authorized events, never the dispatcher's set.
+        Assert.Equal(ownPage!.Total, totals!.Total);
         using var deniedHub = await technician.PostAsync("/hubs/events/negotiate?negotiateVersion=1", null, CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, deniedHub.StatusCode);
     }

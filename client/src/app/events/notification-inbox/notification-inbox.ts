@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import type { InboxItem } from '@app/api/generated/model/inboxItem';
 import type { NotificationKind } from '@app/api/generated/model/notificationKind';
+import { timestampFilterParams } from '@app/events/event-grid';
 import { labels } from '@app/events/event-labels';
 import { InboxStore } from '@app/events/inbox-store';
 import { AgGridAngular } from 'ag-grid-angular';
@@ -54,13 +55,15 @@ export class NotificationInbox {
     },
     // The timestamp arrives as an ISO string: the column owns the `Date` conversion for the
     // filter and pins `cellDataType: false`, because an inferred `dateString` filter validates
-    // those `Date` values against its string rules and would then match no row at all.
+    // those `Date` values against its string rules and would then match no row at all. The shared
+    // filter params compare whole UTC days, so picking a date matches every row of that day.
     {
       field: 'createdAtUtc',
       headerName: 'Received (UTC)',
       minWidth: 210,
       cellDataType: false,
       filter: 'agDateColumnFilter',
+      filterParams: timestampFilterParams,
       filterValueGetter: (parameters) =>
         parameters.data ? new Date(parameters.data.createdAtUtc) : null,
     },

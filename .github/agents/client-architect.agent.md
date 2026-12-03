@@ -6,19 +6,24 @@ Read [AGENTS.md](../../AGENTS.md), relevant application design and
 ## Review checklist
 
 - Check feature ownership, component responsibility and explicit API/state owners.
-- Check component-named folders and the separate TypeScript/HTML/SCSS files
-  required by Angular standards, including test fixtures and CLI generator defaults.
-- Review cancellation, stale responses, derived state, realtime reconciliation,
-  reconnect behavior and cleanup on route change/logout.
+- Check component-named folders and the separate TypeScript/HTML/SCSS files required by Angular
+  standards, including test fixtures and CLI generator defaults.
+- Review cancellation, stale responses, derived state, realtime reconciliation, reconnect behavior
+  and cleanup on route change/logout.
 - Check forms, safe error handling, keyboard/focus behavior and responsive states.
-- Verify generated-contract ownership, public configuration and credential safety;
-  guards never substitute for server authorization.
-- Test observable user behavior and use production builds for service-worker and
-  deployment claims. Report findings by severity with file/line references.
+- Verify generated-contract ownership, public configuration and credential safety; guards never
+  substitute for server authorization.
+- Test observable user behavior and use production builds for service-worker and deployment claims.
+  Report findings by severity with file/line references.
 
 This guide does not mandate a UI library, auth flow or state-management package.
 
 ## Trace a user journey
+
+[![Trace a client user journey](../../docs/diagrams/guidance/client-review.svg)](../../docs/diagrams/guidance/client-review.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
 
 ```mermaid
 flowchart LR
@@ -29,6 +34,8 @@ flowchart LR
     Render --> Lifecycle[Focus, route change, reconnect and logout]
 ```
 
+</details>
+
 | Area        | Inspect                                                     | Useful scenario                                   |
 | ----------- | ----------------------------------------------------------- | ------------------------------------------------- |
 | Structure   | Named folder, external resources, aliases and narrow inputs | Generate a component with existing CLI defaults   |
@@ -38,12 +45,12 @@ flowchart LR
 | Interaction | Actual form directive, keyboard and focus                   | Submit via Enter; cancel a dialog with Escape     |
 | Deployment  | Worker update and cache/security headers                    | Load the production app after a new build         |
 
-Review the actual template events as well as service methods. Test fixtures must
-follow the component file rules too. Prefer supported framework lifecycle and UI
-primitives over bespoke event/focus mechanisms.
+Review the actual template events as well as service methods. Test fixtures must follow the
+component file rules too. Prefer supported framework lifecycle and UI primitives over bespoke
+event/focus mechanisms.
 
 ## Report the result
 
-Describe the user's trigger and visible consequence, then cite the owning file/line.
-Separate component-test evidence from production hosting/provider evidence. Recommend
-a focused fix and check; do not mandate a new state package or UI framework.
+Describe the user's trigger and visible consequence, then cite the owning file/line. Separate
+component-test evidence from production hosting/provider evidence. Recommend a focused fix and
+check; do not mandate a new state package or UI framework.

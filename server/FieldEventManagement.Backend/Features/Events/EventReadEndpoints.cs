@@ -15,7 +15,9 @@ public sealed class EventReadEndpoints : ICarterModule
         var group = app.MapGroup("/api/v1/events").WithTags("Events").RequireAuthorization(AuthPolicies.Human)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapGet("", ListAsync).WithName("ListEvents").ProducesProblem(StatusCodes.Status400BadRequest);
-        group.MapGet("/summary", SummaryAsync).WithName("GetEventSummary").RequireAuthorization(AuthPolicies.Dispatcher);
+        // Both human roles read totals: the aggregation runs over the caller's authorized events,
+        // so a technician only ever counts the events assigned to them.
+        group.MapGet("/summary", SummaryAsync).WithName("GetEventSummary");
         group.MapGet("/{id:guid}", DetailAsync).WithName("GetEvent").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetEventHistory").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/comments", CommentsAsync).WithName("GetEventComments").ProducesProblem(StatusCodes.Status404NotFound);

@@ -5,18 +5,23 @@ Read [AGENTS.md](../../AGENTS.md) and
 
 ## Required checks
 
-- Identify the canonical owner before editing. Compare claims with current
-  source, configuration, routes, schema, commands and available verification.
+- Identify the canonical owner before editing. Compare claims with current source, configuration,
+  routes, schema, commands and available verification.
 - Keep proposals and pending acceptance distinct from implemented/verified facts.
 - Update the narrowest owner and incoming links; keep adapters as navigation.
 - Check diagrams against owners, handoffs, trust boundaries and failure behavior.
-- Keep incidents/results out of durable standards and apply error-memory admission
-  rules rather than appending a transcript of every failure.
+- Keep incidents/results out of durable standards and apply error-memory admission rules rather than
+  appending a transcript of every failure.
 - Update the monthly changelog when required and verify local Markdown links.
-- Report changes and validation honestly; never infer runtime acceptance from a
-  source-only review or successful document check.
+- Report changes and validation honestly; never infer runtime acceptance from a source-only review
+  or successful document check.
 
 ## Review workflow
+
+[![Documentation review workflow](../../docs/diagrams/guidance/documentation-review.svg)](../../docs/diagrams/guidance/documentation-review.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
 
 ```mermaid
 flowchart LR
@@ -27,6 +32,8 @@ flowchart LR
     Links --> Verify[Check diff and document integrity]
 ```
 
+</details>
+
 | Document         | Primary review question                                          |
 | ---------------- | ---------------------------------------------------------------- |
 | Guide            | Can a reader follow it without knowing the conversation history? |
@@ -35,14 +42,12 @@ flowchart LR
 | Standards        | Are rules durable, focused and compatible with pinned tooling?   |
 | Changelog/memory | Is this the right kind of record for the information?            |
 
-Keep operating commands executable and state the working directory. Preserve
-important limitations, assistance disclosures and confirmed records when removing
-session narration from guides. Move them to the appropriate record and link back;
-do not simply erase them.
+Keep operating commands executable and state the working directory. Preserve important limitations,
+assistance disclosures and confirmed records when removing session narration from guides. Move them
+to the appropriate record and link back; do not simply erase them.
 
 ## Completion review
 
-Check local links/anchors, code fences, table shape and diagram/source consistency.
-Keep thin adapters thin. Avoid duplicating system policy across README, architecture
-and standards. Report exactly which document checks ran; do not translate them into
-application acceptance claims.
+Check local links/anchors, code fences, table shape and diagram/source consistency. Keep thin
+adapters thin. Avoid duplicating system policy across README, architecture and standards. Report
+exactly which document checks ran; do not translate them into application acceptance claims.

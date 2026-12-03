@@ -4,15 +4,12 @@ import type { ListEventsRequestParams } from '@app/api/generated/api/events.serv
 import { EventsService } from '@app/api/generated/api/events.service';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
 import type { SummaryCounts } from '@app/api/generated/model/summaryCounts';
-import { AuthService } from '@app/authentication/auth.service';
-import { ROLES } from '@app/authentication/roles';
 import { limits } from '@app/infrastructure/limits';
-import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, Subject, switchMap } from 'rxjs';
 import { EventConnection } from './event-connection';
 
 @Injectable()
 export class EventStore {
-  private readonly auth = inject(AuthService);
   private readonly summaryState = signal<SummaryCounts | null>(null);
   readonly summary = this.summaryState.asReadonly();
   private readonly api = inject(EventsService);
@@ -46,9 +43,9 @@ export class EventStore {
               skip: this.skipState(),
               take: this.pageSize,
             }),
-            summary: this.auth.roles().includes(ROLES.dispatcher)
-              ? this.api.getEventSummary(this.filters)
-              : of(null),
+            // Totals come from the same authorized scope as the page, so every role sees the
+            // aggregates of the events it can read.
+            summary: this.api.getEventSummary(this.filters),
           }).pipe(
             catchError(() => {
               this.rowsState.set([]);

@@ -1,13 +1,13 @@
 # Angular client development guide
 
-The `field-event-management-client` workspace is the independent Angular frontend
-for Field Event Management. It contains dispatcher/technician workspaces, account
-screens, event detail, inbox and browser notification preferences.
+The `field-event-management-client` workspace is the independent Angular frontend for Field Event
+Management. It contains dispatcher/technician workspaces, account screens, event detail, inbox and
+browser notification preferences.
 
-Start with the [root setup guide](../README.md#run-the-stack) for credentials,
-certificates and running Backend/Agent services. See the [system architecture](../ARCHITECTURE.md#9-angular-application)
-for application boundaries and the [Angular standards](../.github/knowledge/standards/angular-standards.md)
-for implementation rules.
+Start with the [root setup guide](../README.md#run-the-stack) for credentials, certificates and
+running Backend/Agent services. See the
+[system architecture](../ARCHITECTURE.md#9-angular-application) for application boundaries and the
+[Angular standards](../.github/knowledge/standards/angular-standards.md) for implementation rules.
 
 ## Choose a workflow
 
@@ -23,9 +23,9 @@ Commands below run from `client/` unless explicitly stated otherwise.
 
 ## HTTPS development server
 
-Use the Node/npm versions declared in [package.json](package.json). The global
-Angular CLI is not required: npm scripts use the workspace's pinned CLI.
-Provision/trust `../certs/server.crt` and `../certs/server.key` through the root guide.
+Use the Node/npm versions declared in [package.json](package.json). The global Angular CLI is not
+required: npm scripts use the workspace's pinned CLI. Provision/trust `../certs/server.crt` and
+`../certs/server.key` through the root guide.
 
 ```powershell
 npm ci
@@ -38,10 +38,9 @@ Open `https://localhost:4200`. For an occupied port:
 npm start -- --port 4300
 ```
 
-Match the chosen origin to Backend CORS, SPA origin and registered OIDC redirect/
-logout URLs. The browser calls Backend directly; the development server is not an
-API proxy. Run Backend independently. Account credentials come from your ignored
-operator configuration, not this document.
+Match the chosen origin to Backend CORS, SPA origin and registered OIDC redirect/ logout URLs. The
+browser calls Backend directly; the development server is not an API proxy. Run Backend
+independently. Account credentials come from your ignored operator configuration, not this document.
 
 ### Public build environments
 
@@ -54,8 +53,8 @@ operator configuration, not this document.
 | `eslint.config.mjs`                           | Type-aware application/test/tooling and template lint                   |
 | `ngsw-config.json`                            | Production app-shell/media cache policy                                 |
 
-Environment values are bundled at build time. Change them before building; never
-place secrets or private signing material in these files.
+Environment values are bundled at build time. Change them before building; never place secrets or
+private signing material in these files.
 
 ## Feature organization
 
@@ -78,12 +77,17 @@ Generate from the workspace with the pinned CLI:
 npm run ng -- generate component feature-name/component-name
 ```
 
-The configured schematic creates a component folder and external HTML/SCSS.
-Use `@app/*` and `@environments/*` for cross-folder imports; keep sibling imports and
-component resource URLs relative. Components own presentation; focused feature state
-owns asynchronous orchestration where needed. Server authorization remains authoritative.
+The configured schematic creates a component folder and external HTML/SCSS. Use `@app/*` and
+`@environments/*` for cross-folder imports; keep sibling imports and component resource URLs
+relative. Components own presentation; focused feature state owns asynchronous orchestration where
+needed. Server authorization remains authoritative.
 
 ### Typical feature flow
+
+[![Angular feature data flow](../docs/diagrams/client/feature-flow.svg)](../docs/diagrams/client/feature-flow.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
 
 ```mermaid
 flowchart LR
@@ -96,17 +100,70 @@ flowchart LR
     Live[Live invalidation or reconnect] --> Owner
 ```
 
-Cancel superseded reads so old responses cannot replace current filters. Keep
-uncertain commands' original operation ID and inputs until resolved; do not retry
-with a new identity. Clear private state on logout/access loss. Show loading, empty,
-error, retry and conflict states explicitly.
+</details>
+
+Cancel superseded reads so old responses cannot replace current filters. Keep uncertain commands'
+original operation ID and inputs until resolved; do not retry with a new identity. Clear private
+state on logout/access loss. Show loading, empty, error, retry and conflict states explicitly.
+
+### Current form and authentication conventions
+
+Application forms use `@angular/forms/signals`: `form()` owns the model, `schema()`/`apply()` own
+reusable field rules, and `FormField`/`FormRoot` integrate controls and submission. Select elements
+hold strings in the DOM; convert them to generated numeric enums at the API boundary. Do not
+reintroduce Reactive Forms or duplicate enum label mappings.
+
+Authentication initialization is shared by the shell and route guards through one memoized
+initialization promise. Configure the OAuth client once, then reuse discovery endpoints for renewal.
+Tokens and claims remain in memory; redirect correlation alone uses session storage. The
+authenticated session owns live connection startup/cleanup, including when a workspace route is not
+mounted.
+
+### Event paging and local grid filters
+
+`EventStore` owns the server page, server total and dispatcher summary. It starts with an empty
+server filter, loading all states in the server's newest-first order. The dispatcher technician
+selector changes the server query and resets `skip`; the technician receives only authorized
+assignments from the Backend.
+
+`event-grid.ts` owns shared columns and native Community filters. Sorting and floating-column
+filters operate on rows already loaded into AG Grid. They do not issue new HTTP queries or narrow
+dispatcher summary cards. Cards cover the full server-filtered set, and list/summary requests are
+not one atomic snapshot. An empty local filter result is therefore not proof that no matching event
+exists on another server page.
+
+[![Server pages and local grid filters](../docs/diagrams/client/grid-filter-boundaries.svg)](../docs/diagrams/client/grid-filter-boundaries.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
+
+```mermaid
+flowchart TB
+    Selection[Dispatcher technician selection or page change] --> Query[EventStore server query]
+    Query --> Page[Authorized event page and server total]
+    Query --> Totals[Dispatcher full-set summary]
+    Page --> Grid[AG Grid loaded rows]
+    Column[Column filter or local sort] --> Grid
+    Grid --> Visible[Visible subset of this page]
+    Totals --> Cards[Statistic cards unaffected by column filters]
+```
+
+</details>
+
+Both grids use client labels for numeric state/priority and date filters over converted `Date`
+values. The dispatcher resolves assignee names from the first technician page (up to the shared API
+maximum) and falls back to IDs. The native pagination buttons fetch another page; grid filters do
+not become server filters.
+
+The [quality review](../docs/QUALITY_REVIEW.md) records open dialog-version and comment-draft races.
+These remain limitations of current code, not guarantees established by the general lifecycle
+guidance above.
 
 ## Generated API client
 
-The source of truth is [Backend OpenAPI](../server/contracts/backend-openapi.json).
-Do not duplicate its DTOs or edit generated output. From repository root, export the
-running Backend contract as described in [verification](../README.md#verification).
-Then, from this workspace:
+The source of truth is [Backend OpenAPI](../server/contracts/backend-openapi.json). Do not duplicate
+its DTOs or edit generated output. From repository root, export the running Backend contract as
+described in [verification](../README.md#verification). Then, from this workspace:
 
 ```powershell
 npm run generate:api
@@ -114,9 +171,9 @@ npm run verify
 ```
 
 Generation uses the pinned standard Docker OpenAPI Generator and
-[generator configuration](openapi-generator-config.json), followed by the configured
-formatter. Review the specification and generated diff together. For Linux UID/GID
-handling and no-drift checks, use the root guide.
+[generator configuration](openapi-generator-config.json), followed by the configured formatter.
+Review the specification and generated diff together. For Linux UID/GID handling and no-drift
+checks, use the root guide.
 
 ## Verification
 
@@ -130,18 +187,23 @@ handling and no-drift checks, use the root guide.
 | `npm run test:browser -- --workers=1` | Playwright against a running production stack          |
 
 Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
-[playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured
-`ng e2e` target. Supply the accounts, source key and trusted CA process settings from
-the [root browser instructions](../README.md#verification).
+[playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured `ng e2e`
+target. Supply the accounts, source key and trusted CA process settings from the
+[root browser instructions](../README.md#verification).
 
-Playwright defaults to `https://localhost:4300`; override `FIELD_EVENTS_CLIENT_URL`
-when your deployed port differs. Building alone does not start a production server;
-rebuild/serve the production client through the root Compose workflow.
+Playwright defaults to `https://localhost:4300`; override `FIELD_EVENTS_CLIENT_URL` when your
+deployed port differs. Building alone does not start a production server; rebuild/serve the
+production client through the root Compose workflow.
 
 ## Production browser behavior
 
-The development server is for editing; production hosting is needed to check the
-actual service worker, Nginx fallback/headers and deployment updates.
+The development server is for editing; production hosting is needed to check the actual service
+worker, Nginx fallback/headers and deployment updates.
+
+[![Production client and worker updates](../docs/diagrams/client/production-worker.svg)](../docs/diagrams/client/production-worker.svg)
+
+<details>
+<summary>View editable Mermaid source</summary>
 
 ```mermaid
 flowchart TD
@@ -153,14 +215,16 @@ flowchart TD
     Prompt --> Reload[Reload into coherent new build]
 ```
 
-`dataGroups` is empty: private API and identity responses are not worker-cached.
-Browser tokens remain in memory; only OIDC redirect correlation uses session storage.
-The offline app shell does not provide offline domain synchronization.
+</details>
 
-Enable push through an explicit user gesture and keep provider checks separate from
-deterministic browser tests. A live inbox ACK can suppress push fallback; a provider
-receipt does not prove an OS toast. Follow the [push procedure](../README.md#browser-push-and-presence)
-for OS permission and physical-click checks.
+`dataGroups` is empty: private API and identity responses are not worker-cached. Browser tokens
+remain in memory; only OIDC redirect correlation uses session storage. The offline app shell does
+not provide offline domain synchronization.
+
+Enable push through an explicit user gesture and keep provider checks separate from deterministic
+browser tests. A live inbox ACK can suppress push fallback; a provider receipt does not prove an OS
+toast. Follow the [push procedure](../README.md#browser-push-and-presence) for OS permission and
+physical-click checks.
 
 ## Diagnosing common problems
 
@@ -173,5 +237,5 @@ for OS permission and physical-click checks.
 | No push while app open    | Whether an eligible tab ACKed the inbox notice            |
 | Generated type mismatch   | Exported OpenAPI, pinned generator and clean regeneration |
 
-Use native tooling and fix the owning source/configuration; do not suppress lint,
-bypass TLS or manually patch generated code to hide a failure.
+Use native tooling and fix the owning source/configuration; do not suppress lint, bypass TLS or
+manually patch generated code to hide a failure.

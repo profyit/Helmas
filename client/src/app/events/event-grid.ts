@@ -2,7 +2,7 @@ import type { EventPriority } from '@app/api/generated/model/eventPriority';
 import type { EventStatus } from '@app/api/generated/model/eventStatus';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
 import { labels } from '@app/events/event-labels';
-import type { ColDef, GetRowIdParams, ValueFormatterParams } from 'ag-grid-community';
+import type { ColDef, GetRowIdParams, IDateFilterParams, ValueFormatterParams } from 'ag-grid-community';
 
 const priorityText = (parameters: ValueFormatterParams<EventSummary, EventPriority>): string =>
   parameters.value === undefined || parameters.value === null
@@ -10,6 +10,22 @@ const priorityText = (parameters: ValueFormatterParams<EventSummary, EventPriori
     : labels.priority(parameters.value);
 const statusText = (parameters: ValueFormatterParams<EventSummary, EventStatus>): string =>
   parameters.value === undefined || parameters.value === null ? '' : labels.status(parameters.value);
+
+/** The date filter parses the picked day to local midnight and its default comparator compares
+ *  exact instants, so `Equals` can never match a timestamp that carries a time component.
+ *  Comparing UTC calendar days makes the whole picked day match; `inRangeInclusive` keeps
+ *  `Between` covering its two boundary days. `isValidDate` keeps a malformed timestamp out of
+ *  `Equals`, which the comparator would otherwise score as equal to every picked day. */
+export const timestampFilterParams: IDateFilterParams = {
+  inRangeInclusive: true,
+  isValidDate: (value) => value instanceof Date && !Number.isNaN(value.getTime()),
+  comparator: (filterDate, cellValue: Date) => {
+    const cellDay = Date.UTC(cellValue.getUTCFullYear(), cellValue.getUTCMonth(), cellValue.getUTCDate());
+    // The filter supplies local midnight of the picked day, so its local components are that day.
+    const filterDay = Date.UTC(filterDate.getFullYear(), filterDate.getMonth(), filterDate.getDate());
+    return cellDay === filterDay ? 0 : cellDay < filterDay ? -1 : 1;
+  },
+};
 
 /** Timestamps arrive as ISO strings: the column owns the `Date` conversion for the filter and
  *  pins `cellDataType: false`, because an inferred `dateString` filter validates those `Date`
@@ -23,6 +39,7 @@ const timestampColumn = (
   minWidth: 210,
   cellDataType: false,
   filter: 'agDateColumnFilter',
+  filterParams: timestampFilterParams,
   filterValueGetter: (parameters) => (parameters.data ? new Date(parameters.data[field]) : null),
 });
 
