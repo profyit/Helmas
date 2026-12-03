@@ -77,8 +77,10 @@ Historical advice does not authorize validation or security bypasses.
 - Cause/impact: `initCodeFlow` encodes additional state, and the installed library exposes it
   without decoding. Comparing `/notifications` directly left a real push recipient on the callback
   instead of opening the inbox.
-- Prevention: compare the exact encoded allowlisted route only after authenticated initialization;
-  never route arbitrary returned state or weaken nonce checks.
+- Prevention: account for the pinned library's encoded additional state only after authenticated
+  initialization, and accept only an exact allowlisted local route. The event-destination change on
+  3 December decodes once before validating `/events/{UUID}` or `/notifications`; malformed, foreign
+  and arbitrary returned paths are rejected. Never weaken nonce checks.
 - Evidence: component regressions cover authenticated/unauthenticated/foreign state; real provider
   receipt followed by actual payload-target login opens the authorized inbox. See implementation
   plan section 6.10.

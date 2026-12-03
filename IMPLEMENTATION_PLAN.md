@@ -45,8 +45,9 @@ flowchart TB
 
 This documentation refresh does not rerun the historical SQL outage, browser, provider or physical
 notification acceptance matrix. Hosted CI remains unclaimed; broker adapters remain skeletons and
-offline technician sync remains design only. Notifications currently target the role inbox, with
-authorized event navigation from there. Fully exited-browser push remains unverified.
+offline technician sync remains design only. The subsequent event-destination change below replaces
+the earlier inbox target with direct authorized event navigation. Fully exited-browser push remains
+unverified.
 
 **Documentation verification for this refresh:** Prettier formatting across 27 Markdown files; 43
 SVG diagrams rendered in Edge with valid XML, accessible descriptions, no out-of-bounds text and no
@@ -56,9 +57,103 @@ new application build, test run, database failure exercise or delivery demonstra
 
 ## 1. Scope, decisions and guardrails
 
+### Offline bonus documentation — 3 December 2026
+
+**Status: theoretical design expanded; offline runtime remains unimplemented.**
+
+The [owning architecture section](ARCHITECTURE.md#offline-technician-synchronization--future-design)
+now names the exact assigned-event summaries/details, downloaded history/comments, reference labels
+and synchronization metadata proposed for local storage. It separates snapshots from pending
+overlays, limits the initial offline actions to current technician permissions, and explains
+dependency ordering and unchanged replay after an uncertain result. Privacy, reauthentication,
+partial coverage, storage failures, explicit conflicts/access loss and future acceptance cases are
+documented as proposed behavior. The SVG and editable Mermaid source describe the same future flow.
+This documentation change adds no IndexedDB store, action queue, synchronization code or runtime
+acceptance claim.
+
+Verification for this documentation change: cached fields were checked against generated contracts
+and offline action eligibility against current domain permissions; Markdown formatting, local
+links/anchors and fences passed. The replacement SVG passed XML/text-bound/external-asset checks and
+was rendered in Edge for visual review. Application tests were not needed or rerun for this
+documentation-only change; none of these checks establishes offline runtime acceptance.
+
+The technical follow-up adds two companion SVGs under the same architecture owner: pinned
+package/code ownership and command/recovery integration through the generated SDK, OIDC, command
+service and SQL receipt/commit path. Dashed panels mark proposed browser persistence and sync work;
+the Agent is explicitly ingestion-only. Both editable Mermaid sources rendered successfully with
+the cached official CLI **12.2.0**. The native SVGs passed XML, text-bound and external-asset checks
+and were visually reviewed in Edge; diagram indexes now cover **92 SVGs**, including **22** in the
+architecture group. This follow-up changes documentation/assets only.
+
+### Technician dashboard event rows — 3 December 2026
+
+**Status: implemented; row interaction and live assignment changes verified.**
+
+The dispatcher Technicians page now exposes **Show events / Hide events** in each technician row.
+One row expands at a time into an active-assignment list with event-detail links, status, priority,
+empty/loading/error states, retry and bounded server paging. The child reuses `EventStore` with the
+generated `EventStatusFilter.Active` and the technician ID, matching the non-terminal workload scope.
+No Backend endpoint, contract, schema or authorization change was needed. Collapsing, switching
+technicians and changing technician pages destroy the child and cancel its pending reads; live
+invalidations reconcile both counts and assignments.
+
+`npm test --prefix client` passed **67 tests across 20 files**, including four new dashboard tests
+covering lazy scoped loading, navigation links, paging, live invalidation/session cleanup,
+switch/collapse cancellation and error recovery. A paging regression exposed an input effect tracking
+internal store reads; the fix uses Angular `untracked` around the store call so pagination cannot
+reset the input filter. Strict lint and app/tooling typecheck passed. `docker compose build client`
+passed against the workspace after the user's stylesheet became available; their event-history work
+was not edited.
+
+`technician-dashboard.spec.ts --workers=1` passed **1 production browser test** against the existing
+local stack: expand the row, open its event detail, reconcile reassignment out of the old row and into
+the new one, render at a 390-pixel viewport, remove the cancelled event through live invalidation,
+and collapse the row. The first browser attempt stopped at an ambiguous test-only technician name
+substring selector; using an exact name prefix resolved it without changing application behavior.
+Desktop/mobile visual review then found cramped narrow-screen column wrapping. The final CSS keeps
+table columns readable inside horizontal scrolling and removes inherited bold weight from the
+expanded panel. The mobile shell's flex child now fills its available width so the scrollable table
+cannot expand the whole page. The production build, lint and browser test passed again after these
+corrections; final mobile geometry measured a 390-pixel document within a 390-pixel viewport.
+
+### Event-specific notification destinations — 3 December 2026
+
+**Status: implemented; event destination verified through real provider receipt and browser login.**
+
+The push sender now takes the recipient notification's event ID from durable storage and targets
+`/events/{eventId}`. The public landing route preserves that exact local UUID path through validated
+OIDC state, then selects the signed-in user's dispatcher/technician detail route. Event access is
+checked by the existing Backend reads. Notifications with no event ID retain `/notifications` and
+the role inbox fallback; no schema change is required.
+
+Verification: `PushPolicyTests` passed **29 tests** and SQL-backed `NotificationPipelineTests` passed
+**12 tests**, covering ACK suppression, retries, revocation and lease recovery. The first SQL invocation
+using `localhost` timed out during connection setup; rerunning with the documented
+`tcp:127.0.0.1,14333` endpoint passed without weakening TLS. Client component tests passed **60 tests across
+18 files**, including allowlisted/malformed/foreign callback state and signed-out/role-specific
+landing behavior. Client lint passed. The production browser command
+`notifications.spec.ts --grep 'event notification destinations|@provider' --workers=1` passed
+**2 tests**: a fresh signed-out dispatcher reached the exact event after login, a technician without
+access saw the unavailable message without event content, and an actual encrypted provider
+notification's payload target led through login to its matching event detail. The provider case
+retained a blank Edge tab and does not establish physical OS clicks or fully exited-browser delivery.
+
+The full workspace production build/typecheck encountered the user's unfinished, unrelated
+`event-history` component referencing a missing stylesheet. At the user's request that work was left
+untouched. An ignored snapshot of committed client source plus only this task's changes passed strict
+app/tooling typecheck and the production Docker build; browser verification used that snapshot and
+the rebuilt Backend on the existing local test stack.
+
+The manual closed-browser test now asks the user to confirm the related event detail after a real
+notification click. That physical-click/closed-browser acceptance was not rerun for this change.
+
 ### Fully exited Edge acceptance — 3 December 2026
 
-**Status: test implemented; closed-browser receipt/click acceptance remains pending.**
+The event-destination change above updates future physical-click gates to require the related
+event detail. The failed run recorded here used the earlier inbox destination and reached neither
+destination because no Windows notification was observed.
+
+**Status: test implemented; latest enrolled run failed Windows receipt; click acceptance remains unverified.**
 
 The separate [closed-browser test](client/e2e/closed-browser-push.spec.ts) uses a retained isolated
 profile, real foreground permission setup, process inventory before launch and before source
@@ -74,12 +169,35 @@ final attempt waited for the foreground user gesture rather than making the clic
 automation. No fresh source event, Windows receipt or physical-click gate was reached in these
 attempts. These are failed/pending acceptance attempts, not successful delivery evidence.
 
+A later attempt exposed a real `denied` permission. The user changed this site's Notifications
+setting to Allow in Edge; the next run observed persisted **`granted`** permission and successfully
+enrolled with the Windows push provider. Run `c5cf458d-a031-4163-8298-285a25946ee9` recorded zero Edge
+processes immediately before dispatch at **15:45:56.990 UTC / 17:45:56.990 Israel time** on
+3 December 2026. Its fresh event was `01a23c95-7389-7fe1-93fc-3bd8cc85a60e`, with inbox notification
+`01a23c95-738b-7d9e-aaf2-7e10cec8e814`.
+
+Read-only SQL inspection found the isolated test subscription's delivery marked `Sent`, one
+attempt, no error, at **15:46:00.762 UTC**. This records provider acceptance only. The user reported
+no new toast and no entry in Windows Notification Center. The receipt gate timed out without a
+confirmation marker, the inbox remained unacknowledged, and the physical-click gate was not reached.
+Cleanup revoked only the test subscription (HTTP 200). This is a failed receipt test, not successful
+fully exited-browser acceptance.
+
+Read-only Windows checks found the system/user push services running, global `ToastEnabled=1`,
+and no configured Edge `ForceBuiltInPushMessagingClient` policy. The enabled
+`Microsoft-Windows-PushNotification-Platform/Operational` and `Microsoft-Windows-TWinUI/Operational`
+logs contained no event attributable to this notification in the send/observation window. These
+checks do not establish effective site presentation settings or a platform root cause. A comparison
+using a normal Edge launch without Playwright is still needed to distinguish the retained automation
+profile/launch from Windows delivery or activation behavior; no application fix is established yet.
+
 Strict lint/type checks and client unit/component tests passed during implementation; the client
 suite reported **48 tests across 17 files**. Test discovery includes the new manual case and the
 three existing notification cases. The
 [README procedure](README.md#fully-exited-edge-acceptance-on-windows) describes how to perform the
-remaining permission and human-observation steps. Runtime push policy, the five-minute TTL, session
-eligibility, browser/system settings and user data were not changed.
+permission and human-observation steps. Runtime push policy, the five-minute TTL and session
+eligibility were not changed. The only browser setting changed was the site's notification permission,
+which the user explicitly set to Allow; no Windows policy or user data was changed.
 
 The existing real-provider closed-tab case was rerun separately with the extracted helpers:
 `notifications.spec.ts --grep '@provider' --workers=1` passed **1 test**. It still keeps a blank
@@ -1344,7 +1462,7 @@ account changes cannot transfer endpoints.
 
 Angular has named external-template/style push preferences and public notification landing
 components, cancellable private stores and generated APIs. The actual received notification has only
-generic text, UUID tag and `/notifications` target; validated OIDC state returns that allowed target
+generic text, UUID tag and, at that time, a `/notifications` target; validated OIDC state returned that allowed target
 to the role inbox. A real-provider navigation check exposed URL-encoded additional state from the
 pinned OIDC library; the callback now compares its encoded known target, with authenticated/denied/
 foreign-state regression coverage. No arbitrary redirect is accepted.

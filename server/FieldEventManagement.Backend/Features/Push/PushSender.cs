@@ -9,13 +9,14 @@ namespace FieldEventManagement.Backend.Features.Push;
 
 public enum PushOutcome { Accepted, Expired, Retry, Rejected, Suppressed }
 public sealed record PushSendResult(PushOutcome Outcome, string? ErrorCode = null, TimeSpan? RetryAfter = null);
+public sealed record PushNotification(Guid Id, Guid? EventId);
 public interface IPushSender
 {
-    Task<PushSendResult> SendAsync(PushSubscription subscription, Guid notificationId, CancellationToken cancellationToken);
+    Task<PushSendResult> SendAsync(PushSubscription subscription, PushNotification notification, CancellationToken cancellationToken);
 }
 public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpointPolicy policy, IOptions<PushOptions> options, TimeProvider clock) : IPushSender
 {
-    public async Task<PushSendResult> SendAsync(PushSubscription subscription, Guid notificationId, CancellationToken cancellationToken)
+    public async Task<PushSendResult> SendAsync(PushSubscription subscription, PushNotification notification, CancellationToken cancellationToken)
     {
         if (!options.Value.Enabled) return new(PushOutcome.Suppressed, "push-disabled");
         var endpoint = secrets.Unprotect(subscription.Endpoint);
@@ -30,8 +31,8 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
             {
                 title = "Field event update",
                 body = "Open your workspace to view your notifications.",
-                tag = notificationId.ToString(),
-                data = new { notificationId, onActionClick = new { @default = new { operation = "navigateLastFocusedOrOpen", url = "/notifications" } } }
+                tag = notification.Id.ToString(),
+                data = new { notificationId = notification.Id, onActionClick = new { @default = new { operation = "navigateLastFocusedOrOpen", url = notification.EventId is { } eventId ? $"/events/{eventId:D}" : "/notifications" } } }
             }
         });
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -39,7 +40,7 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
         using var authentication = new VapidAuthentication(options.Value.PublicKey, options.Value.PrivateKey) { Subject = options.Value.Subject };
         try
         {
-            await sender.RequestPushMessageDeliveryAsync(target, new PushMessage(payload) { TimeToLive = options.Value.TimeToLiveSeconds, Topic = notificationId.ToString("N") },
+            await sender.RequestPushMessageDeliveryAsync(target, new PushMessage(payload) { TimeToLive = options.Value.TimeToLiveSeconds, Topic = notification.Id.ToString("N") },
                 authentication, deadline.Token);
             return new(PushOutcome.Accepted);
         }

@@ -148,10 +148,10 @@ public sealed class PublicTestResolver : IPushAddressResolver
 }
 public sealed class RecordingPushSender : IPushSender
 {
-    public ConcurrentQueue<(Guid Subscription, Guid Notification)> Calls { get; } = new();
+    public ConcurrentQueue<(Guid Subscription, Guid Notification, Guid? EventId)> Calls { get; } = new();
     public Func<PushSubscription, Guid, CancellationToken, Task<PushSendResult>>? Handler { get; set; }
-    public Task<PushSendResult> SendAsync(PushSubscription subscription, Guid notificationId, CancellationToken cancellationToken)
-    { Calls.Enqueue((subscription.Id, notificationId)); return Handler?.Invoke(subscription, notificationId, cancellationToken) ?? Task.FromResult(new PushSendResult(PushOutcome.Accepted)); }
+    public Task<PushSendResult> SendAsync(PushSubscription subscription, PushNotification notification, CancellationToken cancellationToken)
+    { Calls.Enqueue((subscription.Id, notification.Id, notification.EventId)); return Handler?.Invoke(subscription, notification.Id, cancellationToken) ?? Task.FromResult(new PushSendResult(PushOutcome.Accepted)); }
 }
 public sealed class RecordingHub : IHubContext<EventHub, IEventClient>, IHubClients<IEventClient>, IEventClient
 {

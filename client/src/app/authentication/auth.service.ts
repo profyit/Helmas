@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrowserPush } from '@app/notifications/browser-push';
+import { notificationPath } from '@app/notifications/notification-navigation';
 import { environment } from '@environments/environment';
 import type { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { filter, firstValueFrom } from 'rxjs';
@@ -101,7 +102,7 @@ export class AuthService {
     this.statusState.set('loading');
     try {
       await this.client.loadDiscoveryDocument();
-      this.client.initCodeFlow(location.pathname === '/notifications' ? '/notifications' : '');
+      this.client.initCodeFlow(notificationPath(location.pathname) ?? '');
     } catch {
       this.statusState.set('error');
       this.messageState.set('The sign-in service is unavailable. Try again.');

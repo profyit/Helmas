@@ -12,13 +12,14 @@ import { ROLES } from '@app/authentication/roles';
 import { AssignmentRequests } from '@app/events/assignment-requests/assignment-requests';
 import { EventActions } from '@app/events/event-actions/event-actions';
 import { EventConnection } from '@app/events/event-connection';
+import { EventHistory } from '@app/events/event-history/event-history';
 import { labels } from '@app/events/event-labels';
 import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, forkJoin, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-event-detail',
-  imports: [RouterLink, DatePipe, MatButtonModule, EventActions, AssignmentRequests],
+  imports: [RouterLink, DatePipe, MatButtonModule, EventActions, AssignmentRequests, EventHistory],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './event-detail.html',
   styleUrl: './event-detail.scss',

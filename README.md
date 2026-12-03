@@ -29,8 +29,8 @@ for when each path applies and what remains available during a Backend outage.
 The [diagram library](docs/diagrams/README.md) provides full-size SVGs and reading guides.
 [Known quality findings](docs/QUALITY_REVIEW.md) remain open; completed phase records do not imply
 that those later findings have been fixed. Push with every browser process exited remains
-unverified. Notification clicks open the role's inbox, where event links are checked against current
-authorization.
+unverified. Event notification clicks open the particular event in the role's workspace after sign-in
+and a current authorization check. Notifications without an event retain the inbox fallback.
 
 ## Find the right instructions
 
@@ -634,7 +634,7 @@ flowchart TD
     Online -->|No| Provider[Independent Web Push delivery]
     Provider --> OS[Browser and OS decide presentation]
     OS --> Click[User clicks notification]
-    Click --> Access[Sign in if needed; open authorized inbox and event]
+    Click --> Access[Sign in if needed; open authorized event detail]
 ```
 
 </details>
@@ -672,14 +672,14 @@ npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider'
 The provider test uses Playwright's isolated persistent Edge profile and enables background
 networking. It enrolls against a real provider, closes all app tabs, receives an encrypted generic
 notification through Angular's service worker, opens the actual payload target, signs in and
-verifies the inbox. A blank tab keeps the browser running. It does not establish fully terminated
+verifies the particular event detail. A blank tab keeps the browser running. It does not establish fully terminated
 browser support or perform a physical Windows notification click. Keep provider checks separate from
 deterministic CI. Run browser outage/restart tests separately from .NET SQL integration tests
 because they deliberately interrupt the shared local database.
 
 For reproduction, enable push in regular Edge, close all app tabs while keeping Edge running, then
 assign/reassign the event and click the actual OS notification. Complete login if requested and
-verify current authorized inbox/detail. Record the browser/OS and whether tabs or the entire process
+verify the related event detail against current authorization. Record the browser/OS and whether tabs or the entire process
 were closed. Fully exited browser push is environment-dependent and is not universally guaranteed.
 Recorded outcomes belong to
 [notification verification](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
@@ -699,8 +699,9 @@ browser or changes Windows/Edge policy. Do not run another Edge-based suite conc
 
 The test launches a headed, isolated profile retained under
 `artifacts/closed-browser-push/edge-profile`. In that foreground window, click **Enable push for
-this session** yourself, then allow notifications through the real Edge site permission prompt; a
-DevTools permission override is deliberately not used. The profile can contain
+this session** yourself, then allow notifications through the real Edge site permission prompt. If
+this retained profile already has real `granted` permission, the test clicks Enable automatically.
+A DevTools permission override is deliberately not used. The profile can contain
 authentication/subscription state and must remain ignored and local. The test retains the profile
 between runs, while disabling only its own server-side subscription during cleanup.
 
@@ -715,9 +716,9 @@ for each; run it from another PowerShell terminal only after the stated observat
 
 1. See the **new Windows notification** while no Edge window was manually reopened. Confirm receipt
    using the first command. A provider acceptance or an old notification is insufficient.
-2. Click that actual notification, sign in if requested, and reach the notification inbox. Confirm
-   using the second command. The test then requires the correlated inbox ACK and authorized event
-   read to succeed.
+2. Click that actual notification, sign in if requested, and reach the related event detail. Confirm
+   using the second command. The workspace feed must ACK the correlated notice, and the authorized
+   event read must succeed.
 
 Each confirmation has a bounded wait and a fresh run identifier; elapsed time, old files or the
 test's own HTTP reads cannot satisfy it. Windows may wake a background handler after dispatch; zero
@@ -766,8 +767,11 @@ State and priority render through client label mappings while their contracts re
 grids show occurrence time; the dispatcher adds received time and assignee, and the technician adds
 updated time. Dispatcher assignee names come from the first technician page, capped at the API
 maximum; unknown or unavailable names fall back to the stored identifier. The Technicians page shows
-presence and active workload counts; inspect individual assignments through the event list's
-technician selector.
+presence and active workload counts. **Show events** expands a technician's row into a paginated
+active-assignment list with event-detail links, status and priority. Only the expanded row loads
+events; switching/collapsing rows cancels its reads. Assignments update through the live feed, and
+closed/cancelled events are excluded to match the workload count. The dispatcher event filter remains
+available for inspecting all assignments, including terminal events.
 
 Run the normal `npm ci --prefix client` and `npm run verify --prefix client` gates. For the focused
 production browser suite, populate the same demo environment as other browser checks and run:
@@ -870,17 +874,27 @@ setup. On Debian or Ubuntu, copy only the public CA to `/usr/local/share/ca-cert
 sourcing the Compose `.env` as shell code: Compose values such as the display name contain unquoted
 spaces. Node 24 provides native `--env-file=.env` for caller processes needing that standard file.
 
-| Symptom                                | Check / recovery                                                                                               |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Browser certificate error              | Verify CA trust, SAN/hostname and expiry; do not bypass verification                                           |
-| SQL startup/authentication failure     | Existing volume retains its password; align operator credentials rather than resetting data                    |
-| Backend readiness 503                  | Check SQL and reviewed pending EF migrations; liveness alone does not establish readiness                      |
-| Source 202 but no event                | Check Agent diagnostics, selected transport, backlog and dead letters; 202 proves local commit only            |
-| Push absent while app is open          | Inbox ACK intentionally suppresses fallback; close every app tab for that user and keep Edge running           |
-| Provider accepted but no Windows toast | Test regular Edge, its site permission and Windows presentation; browser/provider receipt is separate evidence |
-| Sign-in rate limited                   | Wait for the configured window; do not increase limits to conceal a test/setup problem                         |
-| Native SPA on another port             | Align client environment, Backend allowed origin, SPA origin and registered OIDC redirect/logout URLs          |
-| MQTT/AMQP enabled                      | These are deliberate skeletons and fail startup; keep disabled for the working flow                            |
+| Symptom                                | Check / recovery                                                                                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser certificate error              | Verify CA trust, SAN/hostname and expiry; do not bypass verification                                                                                                                |
+| SQL startup/authentication failure     | Existing volume retains its password; align operator credentials rather than resetting data                                                                                         |
+| Backend readiness 503                  | Check SQL and reviewed pending EF migrations; liveness alone does not establish readiness                                                                                           |
+| Source 202 but no event                | Check Agent diagnostics, selected transport, backlog and dead letters; 202 proves local commit only                                                                                 |
+| Push absent while app is open          | Inbox ACK intentionally suppresses fallback; close every app tab for that user and keep Edge running                                                                                |
+| Provider accepted but no Windows toast | Confirm real site permission, check Windows notification settings, and compare a normal Edge launch with the isolated test profile; provider acceptance does not prove presentation |
+| Sign-in rate limited                   | Wait for the configured window; do not increase limits to conceal a test/setup problem                                                                                              |
+| Native SPA on another port             | Align client environment, Backend allowed origin, SPA origin and registered OIDC redirect/logout URLs                                                                               |
+| MQTT/AMQP enabled                      | These are deliberate skeletons and fail startup; keep disabled for the working flow                                                                                                 |
+
+For Windows delivery diagnostics, inspect the enabled
+`Microsoft-Windows-PushNotification-Platform/Operational` and
+`Microsoft-Windows-TWinUI/Operational` event logs around the recorded UTC send time. Avoid copying
+notification payloads or push endpoints into shared logs. Running push services and a provider's
+successful response do not establish that Windows displayed the notification. If neither a new toast
+nor a Notification Center entry appears, keep receipt unconfirmed and investigate the browser/profile
+and Windows activation path before changing server retry, TTL or browser policy. A comparison run
+must enroll in normally launched Edge, confirm zero Edge processes before a fresh source event,
+and use the same human receipt/click gates.
 
 ## Optional destructive demo reset
 

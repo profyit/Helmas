@@ -6,8 +6,8 @@
     </button>
   </header>
   <p class="supporting-text">
-    Presence reflects eligible browser connections and changes after connection timeouts.
-    Assignment is supported while a technician is offline.
+    Presence reflects eligible browser connections and changes after connection timeouts. Assignment
+    is supported while a technician is offline. Expand a row to see that technician's active events.
   </p>
   @if (error()) {
     <p role="alert">{{ error() }}</p>
@@ -28,6 +28,7 @@
           <th scope="col">Technician</th>
           <th scope="col" class="numeric">Active events</th>
           <th scope="col">Presence</th>
+          <th scope="col">Assigned events</th>
         </tr>
       </thead>
       <tbody>
@@ -42,6 +43,32 @@
               >
                 {{ labels.presence(technician.online) }}
               </span>
+            </td>
+            <td>
+              <button
+                mat-button
+                type="button"
+                [attr.aria-expanded]="expandedTechnician() === technician.id"
+                [attr.aria-controls]="'technician-events-' + technician.id"
+                [attr.aria-label]="
+                  (expandedTechnician() === technician.id
+                    ? 'Hide events for '
+                    : 'Show events for ') + technician.name
+                "
+                (click)="toggleEvents(technician.id)"
+              >
+                {{ expandedTechnician() === technician.id ? 'Hide events' : 'Show events' }}
+              </button>
+            </td>
+          </tr>
+          <tr class="event-details" [hidden]="expandedTechnician() !== technician.id">
+            <td colspan="4" [id]="'technician-events-' + technician.id">
+              @if (expandedTechnician() === technician.id) {
+                <app-technician-event-list
+                  [technicianId]="technician.id"
+                  [technicianName]="technician.name"
+                />
+              }
             </td>
           </tr>
         }

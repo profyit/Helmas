@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1980" viewBox="0 0 1200 1980" role="img" aria-labelledby="title description">
+<title id="title">Offline command: code and recovery flow</title>
+<desc id="description">Proposed browser durability joins existing authenticated APIs and SQL replay protection. Existing code and package pins are distinguished from proposed offline additions. Offline synchronization is not implemented.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#64748b"/></marker></defs>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect width="1200" height="1980" rx="28" fill="#f1f5f9"/>
+<rect x="16" y="16" width="1168" height="1948" rx="24" fill="#fff" stroke="#dbe3ee"/>
+<path d="M48 18 H1152" stroke="#7c3aed" stroke-width="5"/>
+<text x="48" y="59" font-size="16" fill="#7c3aed" font-weight="700">FIELD EVENT MANAGEMENT / TECHNICAL COMPANION</text>
+<text x="48" y="119" font-size="40" fill="#0f172a" font-weight="650">Offline command: code and recovery flow</text>
+<text x="48" y="157" font-size="22" fill="#334155" font-weight="400">Proposed browser durability joins existing authenticated APIs and SQL replay protection.</text>
+<rect x="48" y="216" width="1104" height="190" rx="16" fill="#fffbeb" stroke="#fbbf24" stroke-dasharray="9 6"/>
+<text x="70" y="252" font-size="21" fill="#a16207" font-weight="700">01  PROPOSED — LOCAL INTENT AND TRANSACTION</text>
+<text x="70" y="288" font-size="21" fill="#334155" font-weight="400">Technician view → native IndexedDB snapshot / queue</text>
+<text x="70" y="317" font-size="21" fill="#334155" font-weight="400">Persist operationId, eventId, command intent, predecessor and pending overlay atomically.</text>
+<text x="70" y="346" font-size="21" fill="#334155" font-weight="400">Report “Saved on this device” only after local commit; it is not server acceptance.</text>
+<path d="M600 414 V442" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="456" width="1104" height="142" rx="16" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="70" y="492" font-size="21" fill="#1e40af" font-weight="700">02  EXISTING AUTH; PROPOSED RECONNECT ORCHESTRATION</text>
+<text x="70" y="528" font-size="21" fill="#334155" font-weight="400">AuthService → angular-oauth2-oidc 22.0.2 → OpenIddict 7.9.0 / Identity</text>
+<text x="70" y="557" font-size="21" fill="#334155" font-weight="400">Authenticate the same user and issuer online; never persist bearer tokens in IndexedDB.</text>
+<path d="M600 606 V634" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="648" width="1104" height="142" rx="16" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="70" y="684" font-size="21" fill="#1e40af" font-weight="700">03  EXISTING AUTHORIZED READS</text>
+<text x="70" y="720" font-size="21" fill="#334155" font-weight="400">Generated EventsService + Angular HttpClient → Backend event read endpoints</text>
+<text x="70" y="749" font-size="21" fill="#334155" font-weight="400">Refresh assignment, allowed actions and opaque version; detect confirmed access loss.</text>
+<path d="M600 798 V826" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="840" width="1104" height="142" rx="16" fill="#fffbeb" stroke="#fbbf24" stroke-dasharray="9 6"/>
+<text x="70" y="876" font-size="21" fill="#a16207" font-weight="700">04  PROPOSED — FREEZE BEFORE DISPATCH</text>
+<text x="70" y="912" font-size="21" fill="#334155" font-weight="400">Persist Sending / outcome unknown in the local queue before network I/O.</text>
+<text x="70" y="941" font-size="21" fill="#334155" font-weight="400">Keep operationId + request payload + expectedVersion unchanged once first sent.</text>
+<path d="M600 990 V1018" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="1032" width="1104" height="166" rx="16" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="70" y="1068" font-size="21" fill="#1e40af" font-weight="700">05  EXISTING COMMAND TRANSPORT AND POLICY</text>
+<text x="70" y="1104" font-size="21" fill="#334155" font-weight="400">Generated WorkflowService → POST /api/v1/events/{id}/commands + bearer token</text>
+<text x="70" y="1133" font-size="21" fill="#334155" font-weight="400">WorkflowEndpoints → EventCommandService → FluentValidation / FieldEvent / Stateless</text>
+<text x="70" y="1162" font-size="21" fill="#334155" font-weight="400">Current authentication, resource access and lifecycle rules still apply.</text>
+<path d="M600 1206 V1234" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="1248" width="1104" height="190" rx="16" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="70" y="1284" font-size="21" fill="#1e40af" font-weight="700">06  EXISTING SQL COMMIT OR RECORDED REPLAY</text>
+<text x="70" y="1320" font-size="21" fill="#334155" font-weight="400">AppDbContext / EF Core SQL Server 10.0.15 → SQL Server 2022 CU28</text>
+<text x="70" y="1349" font-size="21" fill="#334155" font-weight="400">Matching actor / operation / payload: return the recorded CommandReceipt result.</text>
+<text x="70" y="1378" font-size="21" fill="#334155" font-weight="400">New valid action: version-fenced business + history/comment + receipt + outbox commit.</text>
+<text x="70" y="1407" font-size="21" fill="#334155" font-weight="400">Concurrent conflicts are resolved against the receipt before reporting a stale version.</text>
+<path d="M600 1446 V1482" fill="none" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="48" y="1496" width="258" height="190" rx="16" fill="#ecfdf5" stroke="#dbe3ee"/>
+<text x="70" y="1532" font-size="21" fill="#047857" font-weight="700">ACCEPTED</text>
+<text x="70" y="1568" font-size="20" fill="#334155" font-weight="400">Record acceptance.</text>
+<text x="70" y="1597" font-size="20" fill="#334155" font-weight="400">Refresh server data.</text>
+<text x="70" y="1626" font-size="20" fill="#334155" font-weight="400">Unblock next intent.</text>
+<rect x="330" y="1496" width="258" height="190" rx="16" fill="#eff6ff" stroke="#dbe3ee"/>
+<text x="352" y="1532" font-size="21" fill="#1d4ed8" font-weight="700">LOST RESPONSE</text>
+<text x="352" y="1568" font-size="20" fill="#334155" font-weight="400">Keep frozen request.</text>
+<text x="352" y="1597" font-size="20" fill="#334155" font-weight="400">Retry same operation.</text>
+<text x="352" y="1626" font-size="20" fill="#334155" font-weight="400">Use recorded receipt.</text>
+<rect x="612" y="1496" width="258" height="190" rx="16" fill="#fffbeb" stroke="#dbe3ee"/>
+<text x="634" y="1532" font-size="21" fill="#a16207" font-weight="700">CONFLICT</text>
+<text x="634" y="1568" font-size="20" fill="#334155" font-weight="400">Pause this event.</text>
+<text x="634" y="1597" font-size="20" fill="#334155" font-weight="400">Review local intent.</text>
+<text x="634" y="1626" font-size="20" fill="#334155" font-weight="400">No silent overwrite.</text>
+<rect x="894" y="1496" width="258" height="190" rx="16" fill="#fff1f2" stroke="#dbe3ee"/>
+<text x="916" y="1532" font-size="21" fill="#be123c" font-weight="700">ACCESS LOST</text>
+<text x="916" y="1568" font-size="20" fill="#334155" font-weight="400">Stop event queue.</text>
+<text x="916" y="1597" font-size="20" fill="#334155" font-weight="400">Purge private data.</text>
+<text x="916" y="1626" font-size="20" fill="#334155" font-weight="400">Keep safe outcome.</text>
+<rect x="48" y="1722" width="1104" height="180" rx="16" fill="#f8fafc" stroke="#dbe3ee"/>
+<text x="70" y="1758" font-size="21" fill="#0f172a" font-weight="700">TWO INDEPENDENT DURABILITY BOUNDARIES</text>
+<text x="70" y="1794" font-size="21" fill="#334155" font-weight="400">A local IndexedDB commit and a server SQL commit do not form one transaction.</text>
+<text x="70" y="1823" font-size="21" fill="#334155" font-weight="400">If a response is lost, replay the original frozen request; do not replace its version or UUID.</text>
+<text x="70" y="1852" font-size="21" fill="#334155" font-weight="400">After acceptance, fetch authoritative event/history/comments before preparing the next intent.</text>
+<text x="70" y="1881" font-size="21" fill="#334155" font-weight="400">SignalR is an invalidation hint. Browser background execution is not assumed.</text>
+<text x="48" y="1941" font-size="16" fill="#64748b" font-weight="400">Source: ARCHITECTURE.md / Technical stack and code integration; package pins from repository manifests</text>
+</g>
+</svg>

@@ -80,7 +80,7 @@ public sealed class PushPolicyTests
         };
         using var handler = new ProviderResponse(status); using var http = new HttpClient(handler);
         var sender = new PushSender(http, secrets, new PushEndpointPolicy(Options.Create(settings), new PublicTestResolver()), Options.Create(settings), TimeProvider.System);
-        var result = await sender.SendAsync(subscription, Guid.NewGuid(), CancellationToken.None);
+        var result = await sender.SendAsync(subscription, new PushNotification(Guid.NewGuid(), Guid.NewGuid()), CancellationToken.None);
         Assert.Equal(expected, result.Outcome); Assert.Equal(1, handler.Calls); Assert.True(handler.Encrypted); Assert.True(handler.Vapid);
         if (status == HttpStatusCode.TooManyRequests) Assert.Equal(TimeSpan.FromHours(1), result.RetryAfter);
     }

@@ -1128,10 +1128,14 @@ transition forms. Connections pin validated public addresses while preserving TL
 verification; redirects/proxies are disabled. This blocks subscription-based SSRF and DNS rebinding.
 
 Lib.Net.Http.WebPush provides VAPID/AES128GCM. Default timeout is five seconds and TTL 300 seconds.
-Payloads contain generic text, stable notice tag and Angular's supported `/notifications` action
-target, without private event content. The service worker opens/focuses the app; login preserves
-only the exact allowlisted inbox return path. The inbox resolves links through current authorization
-after authentication.
+Payloads contain generic text, a stable notice tag and Angular's supported
+`navigateLastFocusedOrOpen` action targeting `/events/{eventId}`. The durable recipient notification
+owns that event ID; titles, descriptions and other private event content are not sent in the payload.
+Notifications with no event ID target `/notifications` as an inbox fallback. The service worker
+opens/focuses the app; login preserves only an exact local `/events/{UUID}` or `/notifications`
+destination through validated OIDC state. After authentication, the landing route selects the
+dispatcher's or technician's event-detail URL. The Backend still checks current event access;
+removed events or lost access show the existing unavailable message without exposing event content.
 
 Logout revokes the real server session/binding before optional native cleanup, preserving other
 eligible sessions/devices. `X-Push-Unsubscribe-Allowed` protects shared endpoints. Explicit disable
@@ -1202,8 +1206,13 @@ Event lists fetch bounded server pages with all states included by default. AG G
 filtering/sorting operates only on the loaded page. The dispatcher technician selector changes the
 server query and full-set summary; local grid filters do not change the twelve summary cards. Both
 role pages render those cards over their own authorized scope. Separate list/summary reads can
-observe concurrent changes. Technician presence/workload counts have their own page, with individual
-assignments inspected through the dispatcher event filter.
+observe concurrent changes. Technician presence/workload counts have their own page. Each row can
+expand into a bounded active-event list using the existing `EventStore` and authorized event APIs
+with `technicianId` and `EventStatusFilter.Active`. One row is expanded at a time; its store is
+destroyed on collapse, technician switch or parent pagination. Live invalidations reconcile both
+workload counts and the expanded assignments. Separate reads can observe concurrent changes. Event
+links open dispatcher detail, which rechecks access. The dispatcher event filter also supports
+inspection across terminal states.
 
 OAuth setup and session initialization are memoized across the shell and guards, preserving
 discovery endpoints for renewal. The authenticated session owns the live connection even outside
@@ -1298,30 +1307,270 @@ another business pathway.
 
 ### Offline technician synchronization — future design
 
+**Theoretical bonus only; not implemented.** The current worker caches application assets, while
+`client/ngsw-config.json` keeps `dataGroups` empty. Event reads and commands currently require the
+Backend. The existing command owner retains one uncertain request in memory; it is not a durable
+offline queue. The following design proposes a future technician capability without changing that
+implementation status.
+
 [![Offline technician synchronization](docs/diagrams/architecture/offline-technician-design.svg)](docs/diagrams/architecture/offline-technician-design.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
 
 ```mermaid
-flowchart LR
-    Cache[User-partitioned IndexedDB snapshot] --> Action[Offline action with operation ID and version]
-    Action --> Pending[Explicit pending queue]
-    Pending --> Auth[Reauthenticate on reconnect]
-    Auth --> Sync[Fetch current authorized state]
-    Sync --> Submit[Submit in dependency order]
+flowchart TD
+    Download[Online authorized download] --> Cache[Partitioned event detail, history and comments]
+    Cache --> Action[Offline technician action; show pending overlay]
+    Action --> Pending[Atomic IndexedDB queue with stable operation ID]
+    Pending --> Auth[Reconnect and authenticate the same user]
+    Auth --> Sync[Refresh access and authoritative event state]
+    Sync --> Submit[Replay uncertain requests unchanged; submit ready dependencies]
     Submit --> Result{Server decision}
-    Result --> Accepted[Accepted and reconciled]
-    Result --> Conflict[Explicit conflict review]
-    Result --> Denied[Purge obsolete data after access loss]
+    Result --> Accepted[Accepted: refresh snapshot, then release next action]
+    Result --> Conflict[Conflict: pause this event for user review]
+    Result --> Denied[Access lost: purge event data and stop its queue]
+    Result --> Uncertain[No confirmed result: retain exact request for retry]
+    Uncertain --> Auth
 ```
 
 </details>
 
-This is design only. A future queue partitions/expires private snapshots by user/ device, clears
-them on logout and never stores tokens. The server rechecks assignment, state and version, rejecting
-stale work after reassignment instead of last-write-wins. Accepted, rejected and unresolved actions
-remain distinct, with bounded storage/retry.
+#### Offline scope and exact local data
+
+The technician explicitly downloads their own assigned work while online. The cache is an
+application-owned IndexedDB database, separate from the worker's asset cache; authenticated HTTP
+responses must not be added to a general service-worker cache. Each partition is keyed by Backend
+origin/issuer, authenticated user ID, installation/device ID and local schema version. A device ID
+identifies a browser installation, not a person or a trusted authorization credential.
+
+| Local data               | Exact proposed content                                                                                                                                                                               | Role and completeness boundary                                                                                                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assigned-event summaries | `id`, `title`, `type`, numeric `priority`/`status`, `occurredAtUtc`, `receivedAtUtc`, `updatedAtUtc`, opaque Base64 `version`, `assignedTechnicianId`, last downloaded `allowedActions`              | Render the downloaded assigned-work list. Cached action permissions are hints, never authority. Store the server's total and downloaded page ranges; do not imply that missing pages are empty.                                       |
+| Event details            | The summary plus `sourceId`, `externalEventId`, `description`, `locationLabel`, `latitude` and `longitude` from `EventDetail`                                                                        | Let the assigned technician read the work description and location. Coordinates are data only; map tiles, attachments and external resources are outside this design.                                                                 |
+| Event history            | Downloaded `HistoryEntry` rows: `id`, numeric action/actor type, old/new status, old/new technician and priority, `actorId`, `actorName`, `createdAtUtc` and `reason`                                | Read-only server audit trail. Retain page ranges, total and download time; label a partial history explicitly. Local actions never become fabricated server history rows.                                                             |
+| Event comments           | Downloaded `CommentSummary` rows: `id`, `authorUserId`, `authorName`, `text`, `createdAtUtc`                                                                                                         | Read-only downloaded discussion. Unsent comments appear separately as pending local drafts until the server confirms them; preserve page-completeness metadata.                                                                       |
+| Reference data           | Numeric status, priority, action and trigger vocabularies with the existing client label mappings; the event's downloaded `type`; the current technician's display identity                          | The app bundle already owns enum labels; version those labels with the bundle/schema rather than downloading SQL classification tables. No full technician roster, other users' assignments or global event-type catalogue is needed. |
+| Synchronization metadata | Partition/schema identity, `downloadedAtUtc`, `expiresAtUtc`, page coverage, last successful refresh, event version and last known assignment                                                        | Show freshness, detect incompatible caches and gate replay. A last-online timestamp is not proof that access is still valid.                                                                                                          |
+| Pending action records   | Stable `operationId`, event ID, command kind and action/text, expected version when ready, predecessor ID, enqueue time, local sequence, queue state, retry count/due time and safe last result code | Durable user intent, separate from downloaded server truth. Never store passwords, access/refresh tokens, cookies or VAPID material in this database.                                                                                 |
+
+Field names were checked against the generated
+[EventSummary](client/src/app/api/generated/model/eventSummary.ts),
+[EventDetail](client/src/app/api/generated/model/eventDetail.ts),
+[HistoryEntry](client/src/app/api/generated/model/historyEntry.ts),
+[CommentSummary](client/src/app/api/generated/model/commentSummary.ts) and
+[EventCommand](client/src/app/api/generated/model/eventCommand.ts) contracts. They are a
+proposed selection for IndexedDB, not new API responses or a copy of the server database. Inbox
+ACK/read markers, available-event discovery, assignment requests/decisions, dispatcher dashboards
+and other technicians' presence/workloads remain online-only in the initial design.
+
+Downloads are bounded and explicit: fetch authorized event pages, then selected event details and
+bounded history/comment pages. Read the event header/version again after related pages finish; if
+it changed, mark the combined download stale and refresh rather than claim a transactionally
+consistent snapshot. Write a complete local snapshot generation in one IndexedDB transaction, so
+an interrupted refresh cannot replace a usable generation with partial data.
+
+#### Offline interaction and local queue
+
+The initial offline action set follows current technician permissions: **Start, Wait, Resume and
+Add comment** on assigned work, subject to the last downloaded lifecycle rules. Close, Cancel,
+assignment/reassignment, priority changes and request workflows stay online-only. The Backend remains
+the final authority even when the local rule check passed.
+
+The UI shows **Offline**, the last download time, partial/expired coverage and a pending-action
+count. Event data is labelled as a snapshot. Pending state transitions form a separate tentative
+overlay; queued comments have a pending label. Neither is displayed as a committed status, audit
+entry or receipt. No personal notification is ACKed merely because a cached screen was opened.
+
+Persist the queue entry and its local overlay atomically before reporting **Saved on this device**.
+That wording means local durability only. If IndexedDB is unavailable, out of quota or cannot commit,
+show the save failure and keep the editable draft; do not show queued/synchronized success. A browser
+may evict local storage, and device loss is not covered by server recovery before upload.
+
+Commands for the same event form a dependency chain; independent events may progress separately.
+The first ready command uses the downloaded opaque `expectedVersion`. A later offline action can be
+stored as an intent with a predecessor, but cannot yet be sent because its future server version is
+unknown. After the predecessor is confirmed, refresh the event and validate the next intent against
+the resulting state before materializing its request. Pause the chain if an external change makes
+that intent stale. Once first sent, freeze the operation ID, payload and expected version for every
+retry; editing that request requires a new operation ID after resolving the old outcome.
+
+For example, an offline **Start → Wait** sequence creates two operation IDs. Start carries the
+downloaded version; Wait remains blocked on Start. After Start succeeds, the new authorized snapshot
+supplies Wait's version. If Start's response is lost, replay the original Start request unchanged
+to recover its actor-scoped receipt before preparing Wait. Do not substitute a newer version into
+that uncertain request or create a second Start operation.
+
+#### Reconnect protocol and explicit outcomes
+
+1. Treat online/focus/reconnect signals as reasons to attempt synchronization, not proof of Backend
+   reachability. Elect one active synchronizer per partition across tabs, with recoverable ownership
+   after a crash. Server operation receipts remain the duplicate-effect protection.
+2. Establish a current authenticated session for the **same user and issuer**. Tokens remain in
+   memory under the current authentication design. If login is required, pause replay; never submit
+   another user's partition through the newly signed-in account.
+3. Refresh assignment, event state/version and currently permitted actions through authorized reads.
+   Purge event content after a confirmed access loss. For an already-sent request whose outcome is
+   uncertain, resolve it by replaying its frozen request through current authorization; a newer
+   snapshot alone cannot establish whether that operation committed.
+4. Submit ready actions in event dependency order using the existing command endpoint. Persist
+   **Sending / outcome unknown** before network dispatch. A crash after server commit but before
+   local bookkeeping therefore recovers by replaying the same request, rather than inventing a new
+   operation. Do not automatically rebase a first request onto a changed server version.
+5. Persist the result, refresh the authoritative event/history/comments, and replace the tentative
+   overlay only after reconciliation. If the command succeeded but refresh fails, show
+   **Accepted; refresh pending**, keep its successors blocked, and retry the read.
+
+| Result                                                      | Local behavior                                                                               | User-visible meaning                                                                                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accepted or identical replay                                | Record the confirmed outcome, reconcile server data, then release the next dependency        | The server confirmed this operation; the refreshed audit/comment rows own the final wording and time.                                                           |
+| `409` version/state or changed-input conflict               | Pause that event's queue and show downloaded base, local intent and current authorized state | Review and discard or create a fresh action explicitly. No last-write-wins, silent overwrite or automatic new UUID. Other independent events may continue.      |
+| `401` or session renewal failure                            | Stop sends and require authentication; keep the partition locked to its owner                | Pending work is not yet synchronized; offline storage does not extend a server session.                                                                         |
+| Confirmed `403`/`404` access loss or removal                | Stop the event chain, remove its cached detail/history/comments and queued private payloads  | Access was lost or the event is unavailable. Retain only minimal non-content outcome metadata; never label an earlier uncertain send as definitely rolled back. |
+| Validation failure                                          | Pause the offending action and its dependents for explicit correction/discard                | The server rejected the action; correction uses a new operation ID once the previous outcome is known.                                                          |
+| Connection loss, timeout, `429` or temporary server failure | Keep the frozen request as uncertain; retry with bounded backoff and honor `Retry-After`     | No confirmed result yet. Retrying the same operation must not create duplicate transitions, comments or history.                                                |
+
+The server receipt/concurrency mechanisms are already implemented; durable browser storage, tab
+coordination, replay orchestration and all offline-specific UI above are future work. No separate
+receipt lookup endpoint or background synchronization service is assumed. Synchronization runs when
+the app is open; browser/OS background execution is not a delivery guarantee.
+
+#### Privacy, limits and acceptance boundary
+
+Partitioning prevents accidental cross-account mixing; it is not encryption or protection against
+same-origin script compromise. Make offline download an explicit choice for a trusted device.
+The conservative initial design unlocks cached private views only during the previously validated
+in-memory session and until its known expiry. An offline reload/restart cannot silently restore that
+session from IndexedDB: the queue may survive, but viewing/replay waits for online reauthentication.
+Supporting a separate offline-unlock credential would be an additional security decision.
+
+Logout/account switching clears the old user's private snapshots, drafts and queue after warning
+about unsynchronized work; no subsequent user can inherit it. Snapshot expiry hides stale private
+views and requires refresh. Evict old read-only snapshots before pending actions; never silently
+discard an unsent action to make room. Confirmed reassignment/access loss takes priority over local
+retention. While disconnected, remote revocation cannot be learned immediately; disclose that limit
+rather than claim instantaneous offline access revocation.
+
+Before implementation, one client-owned policy must set snapshot lifetime, maximum downloaded
+events/history/comment pages, byte quota, queue count/age, retry budget and outcome-retention limits.
+Show capacity/expiry warnings before accepting more drafts; full/expired queues pause new writes or
+replay for explicit review. Store numeric enums and schema versions, validate migrations and keep
+unsupported data locked rather than reset it to conceal an upgrade failure.
+
+Future acceptance must cover offline read/partial coverage, queued Start/Wait/comments, reload with
+pending work, a lost success response, crashes at local/server commit boundaries, concurrent tabs,
+same-user reauthentication, account switching/logout, quota/expiry, reassignment/removal, version
+conflicts, terminal states and interrupted reconciliation. These are proposed checks, not recorded
+test results. Only the theoretical bonus is addressed here; offline business synchronization remains
+unimplemented.
+
+#### Technical stack and code integration
+
+The technical illustrations distinguish existing code from proposed offline additions. Version
+labels come from [client/package.json](client/package.json),
+[Directory.Packages.props](Directory.Packages.props), [global.json](global.json) and the checked-in
+Dockerfiles/Compose configuration; they are repository pins, not a claim about the newest releases.
+
+[![Offline integration stack and package owners](docs/diagrams/architecture/offline-technical-stack.svg)](docs/diagrams/architecture/offline-technical-stack.svg)
+
+<details>
+<summary>View editable Mermaid source: stack and ownership</summary>
+
+```mermaid
+flowchart TD
+    subgraph Browser[Browser: existing Angular client]
+        View[Angular 22.3.0 / Material / Router]
+        State[EventStore: signals and RxJS 7.8.2]
+        Commands[EventCommands: in-memory uncertain request]
+        SDK[Generated EventsService / WorkflowService / HttpClient]
+        Auth[AuthService / angular-oauth2-oidc 22.0.2]
+        Worker[Angular service worker: app assets only]
+    end
+    subgraph Future[Proposed offline browser additions: not implemented]
+        Cache[Native IndexedDB: partitioned snapshots]
+        Queue[Native IndexedDB: durable intents and frozen requests]
+        Coordinator[One synchronizer per partition; recovery and dependencies]
+    end
+    View --> State
+    View --> Commands
+    State --> SDK
+    Commands --> SDK
+    State -. future persistence .-> Cache
+    Commands -. future enqueue .-> Queue
+    Queue -. future replay .-> Coordinator
+    Coordinator -. existing API contract .-> SDK
+    Auth --> SDK
+    SDK -->|HTTPS + bearer token| API[ASP.NET Core 10 / Carter / WorkflowEndpoints]
+    API --> Rules[FluentValidation / EventCommandService / Stateless]
+    Rules --> EF[AppDbContext / EF Core SQL Server 10.0.15]
+    EF --> SQL[SQL Server: events, history, comments, receipts and outbox]
+    SQL --> Live[Outbox / SignalR: invalidate authorized views]
+    Live --> State
+```
+
+</details>
+
+| Layer                         | Existing technology and code owner                                                                                                                                                                                                                                                                                                                                                  | Proposed offline integration                                                                                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Views and local state         | Angular/Material/Router **22.3.0**, TypeScript **6.0.3**, RxJS **7.8.2**; [EventDetail](client/src/app/events/event-detail/event-detail.ts), [EventStore](client/src/app/events/event-store.ts), [EventCommands](client/src/app/events/event-commands.ts)                                                                                                                           | Add downloaded-snapshot and pending-overlay state without treating a local transition as confirmed. Current `EventCommands` is not an offline queue.                                                                      |
+| HTTP contracts                | Angular `HttpClient` and generated [EventsService](client/src/app/api/generated/api/events.service.ts)/[WorkflowService](client/src/app/api/generated/api/workflow.service.ts)                                                                                                                                                                                                      | Reuse the existing authenticated read and command contracts; do not hand-edit generated SDK files or send technician commands through the Agent.                                                                          |
+| Local persistence             | Native browser IndexedDB is **not currently used**; neither Dexie nor `idb` is installed                                                                                                                                                                                                                                                                                            | Candidate implementation uses native IndexedDB transactions for snapshots, queue and recovery metadata. Cross-tab ownership/fallback must be chosen and tested before implementation; no coordination package is assumed. |
+| Authentication                | `angular-oauth2-oidc` **22.0.2**, OpenIddict **7.9.0**, ASP.NET Core Identity **10.0.15**; [AuthService](client/src/app/authentication/auth.service.ts), [RedirectStorage](client/src/app/authentication/redirect-storage.ts)                                                                                                                                                       | Same-user online reauthentication before replay. Keep tokens in memory; only existing nonce/PKCE redirect correlation uses sessionStorage. No token persistence in IndexedDB.                                             |
+| API and domain                | ASP.NET Core **10.0.15**, Carter **10.0.0**, FluentValidation **12.2.0**, Stateless **5.21.0**; [WorkflowEndpoints](server/FieldEventManagement.Backend/Features/Workflow/WorkflowEndpoints.cs), [EventCommandService](server/FieldEventManagement.Backend/Features/Workflow/EventCommandService.cs), [FieldEvent](server/FieldEventManagement.Backend/Domain/Events/FieldEvent.cs) | Existing validation, resource access, lifecycle rules and opaque version fencing decide whether a replay is accepted. An offline overlay cannot bypass them.                                                              |
+| Persistence and replay safety | EF Core SQL Server **10.0.15**, SQL Server **2022 CU28**; [AppDbContext](server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), `CommandReceipts`, event rowversion and transactional audit/outbox writes                                                                                                                                                                | Recover an uncertain command by resubmitting the same actor/operation/payload/version; a matching stored receipt prevents a second business effect.                                                                       |
+| Live refresh                  | `@microsoft/signalr` **10.0.11**; [EventConnection](client/src/app/events/event-connection.ts) and Backend outbox/hub                                                                                                                                                                                                                                                               | Live hints trigger authorized snapshot refresh after synchronization; they do not replace replay receipts or prove command success.                                                                                       |
+| Worker and hosting            | `@angular/service-worker` **22.3.0**, Node build image **24.21.0**, Nginx **1.28.0**; [worker configuration](client/ngsw-config.json), [client Dockerfile](client/Dockerfile)                                                                                                                                                                                                       | Keep app-shell updates separate from IndexedDB schema/data migration. `dataGroups` remains empty today; no private response cache or background replay is implemented.                                                    |
+| Verification                  | Vitest **5.1.2**, Playwright **1.65.1**, xUnit **2.9.3**                                                                                                                                                                                                                                                                                                                            | Future tests must cover durable browser transactions and crashes in addition to existing server command replay tests. Installed test tools do not establish offline acceptance.                                           |
+
+The .NET/SQLite Agent remains the independent **external-report ingestion** process. Its existing
+EF Core SQLite queue is not browser storage and cannot retain actions on a disconnected technician's
+device. Human reads, workflow commands and replay use Backend directly over the existing HTTPS API.
+
+[![Offline command replay through existing code](docs/diagrams/architecture/offline-command-replay.svg)](docs/diagrams/architecture/offline-command-replay.svg)
+
+<details>
+<summary>View editable Mermaid source: technical command and recovery flow</summary>
+
+```mermaid
+sequenceDiagram
+    participant UI as Angular technician view
+    participant Local as Proposed IndexedDB queue
+    participant Sync as Proposed synchronizer
+    participant Auth as AuthService / OIDC
+    participant SDK as Generated WorkflowService
+    participant API as WorkflowEndpoints / EventCommandService
+    participant SQL as EF Core / SQL Server
+    UI->>Local: Atomically save operation ID, intent, dependency and overlay
+    Local-->>UI: Saved on device, not server acceptance
+    Sync->>Auth: Reauthenticate same user online
+    Sync->>API: Existing authorized event reads through EventsService
+    API-->>Sync: Current assignment, state and opaque version
+    Sync->>Local: Persist Sending and frozen request before dispatch
+    Sync->>SDK: Submit ready command or exact uncertain replay
+    SDK->>API: POST /api/v1/events/{id}/commands + bearer token
+    API->>SQL: Check resource access and actor-scoped matching receipt
+    alt Receipt already exists
+        SQL-->>API: Original recorded result without a second business mutation
+    else New valid command
+        API->>SQL: Version-fenced business, audit, receipt and outbox commit
+        SQL-->>API: Committed result
+    end
+    API-->>Sync: Confirmed result, conflict or denied access
+    alt Result received and accepted
+        Sync->>Local: Record acceptance and refresh through existing read APIs
+        Local-->>UI: Reconciled snapshot with next dependency ready
+    else Timeout, crash or lost response
+        Sync->>Local: Keep frozen ID, payload and version for retry
+    else Conflict or access loss
+        Sync->>Local: Pause for review or purge event private data
+    end
+```
+
+</details>
+
+The UI, auth, SDK, API and SQL participants above already exist; IndexedDB storage, the durable
+synchronizer and their connecting calls are proposed. The single SQL commit and subsequent browser
+transaction are independent: neither HTTP nor a local snapshot provides a cross-device transaction.
 
 ---
 

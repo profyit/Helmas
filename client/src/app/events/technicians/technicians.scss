@@ -21,11 +21,12 @@ header {
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 1rem;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 table {
   width: 100%;
+  min-width: 36rem;
   border-collapse: collapse;
 }
 
@@ -44,6 +45,7 @@ td {
 }
 
 th {
+  white-space: nowrap;
   background: var(--mat-sys-surface-container-low);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
@@ -61,6 +63,15 @@ tbody tr:hover td {
 
 tbody td:first-child {
   font-weight: 600;
+}
+
+tbody .event-details td {
+  background: var(--mat-sys-surface-container-low);
+  font-weight: 400;
+}
+
+.status-label {
+  white-space: nowrap;
 }
 
 .numeric {

@@ -1,6 +1,6 @@
 # Diagram library
 
-This library contains 90 standalone SVG illustrations, grouped by documentation owner. Diagrams
+This library contains 92 standalone SVG illustrations, grouped by documentation owner. Diagrams
 embedded in Markdown link to their full-size SVG and retain the editable Mermaid source in an
 expandable block. Change the owning Mermaid and its matching SVG together; an illustration is not an
 independent behavior contract. Database table cards are native SVG dictionaries; flow and
@@ -8,7 +8,7 @@ relationship diagrams retain Mermaid source.
 
 | Group                                                                       | SVGs | Coverage                                                                                                                            |
 | --------------------------------------------------------------------------- | ---: | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [System architecture](architecture/README.md)                               |   20 | Components, trust boundaries, Agent alternatives, lifecycle, data model, identity, notification recovery and future offline design. |
+| [System architecture](architecture/README.md)                               |   22 | Components, trust boundaries, Agent alternatives, lifecycle, data model, identity, notification recovery and future offline design. |
 | [Setup, intake and operational demos](operations/README.md)                 |    4 | Stack startup, durable source intake, push and a reproducible business demo.                                                        |
 | [Angular development and data flows](client/README.md)                      |    3 | Feature orchestration, server-page versus local-filter boundaries and worker deployment.                                            |
 | [Implementation status and evidence boundaries](implementation/README.md)   |    1 | Current-source review and preservation of dated acceptance records.                                                                 |
@@ -25,7 +25,8 @@ rather than an app endpoint or runtime dependency.
 
 SVGs use a white/light canvas, readable system fonts, consistent colors, native SVG text and
 accessible title/description metadata. They contain no scripts, external fonts or remote assets. The
-current exports were rendered with the official
-[Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) 12.2.0 and inspected in Edge. Source,
+Mermaid-based exports use the official
+[Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) 12.2.0; offline design/technical companions
+use crafted native SVG layouts. Illustrations are inspected in Edge. Source,
 compile, integration, provider and manual delivery evidence remain distinct in
 [the implementation record](../../IMPLEMENTATION_PLAN.md).

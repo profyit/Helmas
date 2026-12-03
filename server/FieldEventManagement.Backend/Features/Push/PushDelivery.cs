@@ -24,7 +24,10 @@ public sealed class PushDelivery(AppDbContext database, PushSubscriptions subscr
             && !database.UserNotifications.Any(notification => notification.Id == row.NotificationId && notification.AcknowledgedAtUtc != null))
             .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.LeaseExpiresAtUtc, now + options.Value.LeaseDuration), cancellationToken);
         if (renewed == 0) return new(PushOutcome.Suppressed, "stale-lease");
-        var result = await sender.SendAsync(subscription, row.NotificationId, cancellationToken);
+        var notification = await database.UserNotifications.AsNoTracking()
+            .Where(value => value.Id == row.NotificationId && value.UserId == row.UserId)
+            .Select(value => new PushNotification(value.Id, value.EventId)).SingleAsync(cancellationToken);
+        var result = await sender.SendAsync(subscription, notification, cancellationToken);
         if (result.Outcome == PushOutcome.Expired)
             await database.PushSubscriptions.Where(value => value.Id == subscription.Id)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.IsEnabled, false), cancellationToken);

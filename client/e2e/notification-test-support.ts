@@ -13,34 +13,40 @@ export async function login(page: Page, technician = false): Promise<void> {
   const email = page.getByLabel('Email', { exact: true });
   const live = page.getByText('Live updates connected', { exact: true });
   await expect(email.or(live).first()).toBeVisible();
-  if (await email.isVisible()) {
-    // The full suite shares the real per-IP login limit; retry only an explicit
-    // 429 after the server window, without raising limits or bypassing login.
-    await expect
-      .poll(
-        async () => {
-          await email.fill(
-            required(technician ? 'DEMO_TECHNICIAN_EMAIL' : 'DEMO_DISPATCHER_EMAIL'),
-          );
-          await page
-            .getByLabel('Password', { exact: true })
-            .fill(required(technician ? 'DEMO_TECHNICIAN_PASSWORD' : 'DEMO_DISPATCHER_PASSWORD'));
-          const result = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'POST' &&
-              new URL(response.url()).pathname === '/api/v1/account/login',
-          );
-          await page.getByRole('button', { name: 'Continue securely', exact: true }).click();
-          const status = (await result).status();
-          if (status !== 204 && status !== 429)
-            throw new Error(`Login failed with HTTP ${String(status)}.`);
-          return status;
-        },
-        { timeout: 75_000, intervals: [5000] },
-      )
-      .toBe(204);
-  }
+  if (await email.isVisible()) await continueSignIn(page, technician);
   await expect(live).toBeVisible();
+}
+/**
+ * Submits credentials on a `/sign-in` page that is already open, so the authorization request in
+ * its `returnUrl` survives. The whole suite shares one per-IP login budget, so only an explicit
+ * 429 is retried after the server window; any other failure still fails the run.
+ */
+export async function continueSignIn(page: Page, technician = false): Promise<void> {
+  const email = page.getByLabel('Email', { exact: true });
+  await expect(email).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        await email.fill(
+          required(technician ? 'DEMO_TECHNICIAN_EMAIL' : 'DEMO_DISPATCHER_EMAIL'),
+        );
+        await page
+          .getByLabel('Password', { exact: true })
+          .fill(required(technician ? 'DEMO_TECHNICIAN_PASSWORD' : 'DEMO_DISPATCHER_PASSWORD'));
+        const result = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/v1/account/login',
+        );
+        await page.getByRole('button', { name: 'Continue securely', exact: true }).click();
+        const status = (await result).status();
+        if (status !== 204 && status !== 429)
+          throw new Error(`Login failed with HTTP ${String(status)}.`);
+        return status;
+      },
+      { timeout: 75_000, intervals: [5000] },
+    )
+    .toBe(204);
 }
 export async function create(request: APIRequestContext): Promise<string> {
   const title = `Notifications ${randomUUID()}`;

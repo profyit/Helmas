@@ -1,7 +1,57 @@
 import { chromium, expect, test } from '@playwright/test';
-import { create, login, required } from './notification-test-support';
+import { continueSignIn, create, login, required } from './notification-test-support';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+test('event notification destinations survive sign-in and enforce current access', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  await login(page);
+  const title = await create(request);
+  const cell = page.getByRole('gridcell', { name: title, exact: true });
+  await expect(cell).toBeVisible({ timeout: 30_000 });
+  await cell.click();
+  await expect(page.getByRole('heading', { name: title, exact: true, level: 2 })).toBeVisible();
+  const id = new URL(page.url()).pathname.split('/').at(-1);
+  if (!id) throw new Error('Missing event identity.');
+  for (const role of ['DISPATCHER', 'TECHNICIAN'] as const) {
+    const context = await browser.newContext();
+    try {
+      const target = await context.newPage();
+      await target.goto(`/events/${id}`);
+      await expect(
+        target.getByRole('heading', { name: 'Event update', exact: true }),
+      ).toBeVisible();
+      await target.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await continueSignIn(target, role === 'TECHNICIAN');
+      // Reaching the destination costs a full authorize → callback → landing round trip (two page
+      // loads), so it gets the same generous budget as the other assertions in this test.
+      await expect(target).toHaveURL(new RegExp(`/${role.toLowerCase()}/events/${id}$`), {
+        timeout: 30_000,
+      });
+      if (role === 'DISPATCHER')
+        await expect(
+          target.getByRole('heading', { name: title, exact: true, level: 2 }),
+        ).toBeVisible();
+      else {
+        await expect(
+          target.getByText(
+            'This event is unavailable or you no longer have access. Retry to check access.',
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(
+          target.getByRole('heading', { name: title, exact: true, level: 2 }),
+        ).toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test('presence counts multiple sessions and becomes offline after the last tab disconnects', async ({
   browser,
 }) => {
@@ -135,7 +185,7 @@ test(
       });
       const blank = await context.newPage();
       await page.close();
-      await create(request);
+      const title = await create(request);
       await expect
         .poll(
           async () => {
@@ -193,30 +243,27 @@ test(
           ? action.url
           : null;
       });
-      expect(target).toBe('/notifications');
+      expect(target).toMatch(/^\/events\/[0-9a-f-]{36}$/i);
+      if (!target) throw new Error('Missing event destination in the push payload.');
       const probe = await context.newPage();
       await blank.close();
       try {
-        await probe.goto(target ?? '/notifications');
+        await probe.goto(target);
         await expect(
-          probe.getByRole('heading', { name: 'Notification inbox', exact: true }),
+          probe.getByRole('heading', { name: 'Event update', exact: true }),
         ).toBeVisible();
         await probe.getByRole('button', { name: 'Sign in', exact: true }).click();
         const email = probe.getByLabel('Email', { exact: true });
         const live = probe.getByText('Live updates connected', { exact: true });
         await expect(email.or(live).first()).toBeVisible();
-        if (await email.isVisible()) {
-          await email.fill(required('DEMO_DISPATCHER_EMAIL'));
-          await probe
-            .getByLabel('Password', { exact: true })
-            .fill(required('DEMO_DISPATCHER_PASSWORD'));
-          await probe.getByRole('button', { name: 'Continue securely', exact: true }).click();
-        }
+        // Same shared-login policy as the rest of the suite: only an explicit 429 is retried.
+        if (await email.isVisible()) await continueSignIn(probe);
         await expect(live).toBeVisible();
-        await probe.getByRole('link', { name: 'Notifications', exact: true }).click();
-        const inbox = probe.getByRole('grid', { name: 'Notifications' });
-        await expect(inbox).toBeVisible();
-        await expect(inbox).toContainText('New event');
+        // Two page loads (authorize → callback → landing) before the destination URL appears.
+        await expect(probe).toHaveURL(new RegExp(`/dispatcher${target}$`), { timeout: 30_000 });
+        await expect(
+          probe.getByRole('heading', { name: title, exact: true, level: 2 }),
+        ).toBeVisible();
       } finally {
         if (!probe.isClosed()) {
           const disable = probe.getByRole('button', {
@@ -240,4 +287,3 @@ test(
     }
   },
 );
-

@@ -1,0 +1,54 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+header,
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+h3 {
+  margin: 0;
+}
+
+.supporting-text {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.event-table {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 28rem;
+  border-collapse: collapse;
+  background: var(--mat-sys-surface);
+}
+
+th,
+td:not(:first-child) {
+  white-space: nowrap;
+}
+
+caption {
+  text-align: left;
+  padding-block-end: 0.5rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+nav {
+  justify-content: center;
+  margin-block-start: 0.75rem;
+}

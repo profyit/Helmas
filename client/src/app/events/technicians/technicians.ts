@@ -5,12 +5,13 @@ import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
 import { EventConnection } from '@app/events/event-connection';
 import { labels } from '@app/events/event-labels';
+import { TechnicianEventList } from '@app/events/technician-event-list/technician-event-list';
 import { limits } from '@app/infrastructure/limits';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-technicians',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, TechnicianEventList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './technicians.html',
   styleUrl: './technicians.scss',
@@ -25,6 +26,7 @@ export class Technicians {
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
+  protected readonly expandedTechnician = signal<string | null>(null);
   protected readonly pageSize = limits.pageSize;
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -58,6 +60,7 @@ export class Technicians {
       this.requests.next(false);
       this.rows.set([]);
       this.total.set(0);
+      this.expandedTechnician.set(null);
     });
     this.refresh();
   }
@@ -65,7 +68,11 @@ export class Technicians {
     this.requests.next(true);
   }
   protected page(skip: number): void {
+    this.expandedTechnician.set(null);
     this.skip.set(Math.max(0, skip));
     this.refresh();
+  }
+  protected toggleEvents(id: string): void {
+    this.expandedTechnician.update((current) => (current === id ? null : id));
   }
 }

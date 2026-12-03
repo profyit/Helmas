@@ -117,7 +117,7 @@ async function inboxItem(
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 test(
-  'Windows receives push after Edge exits, then physical click opens the inbox',
+  'Windows receives push after Edge exits, then physical click opens the event',
   {
     tag: ['@provider', '@closed-browser', '@manual'],
   },
@@ -188,7 +188,9 @@ test(
         const permission = await page.evaluate(() => Notification.permission);
         evidence.permissionBeforeEnable = permission;
         if (permission === 'granted') {
-          await page.getByRole('button', { name: 'Enable push for this session', exact: true }).click();
+          await page
+            .getByRole('button', { name: 'Enable push for this session', exact: true })
+            .click();
         } else {
           console.info(
             'In the foreground Edge window, click Enable push for this session yourself, then choose Allow.',
@@ -290,9 +292,9 @@ test(
         evidence.receiptEvidence = 'human confirmed Windows presentation before physical click';
         evidence.atReceipt = await edgeSnapshot();
       });
-      await test.step('Human clicks that toast and reaches the authenticated inbox', async () => {
+      await test.step('Human clicks that toast and reaches the authenticated event', async () => {
         console.info(
-          'Click the actual Windows notification, complete sign-in if requested, and confirm after the notification inbox opens.',
+          'Click the actual Windows notification, complete sign-in if requested, and confirm after the related event detail opens.',
         );
         evidence.clickConfirmedAtUtc = await waitForObservation(
           resolve(acceptanceDirectory, `opened-${challenge}.txt`),
@@ -300,11 +302,13 @@ test(
           submittedAt,
           deadlines.click,
         );
-        evidence.clickEvidence = 'human confirmed physical notification click and inbox navigation';
+        evidence.clickEvidence =
+          'human confirmed physical notification click and related event navigation';
         await expect
           .poll(async () => (await inboxItem(request, api, token, id))?.acknowledgedAtUtc, {
             timeout: deadlines.query,
-            message: 'The real inbox must ACK the correlated notice after the click.',
+            message:
+              'The workspace notification feed must ACK the correlated notice after the click.',
           })
           .toBeTruthy();
         const detail = await request.get(`${api}/api/v1/events/${id}`, {

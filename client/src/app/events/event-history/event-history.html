@@ -1,0 +1,71 @@
+<section>
+  <h3>Event history</h3>
+  <ol aria-label="Event history" class="history-flow">
+    @for (entry of entries(); track entry.id; let last = $last) {
+      <li class="history-step">
+        <article class="history-card">
+          <header class="history-head">
+            <p class="history-transition">
+              <span class="history-action">{{ labels.action(entry.action) }}</span> → <span
+                class="status-label"
+                [attr.data-status]="labels.status(entry.newStatus)"
+                >{{ labels.status(entry.newStatus) }}</span
+              >
+            </p>
+            <time class="history-time" [attr.datetime]="entry.createdAtUtc"
+              >{{ entry.createdAtUtc | date: 'medium' }}</time
+            >
+          </header>
+          <p class="history-actor">
+            <span class="history-role" [attr.data-kind]="labels.actorType(entry.actorType)"
+              >{{ labels.actorType(entry.actorType) }}</span
+            >
+            {{ entry.actorName ?? entry.actorId }}
+          </p>
+          @if (entry.oldPriority === null || entry.oldPriority === undefined) {
+            @if (entry.newPriority !== null && entry.newPriority !== undefined) {
+              <p class="history-detail">Priority {{ labels.priority(entry.newPriority) }}</p>
+            }
+          } @else if (entry.oldPriority !== entry.newPriority) {
+            <p class="history-detail">
+              Priority {{ labels.priority(entry.oldPriority) }} →
+              {{ labels.priority(entry.newPriority!) }}
+            </p>
+          }
+          @if (!entry.oldTechnicianId && entry.newTechnicianId) {
+            <p class="history-detail">Technician {{ entry.newTechnicianId }}</p>
+          } @else if (entry.oldTechnicianId && entry.oldTechnicianId !== entry.newTechnicianId) {
+            <p class="history-detail">
+              Technician {{ entry.oldTechnicianId }} → {{ entry.newTechnicianId }}
+            </p>
+          }
+          @if (entry.reason) {
+            <p class="history-reason">{{ entry.reason }}</p>
+          }
+        </article>
+        @if (!last) {
+          <span class="history-connector" aria-hidden="true"></span>
+        }
+      </li>
+    }
+  </ol>
+  <nav aria-label="History pages">
+    <button
+      mat-button
+      type="button"
+      (click)="page.emit(skip() - pageSize)"
+      [disabled]="skip() === 0 || loading()"
+    >
+      Previous history
+    </button>
+    <span>{{ total() }} history entries</span>
+    <button
+      mat-button
+      type="button"
+      (click)="page.emit(skip() + pageSize)"
+      [disabled]="skip() + pageSize >= total() || loading()"
+    >
+      Next history
+    </button>
+  </nav>
+</section>
