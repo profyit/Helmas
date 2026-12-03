@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ListEventsRequestParams } from '@app/api/generated/api/events.service';
 import { EventsService } from '@app/api/generated/api/events.service';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
-import { EventStatusFilter } from '@app/api/generated/model/eventStatusFilter';
 import type { SummaryCounts } from '@app/api/generated/model/summaryCounts';
 import { AuthService } from '@app/authentication/auth.service';
 import { ROLES } from '@app/authentication/roles';
@@ -25,7 +24,9 @@ export class EventStore {
   private readonly skipState = signal(0);
   private readonly loadingState = signal(false);
   private readonly errorState = signal('');
-  private filters: ListEventsRequestParams = { status: EventStatusFilter.Active };
+  // The grid owns filtering and sorting: the first page loads every state, newest first, until
+  // the dispatcher form narrows it to one technician.
+  private filters: ListEventsRequestParams = {};
   readonly rows = this.rowsState.asReadonly();
   readonly total = this.totalState.asReadonly();
   readonly skip = this.skipState.asReadonly();

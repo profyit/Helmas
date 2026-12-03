@@ -40,8 +40,7 @@ async function create(request: APIRequestContext): Promise<string> {
 }
 async function openDispatcher(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: 'Events', exact: true }).click();
-  await page.getByLabel('Search title', { exact: true }).fill(title);
-  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await page.getByLabel('Event Filter Input', { exact: true }).fill(title);
   await expect(page.getByRole('gridcell', { name: title, exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -181,8 +180,7 @@ test('two technicians complete offline assignment, lost response recovery, work 
     );
     await expect(second.page.getByRole('button', { name: 'Wait', exact: true })).toHaveCount(0);
     await dispatcher.page.getByRole('link', { name: 'Events', exact: true }).click();
-    await dispatcher.page.getByLabel('State', { exact: true }).selectOption('');
-    await dispatcher.page.getByLabel('Search title', { exact: true }).fill(title);
+    await dispatcher.page.getByLabel('Event Filter Input', { exact: true }).fill(title);
     await dispatcher.page.getByRole('button', { name: 'Choose technician', exact: true }).click();
     const option = dispatcher.page
       .getByRole('dialog')
@@ -197,10 +195,11 @@ test('two technicians complete offline assignment, lost response recovery, work 
     await dispatcher.page.getByRole('button', { name: 'Use technician', exact: true }).click();
     await dispatcher.page.getByRole('button', { name: 'Apply filters', exact: true }).click();
     await expect(dispatcher.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
+    // The title filter now lives in the grid, so the totals read the technician-filtered
+    // aggregates: the event closed above must be counted as closed.
     await expect(
       dispatcher.page.getByRole('region', { name: 'Event totals' }).getByRole('article', {
-        name: 'Total: 1',
-        exact: true,
+        name: /^Closed: [1-9]\d*$/,
       }),
     ).toBeVisible();
     await dispatcher.page.getByRole('link', { name: 'Technicians', exact: true }).click();
@@ -257,7 +256,9 @@ test('request withdrawal, rejection, approval and cancellation reconcile both av
       .getByRole('dialog')
       .getByRole('button', { name: 'Confirm Cancel', exact: true })
       .click();
-    await expect(first.page.getByRole('gridcell', { name: title, exact: true })).toHaveCount(0);
+    // Cancellation keeps the assignment, and "My events" loads every state, so the live update
+    // shows the event in its cancelled state instead of dropping it.
+    await expect(first.page.getByRole('row').filter({ hasText: title })).toContainText('Cancelled');
     const unassigned = await create(request);
     await available(second.page, unassigned);
     await openDispatcher(dispatcher.page, unassigned);

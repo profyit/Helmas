@@ -1,75 +1,83 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideApi } from '@app/api/generated/provide-api';
-import { EventPriority } from '@app/api/generated/model/eventPriority';
-import { EventSort } from '@app/api/generated/model/eventSort';
-import { EventStatusFilter } from '@app/api/generated/model/eventStatusFilter';
+import type { ComponentFixture } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import type { TechnicianSummary } from '@app/api/generated/model/technicianSummary';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { of } from 'rxjs';
 import { EventFilters } from './event-filters';
+
+const technician: TechnicianSummary = {
+  id: 'technician-1',
+  name: 'technician@field-events.localhost',
+  activeWorkload: 0,
+  online: true,
+};
 
 describe('event filter form', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EventFilters],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideApi('https://api.tests.localhost'),
-      ],
+      providers: [{ provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(technician) }) } }],
     });
   });
 
-  it('floats select labels on first render so initial values are never overlapped', async () => {
-    const fixture = TestBed.createComponent(EventFilters);
-    await fixture.whenStable();
-    const host: unknown = fixture.nativeElement;
-    if (!(host instanceof HTMLElement)) throw new Error('Expected component host.');
-    for (const name of ['State', 'Priority', 'Sort', 'Direction']) {
-      const label = host
-        .querySelector(`select[aria-label="${name}"]`)
-        ?.closest('mat-form-field')
-        ?.querySelector('label[matformfieldfloatinglabel]');
-      expect(label?.classList.contains('mdc-floating-label--float-above'), name).toBe(true);
-    }
+  it('offers only the technician filter because the grid owns every other control', async () => {
+    const { host } = await render();
+    expect(buttons(host)).toEqual(['Choose technician', 'All technicians', 'Apply filters']);
+    expect(host.querySelectorAll('select, input')).toHaveLength(0);
   });
 
-  it('emits enum values as numbers instead of display text', async () => {
-    const fixture = TestBed.createComponent(EventFilters);
-    const applied: unknown[] = [];
-    fixture.componentRef.instance.applied.subscribe((value) => applied.push(value));
+  it('emits the chosen technician as the only request filter', async () => {
+    const { fixture, host, applied } = await render();
+    click(host, 'Choose technician');
     await fixture.whenStable();
-    const host: unknown = fixture.nativeElement;
-    if (!(host instanceof HTMLElement)) throw new Error('Expected component host.');
-    const state = host.querySelector<HTMLSelectElement>('select[aria-label="State"]');
-    const priority = host.querySelector<HTMLSelectElement>('select[aria-label="Priority"]');
-    if (!state || !priority) throw new Error('Filter selects are required.');
-    expect(selected(state)).toBe('Active');
-    select(state, 'Assigned');
-    select(priority, 'Critical');
-    host
-      .querySelector('form')
-      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    submit(host);
     await fixture.whenStable();
-    expect(applied).toEqual([
-      {
-        status: EventStatusFilter.Assigned,
-        priority: EventPriority.Critical,
-        sort: EventSort.ReceivedAtUtc,
-        descending: true,
-      },
-    ]);
-    expect(selected(state)).toBe('Assigned');
+    expect(applied).toEqual([{ technicianId: technician.id }]);
+    expect(host.querySelector('fieldset p')?.textContent.trim()).toBe(technician.name);
+  });
+
+  it('clears the technician so the request carries no filter', async () => {
+    const { fixture, host, applied } = await render();
+    click(host, 'Choose technician');
+    await fixture.whenStable();
+    click(host, 'All technicians');
+    await fixture.whenStable();
+    submit(host);
+    await fixture.whenStable();
+    expect(applied).toEqual([{}]);
+    expect(host.querySelector('fieldset p')?.textContent.trim()).toBe('All technicians');
   });
 });
 
-function selected(element: HTMLSelectElement): string {
-  return element.options.item(element.selectedIndex)?.label ?? '';
+async function render(): Promise<{
+  fixture: ComponentFixture<EventFilters>;
+  host: HTMLElement;
+  applied: unknown[];
+}> {
+  const fixture = TestBed.createComponent(EventFilters);
+  const applied: unknown[] = [];
+  fixture.componentRef.instance.applied.subscribe((value) => applied.push(value));
+  await fixture.whenStable();
+  const host: unknown = fixture.nativeElement;
+  if (!(host instanceof HTMLElement)) throw new Error('Expected component host.');
+  return { fixture, host, applied };
 }
 
-function select(element: HTMLSelectElement, label: string): void {
-  const option = Array.from(element.options).find((candidate) => candidate.label === label);
-  if (!option) throw new Error(`Missing option ${label}.`);
-  element.value = option.value;
-  element.dispatchEvent(new Event('input'));
+function buttons(host: HTMLElement): string[] {
+  return [...host.querySelectorAll('button')].map((button) => button.textContent.trim());
+}
+
+function click(host: HTMLElement, name: string): void {
+  const button = [...host.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent.trim() === name,
+  );
+  if (!button) throw new Error(`Missing button ${name}.`);
+  button.click();
+}
+
+function submit(host: HTMLElement): void {
+  host
+    .querySelector('form')
+    ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }

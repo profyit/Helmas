@@ -120,8 +120,13 @@ test('dispatcher grid themes, keyboard detail navigation, dialog focus and API r
     .poll(() => grid.evaluate((element) => getComputedStyle(element).backgroundColor))
     .not.toBe(light);
   await fits(page);
+  // The grid loads every state, so narrow it to an assignable one before opening a row;
+  // a closed or cancelled event offers no Assign/Reassign button to focus.
+  await page.getByLabel('State Filter Input', { exact: true }).fill('New');
+  const firstRow = page.locator('.ag-row').first();
+  await expect(firstRow.locator('[col-id="status"]')).toHaveText('New');
   // Floating-filter header cells also expose role=gridcell, so target the first body cell.
-  const cell = page.locator('.ag-row').first().getByRole('gridcell').first();
+  const cell = firstRow.getByRole('gridcell').first();
   await expect(cell).toBeVisible();
   const title = await cell.innerText();
   await cell.focus();

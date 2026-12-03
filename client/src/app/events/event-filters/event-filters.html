@@ -1,41 +1,9 @@
 <form [formRoot]="filters" aria-label="Event filters">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>State</mat-label><select matNativeControl aria-label="State" [formField]="filters.status">
-      <option [value]="statusFilter.Active">Active</option>
-      <option value="">All states</option>
-      <option [value]="statusFilter.New">New</option>
-      <option [value]="statusFilter.Assigned">Assigned</option>
-      <option [value]="statusFilter.InProgress">InProgress</option>
-      <option [value]="statusFilter.Waiting">Waiting</option>
-      <option [value]="statusFilter.Closed">Closed</option>
-      <option [value]="statusFilter.Cancelled">Cancelled</option>
-    </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>Priority</mat-label><select matNativeControl aria-label="Priority" [formField]="filters.priority">
-      <option value="">All priorities</option>
-      <option [value]="priorityOption.Low">Low</option>
-      <option [value]="priorityOption.Normal">Normal</option>
-      <option [value]="priorityOption.High">High</option>
-      <option [value]="priorityOption.Critical">Critical</option>
-    </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search title</mat-label><input matInput [formField]="filters.search" /></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Category</mat-label><input matInput [formField]="filters.type" /></mat-form-field>
-  @if (dispatcher()) {
-    <fieldset>
-      <legend>Assigned technician</legend>
-      <p>{{ selectedTechnician() }}</p>
-      <button mat-button type="button" (click)="chooseTechnician()">Choose technician</button
-      ><button mat-button type="button" (click)="clearTechnician()">All technicians</button>
-    </fieldset>
-  }
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>Sort</mat-label><select matNativeControl aria-label="Sort" [formField]="filters.sort">
-      <option [value]="sortOption.ReceivedAtUtc">Received</option>
-      <option [value]="sortOption.UpdatedAtUtc">Updated</option>
-      <option [value]="sortOption.Priority">Priority</option>
-      <option [value]="sortOption.Status">State</option>
-      <option [value]="sortOption.Title">Title</option>
-    </select></mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"><mat-label>Direction</mat-label><select matNativeControl aria-label="Direction" [formField]="filters.direction">
-      <option value="desc">Descending</option>
-      <option value="asc">Ascending</option>
-    </select></mat-form-field>
+  <fieldset>
+    <legend>Assigned technician</legend>
+    <p>{{ selectedTechnician() }}</p>
+    <button mat-button type="button" (click)="chooseTechnician()">Choose technician</button
+    ><button mat-button type="button" (click)="clearTechnician()">All technicians</button>
+  </fieldset>
   <button mat-stroked-button type="submit" [disabled]="filters().invalid()">Apply filters</button>
 </form>

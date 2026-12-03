@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
-import { EventFilters } from '@app/events/event-filters/event-filters';
 import {
   eventColumns,
   eventDefaultColumn,
@@ -21,7 +20,7 @@ import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
 
 @Component({
   selector: 'app-technician-events',
-  imports: [AgGridAngular, MatButtonModule, EventFilters],
+  imports: [AgGridAngular, MatButtonModule],
   providers: [EventStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './technician-events.html',

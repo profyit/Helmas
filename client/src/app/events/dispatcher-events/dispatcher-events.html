@@ -1,5 +1,5 @@
 <section aria-labelledby="events-title">
-  <app-event-filters [dispatcher]="true" (applied)="store.filter($event)" />
+  <app-event-filters (applied)="store.filter($event)" />
   <header>
     <div><h2 id="events-title">Dispatcher events</h2></div>
     <button mat-stroked-button type="button" (click)="store.refresh()" [disabled]="store.loading()">

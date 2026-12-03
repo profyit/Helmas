@@ -41,17 +41,25 @@ export class NotificationInbox {
   protected readonly columns: ColDef<InboxItem>[] = [
     { field: 'title', headerName: 'Notification', flex: 2, minWidth: 180 },
     { field: 'message', flex: 3, minWidth: 240 },
+    // The enum and status columns pin the text filter: AG Grid infers `number` from the numeric
+    // `kind` and `dateString` from the `readAtUtc` timestamp, which would render a spinbutton or
+    // calendar for values their `filterValueGetter` supplies as label text.
     {
       field: 'kind',
       minWidth: 150,
+      filter: 'agTextColumnFilter',
       valueFormatter: kindText,
       filterValueGetter: (parameters) =>
         parameters.data ? labels.notificationKind(parameters.data.kind) : '',
     },
+    // The timestamp arrives as an ISO string: the column owns the `Date` conversion for the
+    // filter and pins `cellDataType: false`, because an inferred `dateString` filter validates
+    // those `Date` values against its string rules and would then match no row at all.
     {
       field: 'createdAtUtc',
       headerName: 'Received (UTC)',
       minWidth: 210,
+      cellDataType: false,
       filter: 'agDateColumnFilter',
       filterValueGetter: (parameters) =>
         parameters.data ? new Date(parameters.data.createdAtUtc) : null,
@@ -60,6 +68,7 @@ export class NotificationInbox {
       field: 'readAtUtc',
       headerName: 'State',
       minWidth: 110,
+      filter: 'agTextColumnFilter',
       valueFormatter: stateText,
       filterValueGetter: (parameters) => (parameters.data?.readAtUtc ? 'Read' : 'Unread'),
     },

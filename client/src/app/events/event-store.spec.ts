@@ -40,6 +40,16 @@ describe('role-aware event state', () => {
       .expectOne((request) => request.url.endsWith('/summary'))
       .flush({ total, asOfUtc: '2026-11-27T10:00:00Z' });
   }
+  it('loads every state in the server default order until the form narrows the request', () => {
+    store.refresh();
+    const page = http.expectOne((request) => request.url.endsWith('/events'));
+    const summary = http.expectOne((request) => request.url.endsWith('/summary'));
+    expect(page.request.params.has('Status')).toBe(false);
+    expect(page.request.params.has('Sort')).toBe(false);
+    expect(summary.request.params.has('Status')).toBe(false);
+    page.flush({ items: [], total: 0, skip: 0, take: 25 });
+    summary.flush({ total: 0, asOfUtc: '2026-11-27T10:00:00Z' });
+  });
   it('cancels older pages and refreshes server aggregates using identical filters', () => {
     store.refresh();
     const stale = http.match(() => true);

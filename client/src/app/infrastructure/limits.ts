@@ -5,6 +5,7 @@
  */
 export const limits = {
   pageSize: 25,
+  maxPageSize: 100,
   titleLength: 200,
   typeLength: 64,
   commentLength: 2000,
