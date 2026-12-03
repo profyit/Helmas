@@ -558,8 +558,8 @@ the real Backend; source tests call the real Agent.
 Authentication browser checks require `DEMO_DISPATCHER_EMAIL` and `DEMO_DISPATCHER_PASSWORD` in the
 test process environment. On Node 24, set `$env:NODE_OPTIONS='--use-system-ca'` to let Playwright's
 Node-side fault-injection requests use the already-approved Windows root CA. Certificate validation
-stays enabled. Run `npm run test:browser --prefix client -- --workers=1`. Authentication tests
-disable traces/screenshots/video to avoid retaining credential exchanges.
+stays enabled. Run `npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1`.
+Authentication tests disable traces/screenshots/video to avoid retaining credential exchanges.
 
 ## Application updates and caching
 
@@ -684,6 +684,56 @@ were closed. Fully exited browser push is environment-dependent and is not unive
 Recorded outcomes belong to
 [notification verification](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
 
+### Fully exited Edge acceptance on Windows
+
+Run the separate, interactive scenario against the existing production stack:
+
+```powershell
+npm run test:browser --prefix client -- closed-browser-push.spec.ts --workers=1
+```
+
+Supply the same demo dispatcher/source process environment and trusted Node CA as the provider tests
+above. Save work and exit every Edge window and its tray/background session first. The test checks
+all `msedge` processes and fails before enrollment if any remain; it never force-kills an unrelated
+browser or changes Windows/Edge policy. Do not run another Edge-based suite concurrently.
+
+The test launches a headed, isolated profile retained under
+`artifacts/closed-browser-push/edge-profile`. In that foreground window, click **Enable push for
+this session** yourself, then allow notifications through the real Edge site permission prompt; a
+DevTools permission override is deliberately not used. The profile can contain
+authentication/subscription state and must remain ignored and local. The test retains the profile
+between runs, while disabling only its own server-side subscription during cleanup.
+
+After enrollment it closes its browser normally, verifies zero Edge processes again, and submits a
+fresh source event through an independent HTTP client. That client keeps the human bearer token only
+in memory, queries the correlated event/inbox item without ACKing it, and never opens a page while
+waiting for receipt. The emitted evidence contains public IDs, timestamps, browser/Windows metadata
+and process counts, not credentials, endpoint capabilities or tokens.
+
+There are two explicit human observation gates. The console prints a unique `Set-Content` command
+for each; run it from another PowerShell terminal only after the stated observation:
+
+1. See the **new Windows notification** while no Edge window was manually reopened. Confirm receipt
+   using the first command. A provider acceptance or an old notification is insufficient.
+2. Click that actual notification, sign in if requested, and reach the notification inbox. Confirm
+   using the second command. The test then requires the correlated inbox ACK and authorized event
+   read to succeed.
+
+Each confirmation has a bounded wait and a fresh run identifier; elapsed time, old files or the
+test's own HTTP reads cannot satisfy it. Windows may wake a background handler after dispatch; zero
+processes is asserted before dispatch, not throughout notification handling. The test itself never
+reopens the browser. A click-opened window is left for the user to close normally afterward.
+
+This case is tagged `@provider`, `@closed-browser` and `@manual`, so the existing deterministic CI
+exclusion for `@provider` also excludes it. Playwright attaches `closed-browser-evidence`, including
+which manual gates actually completed. A failure or an unperformed gate must not be recorded as
+closed-browser acceptance. Current app policy also requires an unrevoked eligible session, with a
+seven-day absolute lifetime; the provider TTL is five minutes. Longer absence is a separate policy
+decision. See Microsoft's
+[closed-Edge notification support](https://blogs.windows.com/msedgedev/2020/11/16/improving-notifications-badging-microsoft-edge/)
+and
+[Windows versus built-in WNS client policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/ForceBuiltInPushMessagingClient).
+
 ## Frontend theme, focus and integration checks
 
 The toolbar's **Dark theme** toggle switches Material and the Community grid through their native
@@ -709,7 +759,8 @@ can still exist elsewhere.
 The dispatcher's separate **Assigned technician** form changes the server query and resets paging.
 Its twelve statistic cards below the grid count the full server-side result for that technician
 selection, independently of local column filters. Applying a grid title/state filter therefore does
-not narrow the cards. List and summary are separate requests and may observe concurrent changes.
+not narrow the cards. The technician page shows the same twelve cards over its own assigned events.
+List and summary are separate requests and may observe concurrent changes.
 
 State and priority render through client label mappings while their contracts remain numeric. Both
 grids show occurrence time; the dispatcher adds received time and assignee, and the technician adds

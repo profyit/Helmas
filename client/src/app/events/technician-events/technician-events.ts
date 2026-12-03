@@ -8,6 +8,7 @@ import {
   eventRowId,
   updatedAtColumn,
 } from '@app/events/event-grid';
+import { EventMetrics } from '@app/events/event-metrics/event-metrics';
 import { EventStore } from '@app/events/event-store';
 import { AgGridAngular } from 'ag-grid-angular';
 import type {
@@ -20,7 +21,7 @@ import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
 
 @Component({
   selector: 'app-technician-events',
-  imports: [AgGridAngular, MatButtonModule],
+  imports: [AgGridAngular, EventMetrics, MatButtonModule],
   providers: [EventStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './technician-events.html',

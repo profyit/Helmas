@@ -56,6 +56,40 @@ new application build, test run, database failure exercise or delivery demonstra
 
 ## 1. Scope, decisions and guardrails
 
+### Fully exited Edge acceptance — 3 December 2026
+
+**Status: test implemented; closed-browser receipt/click acceptance remains pending.**
+
+The separate [closed-browser test](client/e2e/closed-browser-push.spec.ts) uses a retained isolated
+profile, real foreground permission setup, process inventory before launch and before source
+dispatch, a fresh event identity, and explicit human Windows-toast/click confirmations. Only after
+those confirmations does it require the correlated inbox ACK and an authorized event read. The
+existing [closed-tab provider test](client/e2e/notifications.spec.ts) keeps its distinct evidence
+scope; shared login/source helpers were moved without changing their behavior.
+
+The user closed Edge normally and process inspection confirmed **zero Edge processes and windows**.
+Three desktop attempts reached the real permission/enrollment setup but could not proceed:
+notification permission remained `default`, and no Backend subscription enrollment was observed. The
+final attempt waited for the foreground user gesture rather than making the click through
+automation. No fresh source event, Windows receipt or physical-click gate was reached in these
+attempts. These are failed/pending acceptance attempts, not successful delivery evidence.
+
+Strict lint/type checks and client unit/component tests passed during implementation; the client
+suite reported **48 tests across 17 files**. Test discovery includes the new manual case and the
+three existing notification cases. The
+[README procedure](README.md#fully-exited-edge-acceptance-on-windows) describes how to perform the
+remaining permission and human-observation steps. Runtime push policy, the five-minute TTL, session
+eligibility, browser/system settings and user data were not changed.
+
+The existing real-provider closed-tab case was rerun separately with the extracted helpers:
+`notifications.spec.ts --grep '@provider' --workers=1` passed **1 test**. It still keeps a blank
+Edge tab alive, so this verifies transport/helper regression only and does not close the fully
+exited-browser acceptance gap.
+
+The retained profile remains ignored/local. Final test metadata uses Playwright's normal output
+directory and excludes bearer tokens, credentials and endpoint capabilities. No force-kill,
+background-mode policy change, commit or deployment was performed.
+
 Post-implementation follow-up: [quality review — four deferred findings](docs/QUALITY_REVIEW.md).
 These findings remain open for a later fix pass; prior phase results are historical evidence.
 

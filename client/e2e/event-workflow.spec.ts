@@ -251,6 +251,8 @@ test('request withdrawal, rejection, approval and cancellation reconcile both av
     await expect(firstRow).toHaveCount(0);
     await first.page.getByRole('link', { name: 'My events', exact: true }).click();
     await expect(first.page.getByRole('gridcell', { name: title, exact: true })).toBeVisible();
+    // Totals are not dispatcher-only: the technician's cards aggregate their own assignments.
+    await expect(first.page.getByRole('region', { name: 'Event totals' })).toBeVisible();
     await dispatcher.page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await dispatcher.page
       .getByRole('dialog')

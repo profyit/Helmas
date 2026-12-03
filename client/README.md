@@ -121,16 +121,16 @@ mounted.
 
 ### Event paging and local grid filters
 
-`EventStore` owns the server page, server total and dispatcher summary. It starts with an empty
-server filter, loading all states in the server's newest-first order. The dispatcher technician
-selector changes the server query and resets `skip`; the technician receives only authorized
-assignments from the Backend.
+`EventStore` owns the server page, server total and summary. It starts with an empty server filter,
+loading all states in the server's newest-first order. The dispatcher technician selector changes
+the server query and resets `skip`; the technician receives only authorized assignments from the
+Backend.
 
 `event-grid.ts` owns shared columns and native Community filters. Sorting and floating-column
 filters operate on rows already loaded into AG Grid. They do not issue new HTTP queries or narrow
-dispatcher summary cards. Cards cover the full server-filtered set, and list/summary requests are
-not one atomic snapshot. An empty local filter result is therefore not proof that no matching event
-exists on another server page.
+the summary cards. Cards cover the full server-filtered set, and list/summary requests are not one
+atomic snapshot. An empty local filter result is therefore not proof that no matching event exists
+on another server page.
 
 [![Server pages and local grid filters](../docs/diagrams/client/grid-filter-boundaries.svg)](../docs/diagrams/client/grid-filter-boundaries.svg)
 
@@ -141,7 +141,7 @@ exists on another server page.
 flowchart TB
     Selection[Dispatcher technician selection or page change] --> Query[EventStore server query]
     Query --> Page[Authorized event page and server total]
-    Query --> Totals[Dispatcher full-set summary]
+    Query --> Totals[Role-scoped full-set summary]
     Page --> Grid[AG Grid loaded rows]
     Column[Column filter or local sort] --> Grid
     Grid --> Visible[Visible subset of this page]
@@ -177,14 +177,14 @@ checks, use the root guide.
 
 ## Verification
 
-| Command                               | Responsibility                                         |
-| ------------------------------------- | ------------------------------------------------------ |
-| `npm run lint`                        | Strict TypeScript/template/tooling lint, zero warnings |
-| `npm run typecheck`                   | Angular template and tooling compilation checks        |
-| `npm test`                            | CLI unit-test builder / Vitest, without watch mode     |
-| `npm run build`                       | Production build and configured bundle/style budgets   |
-| `npm run verify`                      | All four checks above in order                         |
-| `npm run test:browser -- --workers=1` | Playwright against a running production stack          |
+| Command                                                         | Responsibility                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `npm run lint`                                                  | Strict TypeScript/template/tooling lint, zero warnings             |
+| `npm run typecheck`                                             | Angular template and tooling compilation checks                    |
+| `npm test`                                                      | CLI unit-test builder / Vitest, without watch mode                 |
+| `npm run build`                                                 | Production build and configured bundle/style budgets               |
+| `npm run verify`                                                | All four checks above in order                                     |
+| `npm run test:browser -- --grep-invert '@provider' --workers=1` | Deterministic Playwright checks against a running production stack |
 
 Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
 [playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured `ng e2e`
@@ -225,6 +225,11 @@ Enable push through an explicit user gesture and keep provider checks separate f
 browser tests. A live inbox ACK can suppress push fallback; a provider receipt does not prove an OS
 toast. Follow the [push procedure](../README.md#browser-push-and-presence) for OS permission and
 physical-click checks.
+
+The separate [fully exited Edge scenario](../README.md#fully-exited-edge-acceptance-on-windows) is
+tagged `@provider @closed-browser @manual`. Select `closed-browser-push.spec.ts` explicitly; it
+requires foreground user permission setup and human receipt/click confirmations. It is not part of
+the deterministic command above. A pending or failed manual gate is not delivery acceptance.
 
 ## Diagnosing common problems
 

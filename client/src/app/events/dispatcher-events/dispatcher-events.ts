@@ -1,11 +1,9 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import { AssignmentsService } from '@app/api/generated/api/assignments.service';
 import type { EventSummary } from '@app/api/generated/model/eventSummary';
-import type { SummaryCounts } from '@app/api/generated/model/summaryCounts';
 import { EventFilters } from '@app/events/event-filters/event-filters';
 import {
   assignedTechnicianColumn,
@@ -14,37 +12,16 @@ import {
   eventRowId,
   receivedAtColumn,
 } from '@app/events/event-grid';
+import { EventMetrics } from '@app/events/event-metrics/event-metrics';
 import { EventStore } from '@app/events/event-store';
 import { limits } from '@app/infrastructure/limits';
 import { AgGridAngular } from 'ag-grid-angular';
 import type { CellKeyDownEvent, ColDef, FullWidthCellKeyDownEvent, GridApi, GridReadyEvent } from 'ag-grid-community';
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community';
 
-/** One bordered statistic card shown below the grid; `icon` names a sprite symbol. */
-interface MetricCard {
-  readonly label: string;
-  readonly value: number;
-  readonly icon: string;
-}
-
-const metricCards = (summary: SummaryCounts): MetricCard[] => [
-  { label: 'Total', value: summary.total, icon: 'metric-total' },
-  { label: 'Active', value: summary.active, icon: 'metric-active' },
-  { label: 'New', value: summary.new, icon: 'metric-new' },
-  { label: 'Assigned', value: summary.assigned, icon: 'metric-assigned' },
-  { label: 'In progress', value: summary.inProgress, icon: 'metric-progress' },
-  { label: 'Waiting', value: summary.waiting, icon: 'metric-waiting' },
-  { label: 'Closed', value: summary.closed, icon: 'metric-closed' },
-  { label: 'Cancelled', value: summary.cancelled, icon: 'metric-cancelled' },
-  { label: 'Low', value: summary.low, icon: 'metric-low' },
-  { label: 'Normal', value: summary.normal, icon: 'metric-normal' },
-  { label: 'High', value: summary.high, icon: 'metric-high' },
-  { label: 'Critical', value: summary.critical, icon: 'metric-critical' },
-];
-
 @Component({
   selector: 'app-dispatcher-events',
-  imports: [AgGridAngular, MatButtonModule, DatePipe, EventFilters],
+  imports: [AgGridAngular, EventFilters, EventMetrics, MatButtonModule],
   providers: [EventStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dispatcher-events.html',
@@ -63,10 +40,6 @@ export class DispatcherEvents {
     receivedAtColumn,
     assignedTechnicianColumn((id) => this.technicianNames().get(id) ?? id),
   );
-  protected readonly metrics = computed(() => {
-    const summary = this.store.summary();
-    return summary === null ? [] : metricCards(summary);
-  });
   protected readonly rowId = eventRowId;
   constructor() {
     this.store.refresh();

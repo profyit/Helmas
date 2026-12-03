@@ -285,7 +285,7 @@ generated client operations.
 | ------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
 | `POST /api/v1/ingestion/events`; gRPC `Ingestion.SubmitEvent` | Agent scope/source grant     | Durable normalized ingestion                                |
 | `GET /api/v1/events`                                          | Role-filtered human          | Bounded list                                                |
-| `GET /api/v1/events/summary`                                  | Dispatcher                   | Full filtered-set totals                                    |
+| `GET /api/v1/events/summary`                                  | Role-filtered human          | Full filtered-set totals                                    |
 | `GET /api/v1/events/{id}`, `/history`, `/comments`            | Current resource access      | Detail, audit and comments                                  |
 | `POST /api/v1/events/{id}/commands`                           | Role/resource/command policy | Typed versioned mutation                                    |
 | `GET /api/v1/available-events`                                | Technician                   | Minimal unassigned summaries                                |
@@ -1009,6 +1009,14 @@ private bodies, token query strings and push endpoints are excluded from logs.
 
 ## 8. Notification architecture
 
+The [fully exited Edge acceptance procedure](README.md#fully-exited-edge-acceptance-on-windows) uses
+a retained isolated profile, real browser permission, native Windows process inventory and two
+explicit human observation gates. Playwright cannot inspect a Windows toast after its browser has
+exited; the test therefore separates automated process/inbox assertions from human receipt and
+physical-click evidence. Native process inspection is scoped to test preconditions; it introduces no
+application endpoint, custom runner or OS-policy modification. Closing Edge does not revoke a valid
+push binding; explicit logout, expiry, disablement and other eligibility rules still apply.
+
 ### Durable intent and audiences
 
 Business transactions create personal inbox items and separate live invalidations. The inbox
@@ -1141,7 +1149,7 @@ remote revocation as unconfirmed.
 | Area        | Experience                                               | Data boundary                          |
 | ----------- | -------------------------------------------------------- | -------------------------------------- |
 | Dispatcher  | Grid, totals, filters, assignment, requests and presence | Dispatcher queries/commands            |
-| Technician  | Own work/cards, available summaries and requests         | Assignment plus minimal available data |
+| Technician  | Own grid/totals, available summaries and requests        | Assignment plus minimal available data |
 | Detail      | History, comments and allowed actions                    | Rechecked event access                 |
 | Inbox       | Notices, read markers and safe links                     | Current recipient                      |
 | Preferences | Browser enable/disable and metadata                      | Current owner/session                  |
@@ -1192,9 +1200,10 @@ trigger via Material `beforeClosed` before restoration. Mobile views use bounded
 
 Event lists fetch bounded server pages with all states included by default. AG Grid column
 filtering/sorting operates only on the loaded page. The dispatcher technician selector changes the
-server query and full-set summary; local grid filters do not change the twelve summary cards.
-Separate list/summary reads can observe concurrent changes. Technician presence/workload counts have
-their own page, with individual assignments inspected through the dispatcher event filter.
+server query and full-set summary; local grid filters do not change the twelve summary cards. Both
+role pages render those cards over their own authorized scope. Separate list/summary reads can
+observe concurrent changes. Technician presence/workload counts have their own page, with individual
+assignments inspected through the dispatcher event filter.
 
 OAuth setup and session initialization are memoized across the shell and guards, preserving
 discovery endpoints for renewal. The authenticated session owns the live connection even outside

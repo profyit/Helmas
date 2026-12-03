@@ -1,16 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideApi } from '@app/api/generated/provide-api';
 import { EventPriority } from '@app/api/generated/model/eventPriority';
-import { AuthService } from '@app/authentication/auth.service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { EventConnection } from './event-connection';
 import { EventStore } from './event-store';
 
-describe('role-aware event state', () => {
+describe('shared event state', () => {
   const changes = new Subject<void>();
   const ended = new Subject<void>();
   let http: HttpTestingController;
@@ -23,7 +21,6 @@ describe('role-aware event state', () => {
         provideApi('https://api.tests.localhost'),
         EventStore,
         { provide: EventConnection, useValue: { changes, ended } },
-        { provide: AuthService, useValue: { roles: signal(['Dispatcher']) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
