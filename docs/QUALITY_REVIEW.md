@@ -574,3 +574,111 @@ were rendered in headless Edge and visually inspected; preview captures remain i
 All 211 local links in the touched documentation resolved, Markdown formatting passed and
 `git diff --check` passed. Final dialog tests use typed native MatDialogConfig instances and pass
 the existing strict ESLint rules without suppressions.
+
+## CRAP hotspot test improvements — 4 December 2026
+
+Run ID: `crap-hotspots-20261204`; source revision `71343da`, plus the four new test files and
+this task's dated evidence records. Application source, coverage exclusions, thresholds and existing
+test classifications were unchanged. CRAP is a metric on application methods here; test source is
+excluded from the application report. The review distinguished missing scenario coverage from high
+cyclomatic complexity before adding cases.
+
+Added **42 cases**: 15 unit, 19 component and 8 SQL integration. All **541 .NET cases** passed with
+zero failures/skips in a fresh five-type run. The standard build and scoped `dotnet format
+--verify-no-changes` checks passed with no warnings/errors. An initial build rejected formatting in
+the new REST test; the native formatter corrected it before the successful build and test runs.
+
+| Test type          | Passed | Line coverage | Branch coverage |
+| ------------------ | -----: | ------------: | --------------: |
+| Unit               |    241 |         27.0% |           29.6% |
+| Component          |    128 |         37.1% |           39.2% |
+| SQLite persistence |     16 |         10.5% |            5.1% |
+| Compatibility      |     14 |            0% |              0% |
+| Integration        |    142 |         80.3% |           64.3% |
+| Combined .NET      |    541 |         95.7% |           87.8% |
+
+Combined coverage is the native union of this run's five explicit inputs: 3538/3696 lines and
+1730/1969 branches, up from the previous 95.0%/86.6%. Per-type figures use their own collector
+branch records and must not be summed/averaged. Compatibility still exercises dependency APIs
+rather than handwritten application source. No Angular source changed and its tests/coverage were
+not rerun or merged into this report.
+
+### Improved method evidence
+
+| Method                                                  | Previous CRAP | Current CRAP | Current lines / branches | Cyclomatic complexity |
+| ------------------------------------------------------- | ------------: | -----------: | ------------------------ | --------------------: |
+| PushEndpointPolicy.ConnectAsync (DNS endpoint overload) |            48 |           14 | 66.67% / 80%             |                    10 |
+| WorkflowEndpoints.ExecuteAsync                          |            34 |           12 | 100% / 100%              |                    12 |
+| FieldEvent.RecordRequest                                |            27 |           22 | 100% / 100%              |                    22 |
+| RestEventTransport.DeliverAsync                         |            49 |           48 | 96.43% / 95.83%          |                    48 |
+
+The previous method values come from `missing-tests-20261204200218Z/Combined/report`; the current
+values come from this run's combined report. The table identifies actual method drill-down values,
+not assembly percentages. Some CRAP scores round to the complexity floor before every line/branch
+is covered; the table keeps those coverage limits visible.
+
+### Scenario and assertion review
+
+- `RestDeliveryBoundaryTests` exercises the real production transport and its configured HTTP/auth
+  pipeline. Null/malformed receipts, empty event IDs, wrong message IDs, missing time and unknown
+  disposition remain retryable despite HTTP success. Assertions include result/error/delay and the
+  absence of inline retries. A 401 followed by an independently constructed already-accepted receipt
+  proves refreshed credentials carry exactly the original envelope and complete delivery after two
+  calls. HTTP-date Retry-After uses a fixed clock with an explicit 37-second expectation; past/zero/
+  missing hints produce no nonpositive delay. Caller cancellation reaches HTTP and propagates after
+  one attempt instead of being acknowledged or converted to ordinary retry work.
+- `PushConnectionBoundaryTests` exercises the real URI/DNS/public-address/connection policy with
+  only DNS as the controlled boundary. Untrusted host/port combinations must fail before DNS.
+  Empty or mixed private/public answers are rejected in either address order, preventing fallback
+  to an apparently safe address after detecting rebinding. DNS socket failure rejects enrollment;
+  cancellation propagates. A pre-cancelled public-address connection reaches the socket boundary
+  without network I/O and verifies cancellation rather than requiring a real provider connection.
+- `WorkflowHttpBoundaryTests` uses real ASP.NET routing, human tokens, authorization, command
+  validation/services and SQL. Invalid input, missing/hidden resources, forbidden technician
+  operations, stale versions and invalid transitions return exact HTTP/problem codes. The tests
+  re-read SQL and assert unchanged revision/rowversion/history plus no comment or replay receipt.
+  Successful HTTP replay returns one identical response and commits exactly one comment, audit
+  addition and operation receipt. A newly created enabled user with no business role obtains a real
+  human token and receives 403 with no comment; existing fixture users/roles are preserved.
+- `RequestAuditBoundaryTests` covers all four request actions, permitted roles and required states.
+  It verifies one human-stamped entry with the explicit history ID, actor, event and timestamp,
+  preserved lifecycle/assignee and one revision increment. Wrong roles, disabled actors, unknown
+  actions and invalid lifecycle states throw the specified error while preserving history/revision.
+
+These tests run real application owners; expected responses are not generated by the production
+mapping under test. External HTTP/DNS responses are controlled, not claims of successful provider
+interoperability. The review checked meaningful outcomes and negative side effects; mutation testing
+was not performed. No compiler/lint/analyzer suppressions or production-only test hooks were added.
+
+### Remaining complexity and acceptance limits
+
+AuthenticationOptionsValidator.Validate (CRAP/complexity 60), DeliveryOptionsValidator.Validate (58)
+and BackendOptionsValidator.Validate (46) already have 100% line and branch coverage. Their scores
+cannot fall through more coverage alone. WorkflowNotifications.AddAsync remains CRAP/complexity 56
+with 100% lines and 94.64% branches. Refactoring these responsibilities is separate application work;
+this test improvement does not disguise them by splitting methods or changing the report filters.
+
+Push connection success, real socket failures/failover and NetworkStream ownership after a successful
+public-provider connection remain unverified here. The policy was not weakened to allow loopback
+addresses for metric gains. REST's exhausted-authentication-budget guard remains unexecuted because
+the current two-attempt loop returns on the second response; no artificial test changes production
+constants to force that defensive guard. Other previously recorded uncovered paths remain outside
+these four targeted methods. Browser QA, actual push-provider/Windows delivery and hosted CI were
+not run.
+
+### Execution and report ownership
+
+Commands: `dotnet build FieldEventManagement.slnx --no-restore`, targeted new-class `dotnet test`
+checks, the five native `TestType` selectors with `.runsettings`/TRX, scoped native formatting
+verification and pinned `dotnet reportgenerator` for each group and the same-run union. The existing
+trusted SQL/HTTP stack was reused; SQL fixtures created/removed only their unique test databases.
+No shared services/storage were restarted or reset and no credentials were printed.
+
+Generated HTML, badges, coverage-history SVG, Markdown and JSON stay under
+`tests/TestResults/coverage/crap-hotspots-20261204/<group>/report/`. Native logs, input coverage,
+TRX, revision/dirty snapshots and visual previews remain in this ignored test-owned run directory.
+
+All six report groups contain their expected HTML, SVG badges/history and JSON/Markdown summaries;
+all 378 generated SVG files parsed. The current combined HTML summary and hotspot table were
+rendered in headless Edge and visually inspected. Markdown
+formatting and `git diff --check` passed. Generated previews remain in the ignored run directory.
