@@ -3,6 +3,20 @@
 Read [AGENTS.md](../../AGENTS.md), relevant application design and
 [Angular standards](../knowledge/standards/angular-standards.md).
 
+## Applicable reusable skills
+
+- [helmas-api-contract](../../.agents/skills/helmas-api-contract/SKILL.md): inspect generated API
+  types, numeric labels and their actual consumers.
+- [helmas-durable-flow](../../.agents/skills/helmas-durable-flow/SKILL.md): trace uncertain commands,
+  stable operation identity and reviewed dialog versions/lifetimes.
+- [helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md): inspect permission,
+  enrollment, live ACK and notification-click navigation.
+- [helmas-playwright-qa](../../.agents/skills/helmas-playwright-qa/SKILL.md): select browser evidence
+  for a user journey when test execution is part of the authorized task.
+
+Apply analysis steps during review; do not regenerate files or launch browser/provider scenarios
+from a review-only request. Use the existing QA plan for test groups rather than inventing a suite.
+
 ## Review checklist
 
 - Check feature ownership, component responsibility and explicit API/state owners.

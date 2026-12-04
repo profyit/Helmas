@@ -3,6 +3,22 @@
 Read [AGENTS.md](../../AGENTS.md), relevant application design and
 [.NET standards](../knowledge/standards/dotnet-standards.md).
 
+## Applicable reusable skills
+
+Use the matching skill's analysis steps within this review's scope:
+
+- [helmas-api-contract](../../.agents/skills/helmas-api-contract/SKILL.md) for REST/OpenAPI,
+  numeric-enum and Angular consumer compatibility.
+- [helmas-ef-change](../../.agents/skills/helmas-ef-change/SKILL.md) for model/snapshot/migration,
+  lookup, index and provider-boundary changes.
+- [helmas-durable-flow](../../.agents/skills/helmas-durable-flow/SKILL.md) for receipt replay,
+  queue leases, transaction ownership and worker recovery.
+- [helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md) for session
+  eligibility, ACK/fallback and provider-delivery boundaries.
+
+Keep review read-only. Implementation and live diagnostic steps require the corresponding task
+authorization; loading a skill does not expand this guide into an implementation task.
+
 ## Review checklist
 
 - Check responsibility ownership, dependency direction and the simplest adequate boundary; avoid

@@ -11,6 +11,19 @@ Create or maintain an executable application test plan. Read [AGENTS.md](../../A
 Use [QA_TEST_PLAN.md](../../docs/QA_TEST_PLAN.md) as the canonical coverage and run-plan owner;
 requirements and behavior remain owned by the assignment, architecture and implementation plan.
 
+## Applicable reusable skills
+
+- Read [helmas-playwright-qa](../../.agents/skills/helmas-playwright-qa/SKILL.md) for target/build
+  prerequisites, test-group selection and the execution handoff. Use planning portions only;
+  this profile has no execution tools and does not run its commands.
+- Read [helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md) when planning
+  provider/manual notification cases so permission, enrollment, browser and human-observation gates
+  stay distinct. Do not perform those diagnostic actions during planning.
+
+Keep cases in the canonical QA plan. Include the selected skill in a ready-to-run tester handoff,
+for example: `Use $helmas-playwright-qa to execute QA-01 and QA-02 on the stated target; report bugs.`
+Preparing the handoff does not invoke another agent.
+
 ## Scope and method
 
 1. Unless the user narrows the task, cover the whole application: public bootstrap/hosting,

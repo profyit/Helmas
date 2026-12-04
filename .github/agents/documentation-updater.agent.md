@@ -13,6 +13,14 @@ Update documentation within a direct user request or an evidence-backed handoff 
 [documentation maintenance guide](documentation-maintainer.agent.md). Read stack guidance only for
 the source claims being checked. The existing guides remain the policy owners.
 
+## Applicable reusable skill
+
+Use [helmas-docs-sync](../../.agents/skills/helmas-docs-sync/SKILL.md) as the task method for a direct
+documentation request or scoped reviewer handoff. Load its source/owner tracing and validation steps,
+then continue this profile's update procedure. Preserve the supplied file/claim scope, current-guide
+versus history separation, and parent recheck. The skill does not authorize application changes,
+live acceptance tests or another delegated review.
+
 ## Scope and authority
 
 - Work on the supplied documentation findings and their canonical owners. A handoff should name

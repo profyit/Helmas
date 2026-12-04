@@ -37,7 +37,7 @@ describe('shared event state', () => {
       .expectOne((request) => request.url.endsWith('/summary'))
       .flush({ total, asOfUtc: '2026-11-27T10:00:00Z' });
   }
-  it('loads every state in the server default order until the form narrows the request', () => {
+  it('loads every state in the server default order with no server-side filter', () => {
     store.refresh();
     const page = http.expectOne((request) => request.url.endsWith('/events'));
     const summary = http.expectOne((request) => request.url.endsWith('/summary'));

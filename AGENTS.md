@@ -129,6 +129,12 @@ Invoke one with `$skill-name` or let a supporting host select it from its task d
 supply repeatable task methods; existing agent profiles and canonical guides retain their roles and
 policy ownership. Loading a skill does not launch a subagent or expand the user's authorized scope.
 
+Agent profiles link skills at the tasks where they apply. Load only the matching skill and continue
+the profile's procedure within its role and available tools. Reviewers use analysis steps without
+regenerating contracts, creating migrations or running mutating workflows; planners use planning
+steps without executing tests. Preserve explicit review-only/no-edits requests. Treat profile/skill
+cross-links as references rather than instructions to recursively reload the same documents.
+
 | Skill                                                                      | Use when                                                                           |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | [helmas-docs-sync](.agents/skills/helmas-docs-sync/SKILL.md)               | Synchronize current Markdown/Mermaid/SVG or audit misplaced fix history            |

@@ -156,6 +156,14 @@ authoring/structural validation, not an independent agent execution of each work
 Python lacked PyYAML, so the validator dependency was installed only under ignored
 `artifacts/skill-validation/python`; application manifests and global Python packages were unchanged.
 
+Skill-to-agent integration: all eight `.github/agents/*.agent.md` profiles now link only relevant
+skills at their task boundaries. Review roles use analysis portions, QA Planner uses planning and
+tester handoff portions, and documentation/testing roles use the corresponding authorized workflow.
+AGENTS.md explains role precedence and non-recursive references. All 92 local links across the eight
+profiles and AGENTS.md passed; selectable-profile YAML, tool lists and the updater delegation
+allowlist are unchanged. Prettier and Git whitespace checks passed. No agents or live workflows were
+launched to make these instruction changes.
+
 ### Offline bonus documentation — 3 December 2026
 
 **Status: theoretical design expanded; offline runtime remains unimplemented.**

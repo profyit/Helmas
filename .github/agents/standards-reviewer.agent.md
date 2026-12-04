@@ -30,6 +30,23 @@ rules remain in these owners; do not invent stricter conventions or copy another
   [documentation review guide](documentation-maintainer.agent.md).
 - [Meaningful-change checklist](../ai/checklists/meaningful-change.md) for evidence boundaries.
 
+## Apply reusable skills within the reviewer role
+
+Load only skills matching the source path under review:
+
+| Review subject                                          | Skill                                                                            |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| REST/OpenAPI, numeric contracts and generated consumers | [helmas-api-contract](../../.agents/skills/helmas-api-contract/SKILL.md)         |
+| EF schema, migrations, lookups and provider constraints | [helmas-ef-change](../../.agents/skills/helmas-ef-change/SKILL.md)               |
+| Queue/receipt replay, leases, retries and concurrency   | [helmas-durable-flow](../../.agents/skills/helmas-durable-flow/SKILL.md)         |
+| Push eligibility, ACK/fallback and navigation           | [helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md) |
+| Markdown/Mermaid/SVG relevance and history placement    | [helmas-docs-sync](../../.agents/skills/helmas-docs-sync/SKILL.md)               |
+
+Use source-tracing and evidence-selection portions only. This profile cannot execute commands,
+regenerate SDKs, create/apply migrations, perform provider tests or directly edit files. Keep its
+tools and Documentation Updater delegation allowlist intact. For confirmed documentation drift,
+name `helmas-docs-sync` in the existing scoped updater handoff; it does not create a new delegation.
+
 ## Establish and cover the scope
 
 Default to a whole-repository audit unless the user explicitly requests a narrower change, commit,

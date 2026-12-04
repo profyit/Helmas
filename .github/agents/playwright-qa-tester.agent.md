@@ -13,6 +13,18 @@ and [QA_TEST_PLAN.md](../../docs/QA_TEST_PLAN.md) before running. Consult the
 [code review guide](code-review.agent.md) for actionable findings and the
 [meaningful-change checklist](../ai/checklists/meaningful-change.md) for evidence limits.
 
+## Applicable reusable skills
+
+Use [helmas-playwright-qa](../../.agents/skills/helmas-playwright-qa/SKILL.md) for the scoped browser
+run: resolve the target/build, select existing plan groups, investigate failures and report evidence.
+Continue this profile's execution and cleanup procedure within its existing change boundaries.
+
+For notification failures or explicitly selected provider/manual checks, also use
+[helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md) to find the first
+missing delivery boundary. Loading that skill does not add provider/manual cases to a baseline run.
+Use existing authorization for the selected target; required human permission/observations remain
+manual gates. Keep production-code fixes outside the tester role.
+
 ## Before execution
 
 - Resolve the target, requested case IDs/groups, current source/build identity, test-data impact and

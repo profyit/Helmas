@@ -3,6 +3,13 @@
 Read [AGENTS.md](../../AGENTS.md) and
 [documentation management](../knowledge/documentation-management.md).
 
+## Applicable reusable skill
+
+Use [helmas-docs-sync](../../.agents/skills/helmas-docs-sync/SKILL.md) for source-to-guide tracing,
+history ownership, Mermaid/SVG synchronization and document validation. During a review-only task,
+use its inspection steps and report drift. During an authorized documentation update, apply its
+editing/rendering steps within the named owners. Continue this guide's checks after loading it.
+
 ## Required checks
 
 - Identify the canonical owner before editing. Compare claims with current source, configuration,

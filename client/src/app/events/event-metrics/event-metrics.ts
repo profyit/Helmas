@@ -35,8 +35,6 @@ const metricCards = (summary: SummaryCounts): MetricCard[] => [
 export class EventMetrics {
   /** Totals to render; no snapshot (a failed or not yet started read) renders no region. */
   readonly summary = input<SummaryCounts | null>(null);
-  /** Opening words of the as-of note: the dispatcher page names its filter form. */
-  readonly scopeNote = input('Totals');
   protected readonly metrics = computed(() => {
     const summary = this.summary();
     return summary === null ? [] : metricCards(summary);

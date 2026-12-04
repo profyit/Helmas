@@ -4,6 +4,19 @@ Read [AGENTS.md](../../AGENTS.md), applicable stack standards and
 [clean-code standards](../knowledge/standards/clean-code-standards.md). Search
 [error memory](../memory/errors.md) for relevant confirmed lessons.
 
+## Applicable reusable skills
+
+Select by the changed behavior: [helmas-api-contract](../../.agents/skills/helmas-api-contract/SKILL.md)
+for emitted/generated contracts, [helmas-ef-change](../../.agents/skills/helmas-ef-change/SKILL.md)
+for schema/provider changes, and [helmas-durable-flow](../../.agents/skills/helmas-durable-flow/SKILL.md)
+for retries, concurrency and uncertain outcomes. Use
+[helmas-push-diagnostics](../../.agents/skills/helmas-push-diagnostics/SKILL.md) when the finding
+concerns notification permission, eligibility, delivery or navigation.
+
+Use their tracing/evidence steps to substantiate findings. Keep this review's read-only boundary;
+skill implementation, generation and live test steps apply only when separately within the user's
+requested scope. Report documentation drift for its owning maintenance workflow.
+
 ## Required checks
 
 - Review correctness and authorized scope before style. Trace concrete inputs, trust boundaries,
