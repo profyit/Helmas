@@ -271,7 +271,7 @@ test(
               await toggle.click();
               await expect(
                 probe.getByRole('region', { name: 'Browser push settings' }),
-              ).toContainText('Push disabled');
+              ).toContainText('Push is disabled for this browser and session.');
             }
           }
           await probe.evaluate(async () => {

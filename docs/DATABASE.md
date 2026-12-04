@@ -70,8 +70,8 @@ There are also two different meanings of **role**:
 | OAuth machine principal    | A registered Agent client with ingestion permissions and enabled source grants; it is not a human technician                                                                                                                                                                              |
 | Database login/permissions | Infrastructure access to SQL Server. The local demo uses its configured SQL login; application roles do not create matching SQL logins. Least-privilege runtime and separate migration identities are production operating requirements, not an implemented per-user database-login model |
 
-The existing [business relationship illustration](diagrams/architecture/business-data-model.svg) and
-[Agent schema illustration](diagrams/architecture/agent-data-model.svg) provide graphical overviews.
+The existing [business relationship illustration](diagrams/database/business-data-model.svg) and
+[Agent schema illustration](diagrams/database/agent-data-model.svg) provide graphical overviews.
 The dictionary and column reference below include framework and lookup tables omitted from those
 simplified diagrams.
 
@@ -120,7 +120,7 @@ sequenceDiagram
    entries, `CommandReceipts` and notification intent commit together. Background workers later
    deliver that committed intent.
 
-The [durable admission illustration](diagrams/architecture/durable-admission.svg) shows both commit
+The [durable admission illustration](diagrams/ingestion/durable-admission.svg) shows both commit
 boundaries. SQLite acceptance, SQL persistence, an inbox ACK, a provider acceptance and a human
 reading a notification are distinct outcomes.
 

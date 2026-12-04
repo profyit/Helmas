@@ -8,6 +8,18 @@ public static class ProtobufEventMapping
 {
     public const string ReceiptTimestampFormat = "O";
     private static readonly string[] ReceiptTimestampFormats = [ReceiptTimestampFormat, CanonicalPayload.TimestampFormat];
+    public static EventReceipt ToProtobufReceipt(BackendReceipt receipt) => new()
+    {
+        EventId = receipt.EventId.ToString(),
+        AcceptedMessageId = receipt.AcceptedMessageId.ToString(),
+        PersistedAtUtc = receipt.PersistedAtUtc.ToUniversalTime().ToString(ReceiptTimestampFormat, CultureInfo.InvariantCulture),
+        Disposition = receipt.GetDisposition() switch
+        {
+            IngestionReceiptDisposition.Created => ReceiptDisposition.Created,
+            IngestionReceiptDisposition.AlreadyAccepted => ReceiptDisposition.AlreadyAccepted,
+            _ => throw new ArgumentException("Receipt has an unknown disposition.", nameof(receipt))
+        }
+    };
     public static EventEnvelope ToProtobuf(DeliveryEnvelope envelope)
     {
         var value = envelope.Payload;

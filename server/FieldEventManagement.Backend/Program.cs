@@ -40,7 +40,7 @@ builder.Services.AddOptions<BackendOptions>()
 builder.Services.AddSingleton<IValidateOptions<BackendOptions>, BackendOptionsValidator>();
 builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseSqlServer(
     services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlConnectionString,
-    sql => sql.EnableRetryOnFailure(AppDbContext.ExecutionRetryCount)).UseOpenIddict());
+    sql => sql.EnableRetryOnFailure(services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlRetryCount)).UseOpenIddict());
 builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();

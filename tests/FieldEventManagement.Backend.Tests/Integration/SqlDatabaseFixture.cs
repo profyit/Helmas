@@ -66,7 +66,7 @@ public sealed class SqlDatabaseFixture : IAsyncLifetime
         {
             ["Database:ApplyMigrationsOnStartup"] = migrate.ToString()
         }).Build();
-        return new BackendDatabaseInitializer(Services.GetRequiredService<IServiceScopeFactory>(), configuration).StartAsync(CancellationToken.None);
+        return new BackendDatabaseInitializer(Services.GetRequiredService<IServiceScopeFactory>(), configuration, Options.Create(new FieldEventManagement.Backend.Infrastructure.BackendOptions())).StartAsync(CancellationToken.None);
     }
 
     public async Task DisposeAsync()

@@ -10,7 +10,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     /// Consecutive transient SQL failures allowed per operation. Runtime and design-time
     /// option setup must share one value so migrations behave like the running host.
-    public const int ExecutionRetryCount = 3;
 
     public DbSet<FieldEvent> Events => Set<FieldEvent>();
     public DbSet<EventHistory> EventHistory => Set<EventHistory>();

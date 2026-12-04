@@ -56,6 +56,12 @@ independently. Account credentials come from your ignored operator configuration
 Environment values are bundled at build time. Change them before building; never place secrets or
 private signing material in these files.
 
+The `timing` object in each environment owns public client timing settings in milliseconds:
+`logoutTimeoutMs` bounds each remote logout request, `liveReconnectDelayMs` controls retries after
+initial/closed SignalR connection failures, and `pushRegistrationTimeoutMs` bounds subscription
+lookup while the service worker becomes ready. The SignalR library owns its automatic reconnect
+schedule separately. Set positive values appropriate to the deployment and rebuild the client.
+
 ## Feature organization
 
 ```text

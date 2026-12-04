@@ -10,6 +10,7 @@ namespace FieldEventManagement.Agent.Authentication;
 
 public static class AgentAuthenticationRegistration
 {
+    public const string BackendClientName = "Backend";
     public static void AddAgentAuthentication(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
@@ -46,7 +47,7 @@ public static class AgentAuthenticationRegistration
         });
         services.AddSingleton<MachineTokenCache>();
         services.AddTransient<MachineBearerHandler>();
-        services.AddHttpClient("Backend", (provider, client) =>
+        services.AddHttpClient(BackendClientName, (provider, client) =>
         {
             var settings = provider.GetRequiredService<IOptions<DeliveryOptions>>().Value;
             client.BaseAddress = new Uri(settings.BackendUrl);

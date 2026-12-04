@@ -10,8 +10,8 @@ public sealed class RestEventTransport(IHttpClientFactory clients, MachineTokenC
 {
     public async Task<DeliveryResult> DeliverAsync(DeliveryEnvelope envelope, CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient("Backend");
-        for (var authenticationAttempt = 0; authenticationAttempt < 2; authenticationAttempt++)
+        using var client = clients.CreateClient(AgentAuthenticationRegistration.BackendClientName);
+        for (var authenticationAttempt = 0; authenticationAttempt < MachineTokenCache.MaximumAuthenticationAttempts; authenticationAttempt++)
         {
             using var response = await client.PostAsJsonAsync("/api/v1/ingestion/events", envelope, cancellationToken);
             if (response.StatusCode == HttpStatusCode.Unauthorized && authenticationAttempt == 0)
@@ -25,7 +25,7 @@ public sealed class RestEventTransport(IHttpClientFactory clients, MachineTokenC
                 {
                     var receipt = await response.Content.ReadFromJsonAsync<BackendReceipt>(cancellationToken);
                     return receipt is not null && receipt.AcceptedMessageId == envelope.MessageId && receipt.EventId != Guid.Empty
-                        && receipt.Disposition is "created" or "alreadyAccepted" && receipt.PersistedAtUtc != default
+                        && receipt.GetDisposition() is IngestionReceiptDisposition.Created or IngestionReceiptDisposition.AlreadyAccepted && receipt.PersistedAtUtc != default
                         ? DeliveryResult.Success : new(DeliveryDisposition.Retry, "invalid-receipt");
                 }
                 catch (JsonException) { return new(DeliveryDisposition.Retry, "invalid-receipt"); }

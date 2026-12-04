@@ -5,14 +5,13 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrowserPush } from '@app/notifications/browser-push';
-import { PushPreferences } from '@app/notifications/push-preferences/push-preferences';
 import { EventCommands } from '@app/events/event-commands';
 import { EventConnection } from '@app/events/event-connection';
 import { InboxStore } from '@app/events/inbox-store';
 
 @Component({
   selector: 'app-event-workspace',
-  imports: [RouterOutlet, MatButtonModule, MatSnackBarModule, PushPreferences],
+  imports: [RouterOutlet, MatButtonModule, MatSnackBarModule],
   // Workspace-wide on purpose: the inbox feed ACKs live notices and raises
   // snackbars on every section, while its grid lives on the inbox route.
   providers: [EventCommands, InboxStore],

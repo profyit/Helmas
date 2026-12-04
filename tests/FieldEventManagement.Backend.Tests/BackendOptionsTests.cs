@@ -1,9 +1,49 @@
 using FieldEventManagement.Backend.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests;
 
 public sealed class BackendOptionsTests
 {
+    [Fact]
+    public void DesignTimeSqlStrategyUsesConfiguredRetryBudget()
+    {
+        using var context = new FieldEventManagement.Backend.Persistence.AppDbContextFactory().CreateDbContext([
+            "--Backend:SqlConnectionString=Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
+            "--Backend:SqlRetryCount=7"
+        ]);
+        var strategy = Assert.IsAssignableFrom<Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy>(context.Database.CreateExecutionStrategy());
+        Assert.Equal(7, strategy.MaxRetryCount);
+    }
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(7, true)]
+    public void SqlRetryBudgetMustBeNonNegative(int retries, bool valid)
+    {
+        var options = ValidOptions();
+        options.SqlRetryCount = retries;
+        Assert.Equal(valid, BackendOptions.IsValid(options));
+    }
+
+    [Theory]
+    [InlineData(-1d, false)]
+    [InlineData(0d, false)]
+    [InlineData(120000d, true)]
+    [InlineData(4294967295d, false)]
+    public void InitializationDeadlineMustFitThePositiveTimerRange(double milliseconds, bool valid)
+    {
+        var options = ValidOptions();
+        options.InitializationTimeout = TimeSpan.FromMilliseconds(milliseconds);
+        Assert.Equal(valid, BackendOptions.IsValid(options));
+    }
+
+    private static BackendOptions ValidOptions() => new()
+    {
+        SqlConnectionString = "Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
+        AllowedOrigins = ["https://localhost:4200"]
+    };
+
     [Theory]
     [InlineData("https://localhost:4200", true)]
     [InlineData("http://localhost:4200", false)]

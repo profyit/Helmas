@@ -13,7 +13,6 @@ type StoreStub = {
   enabled: Signal<boolean>;
   busy: Signal<boolean>;
   current: Signal<PushSubscriptionView | null>;
-  refresh: Mock<() => Promise<void>>;
   enable: Mock<() => Promise<void>>;
   disable: Mock<() => Promise<void>>;
 };
@@ -30,12 +29,11 @@ function stubStore(current: PushSubscriptionView | null, enabled = true): StoreS
     message: signal(
       current
         ? 'Push is enabled for this browser and session.'
-        : 'Push is disabled on this browser.',
+        : 'Push is disabled for this browser and session.',
     ),
     enabled: signal(enabled),
     busy: signal(false),
     current: signal(current),
-    refresh: vi.fn(() => Promise.resolve()),
     enable: vi.fn(() => Promise.resolve()),
     disable: vi.fn(() => Promise.resolve()),
   };
@@ -45,7 +43,6 @@ type View = {
   fixture: ComponentFixture<PushPreferences>;
   store: StoreStub;
   control: () => HTMLButtonElement | null;
-  check: () => HTMLButtonElement | null;
 };
 
 async function render(store: StoreStub): Promise<View> {
@@ -61,7 +58,6 @@ async function render(store: StoreStub): Promise<View> {
     fixture,
     store,
     control: () => host.querySelector<HTMLButtonElement>('button[role="switch"]'),
-    check: () => host.querySelector<HTMLButtonElement>('button.push-check'),
   };
 }
 
@@ -105,11 +101,8 @@ describe('push preference switch', () => {
     expect(view.control()?.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('re-checks status on demand and hides the switch where push is unavailable', async () => {
+  it('hides the switch where push is unavailable', async () => {
     const unavailable = await render(stubStore(null, false));
     expect(unavailable.control()).toBeNull();
-    const view = await render(stubStore(null));
-    view.check()?.click();
-    expect(view.store.refresh).toHaveBeenCalledTimes(1);
   });
 });

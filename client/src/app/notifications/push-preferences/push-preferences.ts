@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggle, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { PushEnrollmentStore } from '@app/notifications/push-enrollment-store';
 
 @Component({
   selector: 'app-push-preferences',
-  imports: [MatButtonModule, MatSlideToggleModule],
+  imports: [MatSlideToggleModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './push-preferences.html',
   styleUrl: './push-preferences.scss',

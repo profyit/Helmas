@@ -10,6 +10,7 @@ import { WorkspaceConnection } from '@app/infrastructure/http/workspace-connecti
 import { ThemePreference } from '@app/infrastructure/theme/theme-preference';
 import { AppUpdateService } from '@app/infrastructure/updates/app-update.service';
 import { EventConnection } from '@app/events/event-connection';
+import { PushPreferences } from '@app/notifications/push-preferences/push-preferences';
 
 @Component({
   imports: [
@@ -20,6 +21,7 @@ import { EventConnection } from '@app/events/event-connection';
     MatCardModule,
     MatButtonModule,
     MatProgressBarModule,
+    PushPreferences,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-root',

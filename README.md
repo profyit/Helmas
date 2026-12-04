@@ -178,6 +178,14 @@ dotnet ef database update --project server/FieldEventManagement.Backend
 dotnet ef database update --project server/FieldEventManagement.Agent
 ```
 
+Backend database timing is configured with `Backend:SqlRetryCount` (default 3, zero disables
+execution retries) and `Backend:InitializationTimeout` (default `00:01:00`, covering startup schema
+checks, optional migration and demo seeding). Runtime and EF design-time setup read the same retry
+setting. Compose exposes `BACKEND_SQL_RETRY_COUNT` and `BACKEND_INITIALIZATION_TIMEOUT` through the
+template `.env`; native hosts use the standard `Backend__SqlRetryCount` and
+`Backend__InitializationTimeout` environment variables. Keep the initialization budget consistent
+with your orchestration startup/readiness allowance.
+
 The Agent defaults to `data/field-events-agent.db` relative to its working directory (`/app/data` in
 Compose), with pooling disabled and WAL enabled at startup. Never delete a database to resolve a
 migration failure. Production should apply reviewed SQL or an EF migration bundle using a deployment
@@ -262,7 +270,7 @@ intake with the same source key.
 
 ## Durable Agent intake and operations
 
-[![Source intake and durable delivery](docs/diagrams/operations/source-intake.svg)](docs/diagrams/operations/source-intake.svg)
+[![Source intake and durable delivery](docs/diagrams/ingestion/source-intake.svg)](docs/diagrams/ingestion/source-intake.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -624,7 +632,7 @@ evidence, not repository sources.
 
 ## Browser push and presence
 
-[![Push enablement and receipt](docs/diagrams/operations/push-presence.svg)](docs/diagrams/operations/push-presence.svg)
+[![Push enablement and receipt](docs/diagrams/notifications/push-presence.svg)](docs/diagrams/notifications/push-presence.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>

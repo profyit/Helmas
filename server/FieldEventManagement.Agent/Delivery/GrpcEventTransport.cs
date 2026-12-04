@@ -12,7 +12,7 @@ public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Inges
 {
     public async Task<DeliveryResult> DeliverAsync(DeliveryEnvelope envelope, CancellationToken cancellationToken)
     {
-        for (var authenticationAttempt = 0; authenticationAttempt < 2; authenticationAttempt++)
+        for (var authenticationAttempt = 0; authenticationAttempt < MachineTokenCache.MaximumAuthenticationAttempts; authenticationAttempt++)
         {
             try
             {

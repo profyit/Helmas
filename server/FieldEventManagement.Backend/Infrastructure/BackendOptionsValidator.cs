@@ -8,6 +8,10 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
     public ValidateOptionsResult Validate(string? name, BackendOptions options)
     {
         var failures = new List<string>();
+        if (options.SqlRetryCount < 0)
+            failures.Add("Backend:SqlRetryCount cannot be negative.");
+        if (options.InitializationTimeout <= TimeSpan.Zero || options.InitializationTimeout.TotalMilliseconds > uint.MaxValue - 1)
+            failures.Add("Backend:InitializationTimeout must be positive and fit the cancellation timer range.");
         try
         {
             var connection = new SqlConnectionStringBuilder(options.SqlConnectionString);

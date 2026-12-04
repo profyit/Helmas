@@ -10,7 +10,12 @@ services:
   volume-permissions:
     image: mcr.microsoft.com/dotnet/aspnet:10.0.15
     user: root
-    entrypoint: ["/bin/sh", "-ec", "chown $$APP_UID:$$APP_UID /agent-data /backend-keys /backend-identity-keys; chmod 700 /agent-data /backend-keys /backend-identity-keys"]
+    entrypoint:
+      [
+        "/bin/sh",
+        "-ec",
+        "chown $$APP_UID:$$APP_UID /agent-data /backend-keys /backend-identity-keys; chmod 700 /agent-data /backend-keys /backend-identity-keys",
+      ]
     volumes:
       - agent-data:/agent-data
       - backend-keys:/backend-keys
@@ -19,7 +24,12 @@ services:
   sql-certificates:
     image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
     user: root
-    entrypoint: ["/bin/bash", "-ec", "cp /input/sql-server.crt /input/sql-server.key /input/ca.crt /output/; chown -R 10001:0 /output; chmod 700 /output; chmod 600 /output/*"]
+    entrypoint:
+      [
+        "/bin/bash",
+        "-ec",
+        "cp /input/sql-server.crt /input/sql-server.key /input/ca.crt /output/; chown -R 10001:0 /output; chmod 700 /output; chmod 600 /output/*",
+      ]
     volumes:
       - ./certs/sql-server.crt:/input/sql-server.crt:ro
       - ./certs/sql-server.key:/input/sql-server.key:ro
@@ -38,7 +48,11 @@ services:
       sql-certificates: { condition: service_completed_successfully }
     ports: ["127.0.0.1:14333:1433"]
     healthcheck:
-      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -N -b -Q 'SELECT 1' -o /dev/null"]
+      test:
+        [
+          "CMD-SHELL",
+          'SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -N -b -Q ''SELECT 1'' -o /dev/null',
+        ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -49,11 +63,14 @@ services:
       - ./server/mssql.conf:/var/opt/mssql/mssql.conf:ro
 
   backend:
-    build: { context: ., dockerfile: server/FieldEventManagement.Backend/Dockerfile }
+    build:
+      { context: ., dockerfile: server/FieldEventManagement.Backend/Dockerfile }
     environment:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5001
       Backend__AllowedOrigins__0: https://localhost:${CLIENT_HTTPS_PORT:-4200}
+      Backend__SqlRetryCount: ${BACKEND_SQL_RETRY_COUNT:-3}
+      Backend__InitializationTimeout: ${BACKEND_INITIALIZATION_TIMEOUT:-00:01:00}
       Authentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
       Authentication__SpaClientId: ${DEMO_SPA_CLIENT_ID:?Set DEMO_SPA_CLIENT_ID in .env}
       Authentication__SpaOrigin: https://localhost:${CLIENT_HTTPS_PORT:-4200}
@@ -89,7 +106,8 @@ services:
       volume-permissions: { condition: service_completed_successfully }
 
   agent:
-    build: { context: ., dockerfile: server/FieldEventManagement.Agent/Dockerfile }
+    build:
+      { context: ., dockerfile: server/FieldEventManagement.Agent/Dockerfile }
     environment:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5002

@@ -172,7 +172,7 @@ export class AuthService {
       const response = await firstValueFrom(
         this.http.post<unknown>(`${environment.apiBaseUrl}/api/v1/auth/logout`, null, {
           observe: 'response',
-          timeout: 5000,
+          timeout: environment.timing.logoutTimeoutMs,
         }),
       );
       revoked = true;
@@ -226,7 +226,7 @@ export class AuthService {
           withCredentials: true,
           observe: 'response',
           responseType: 'text',
-          timeout: 5000,
+          timeout: environment.timing.logoutTimeoutMs,
         },
       ),
     );

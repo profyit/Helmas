@@ -1,29 +1,13 @@
 <section aria-label="Browser push settings" class="push-settings">
-  <div class="push-head">
-    <h3>Browser notifications</h3>
-    <div class="push-controls">
-      @if (push.enabled()) {
-        <mat-slide-toggle [checked]="active()" [disabled]="push.busy()" (change)="toggle($event)">
-          Push for this browser
-        </mat-slide-toggle>
-      }
-      <button
-        mat-stroked-button
-        type="button"
-        class="push-check"
-        (click)="push.refresh()"
-        [disabled]="push.busy()"
-      >
-        Check push status
-      </button>
-    </div>
-  </div>
-  <p role="status" class="push-status">{{ push.message() }}</p>
-  <p class="push-note">
-    Push carries a generic update; your inbox holds the authorized details. Delivery follows browser
-    and operating-system settings.
-    @if (active()) {
-      Turning it off also removes this browser's other tab bindings.
-    }
-  </p>
+  @if (push.enabled()) {
+    <mat-slide-toggle
+      [checked]="active()"
+      [disabled]="push.busy()"
+      aria-label="Push for this browser"
+      (change)="toggle($event)"
+    />
+  }
+  <span class="push-copy">
+    <span role="status" class="push-status" [attr.title]="push.message()">{{ push.message() }}</span>
+  </span>
 </section>

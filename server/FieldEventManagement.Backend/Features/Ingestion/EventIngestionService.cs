@@ -50,7 +50,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
                 if (resolved is not null) return resolved;
                 throw;
             }
-            return new(IngestionOutcome.Created, new(value.Id, envelope.MessageId, value.ReceivedAtUtc, "created"));
+            return new(IngestionOutcome.Created, BackendReceipt.Create(value.Id, envelope.MessageId, value.ReceivedAtUtc, IngestionReceiptDisposition.Created));
         });
     }
 
@@ -73,7 +73,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
             return new(IngestionOutcome.Conflict);
         // Acknowledge this validated envelope; the EventId/received time always identify
         // the original commit, even if a producer retried through a fresh Agent store.
-        return new(IngestionOutcome.AlreadyAccepted, new(existing.Id, envelope.MessageId, existing.ReceivedAtUtc, "alreadyAccepted"));
+        return new(IngestionOutcome.AlreadyAccepted, BackendReceipt.Create(existing.Id, envelope.MessageId, existing.ReceivedAtUtc, IngestionReceiptDisposition.AlreadyAccepted));
     }
 
     private async Task AddNotificationsAsync(AppDbContext database, FieldEvent value, CancellationToken cancellationToken)

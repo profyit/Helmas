@@ -16,7 +16,6 @@ export class EventConnection {
   readonly ended = this.reset.asObservable();
   private readonly destroyRef = inject(DestroyRef);
   private readonly state = signal('Connecting live updates…');
-  private readonly retryDelayMs = 2000;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
   private stopped = false;
@@ -114,6 +113,6 @@ export class EventConnection {
     clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(() => {
       void this.connect();
-    }, this.retryDelayMs);
+    }, environment.timing.liveReconnectDelayMs);
   }
 }

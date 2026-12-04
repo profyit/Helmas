@@ -1,11 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
+import { environment } from '@environments/environment';
 import { EMPTY, firstValueFrom, timeout } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class BrowserPush {
   private readonly sw = inject(SwPush, { optional: true });
-  private readonly registrationWaitMs = 5000;
   readonly changes = this.sw?.pushSubscriptionChanges ?? EMPTY;
   readonly messages = this.sw?.messages ?? EMPTY;
   private owner: { userId: string; endpoint: string } | null = null;
@@ -14,7 +14,9 @@ export class BrowserPush {
   }
   async current(): Promise<PushSubscription | null> {
     if (!this.sw?.isEnabled) return null;
-    return firstValueFrom(this.sw.subscription.pipe(timeout(this.registrationWaitMs)));
+    return firstValueFrom(
+      this.sw.subscription.pipe(timeout(environment.timing.pushRegistrationTimeoutMs)),
+    );
   }
   async request(publicKey: string): Promise<PushSubscription> {
     if (!this.sw?.isEnabled) throw new Error('Push requires the production service worker.');

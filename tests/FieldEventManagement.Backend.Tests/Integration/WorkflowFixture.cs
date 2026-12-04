@@ -33,7 +33,7 @@ public sealed class WorkflowFixture : IAsyncLifetime
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<AppDbContext>(options =>
         {
-            options.UseSqlServer(Database.ConnectionString, sql => sql.EnableRetryOnFailure(AppDbContext.ExecutionRetryCount)).UseOpenIddict();
+            options.UseSqlServer(Database.ConnectionString, sql => sql.EnableRetryOnFailure(new FieldEventManagement.Backend.Infrastructure.BackendOptions().SqlRetryCount)).UseOpenIddict();
             if (interceptor is not null) options.AddInterceptors(interceptor);
         });
         services.AddScoped<EventWorkflow>(); services.AddScoped<AssignmentWorkflow>();

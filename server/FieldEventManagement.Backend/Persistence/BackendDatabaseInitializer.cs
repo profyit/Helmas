@@ -1,16 +1,17 @@
+using FieldEventManagement.Backend.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Persistence;
 
-public sealed class BackendDatabaseInitializer(IServiceScopeFactory scopes, IConfiguration configuration) : IHostedService
+public sealed class BackendDatabaseInitializer(IServiceScopeFactory scopes, IConfiguration configuration, IOptions<BackendOptions> options) : IHostedService
 {
-    private static readonly TimeSpan InitializationTimeout = TimeSpan.FromMinutes(1);
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(InitializationTimeout);
+        deadline.CancelAfter(options.Value.InitializationTimeout);
         await using var scope = scopes.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var catalog = new SqlConnectionStringBuilder(context.Database.GetConnectionString()).InitialCatalog;

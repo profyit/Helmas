@@ -33,12 +33,6 @@ public sealed class IngestionGrpcService(EventIngestionService handler) : Contra
                 IngestionOutcome.Conflict => StatusCode.AlreadyExists,
                 _ => StatusCode.InvalidArgument
             }, "Event ingestion was rejected."));
-        return new()
-        {
-            EventId = receipt.EventId.ToString(),
-            AcceptedMessageId = receipt.AcceptedMessageId.ToString(),
-            PersistedAtUtc = receipt.PersistedAtUtc.ToUniversalTime().ToString(ProtobufEventMapping.ReceiptTimestampFormat, System.Globalization.CultureInfo.InvariantCulture),
-            Disposition = result.Outcome == IngestionOutcome.Created ? ReceiptDisposition.Created : ReceiptDisposition.AlreadyAccepted
-        };
+        return ProtobufEventMapping.ToProtobufReceipt(receipt);
     }
 }

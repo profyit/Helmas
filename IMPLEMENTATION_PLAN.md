@@ -1,9 +1,9 @@
 # Field Event Management System — implementation plan
 
-**Version:** 2.9. Phases 0–8 retain dated completion records; seven later standards findings are
-corrected with scoped verification and explicit remaining acceptance limits.
+**Version:** 3.1. Phases 0–8 retain dated completion records; Phase 9 links the separate full offline
+implementation plan. Planned work below is separate from implemented behavior and verified acceptance.
 
-**Documentation updated:** 3 December 2026.
+**Documentation updated:** 4 December 2026.
 
 **Audience:** implementers and AI coding agents.
 
@@ -40,6 +40,37 @@ pinned npm/NuGet versions without version drift. This is documentation/source ve
 new application build, test run, database failure exercise or delivery demonstration.
 
 ## 1. Scope, decisions and guardrails
+
+### Configuration and literal ownership fixes — 4 December 2026
+
+**Status: seven reviewed issues corrected; scoped checks passed.**
+
+| Finding                                  | Implemented correction                                                                                                                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stringly typed ingestion result          | Shared explicit numeric `IngestionReceiptDisposition` and REST/gRPC adapters own the classification. REST v1's existing string tokens and schema stay compatible; unknown receipt tokens remain invalid. |
+| Fixed initialization deadline            | Validated `Backend:InitializationTimeout` owns the startup budget; appsettings and Compose expose the existing one-minute default.                                                                       |
+| Fixed SQL retry count                    | Validated `Backend:SqlRetryCount` owns the retry budget, read by runtime registration and the EF design-time factory; zero disables execution retries.                                                   |
+| Embedded client timeouts/reconnect delay | Both Angular build environments own named logout, reconnect and push-registration timing values; services consume those settings.                                                                        |
+| Duplicated metric status/priority labels | Metric cards use generated enums and the existing client label mapping.                                                                                                                                  |
+| Duplicated token-recovery attempt budget | Both transports use `MachineTokenCache.MaximumAuthenticationAttempts`.                                                                                                                                   |
+| Duplicated named HTTP client             | Registration and REST delivery use `AgentAuthenticationRegistration.BackendClientName`.                                                                                                                  |
+
+Verification: the Release solution non-integration run passed **254 tests** (98 Agent, 156 Backend),
+including receipt wire/round-trip/unknown-value tests and options validation. After adding the final
+design-time override regression, the focused BackendOptions run passed **18 tests**, proving that
+the configured value reaches the SQL execution strategy. The real-SQL `SqlPersistenceTests`
+selection passed **10 tests** against disposable fixture databases. No shared service was stopped.
+The first build exposed an overload ambiguity with existing target-typed constructors; the new
+receipt mapping was given a distinct name instead of changing existing test expectations.
+
+`npm run verify --prefix client` passed strict lint, typecheck, **73 tests** and production build;
+final post-format lint also passed. Native `dotnet format --verify-no-changes --no-restore`, Compose
+configuration, custom Compose override forwarding, Git whitespace and documentation integrity checks
+passed. The latter checked 45 Markdown files, 696 local links and 94 SVGs. Existing host tests compare
+emitted OpenAPI with the checked-in snapshot, confirming no REST schema/SDK regeneration is needed.
+No persistence model change or migration is involved. No live browser/provider, sustained outage,
+deployment or fully exited-browser acceptance was performed in this correction pass. Current guides
+describe the new configuration and compatibility boundary without embedding this run history.
 
 ### Seven standards-review fixes — 3 December 2026
 
@@ -371,6 +402,7 @@ evidence.
 | ✅     | Dispatcher/technician business workflows                               | Phase 5; verification in section 6.9                                                                                                                                                                                       |
 | ✅     | Durable ACK/push delivery and multi-tab presence code                  | Phase 6 implementation and scoped verification in section 6.10; dispatcher and technician Windows receipt/click ✅                                                                                                         |
 | ✅     | Complete feature UI, failure matrix and final handoff                  | Phases 7–8 complete; scoped production, clean-checkout, failure and handoff evidence in sections 6.11–6.12                                                                                                                 |
+| ❌     | Offline application runtime                                            | Phase 9 is proposed and not started; IndexedDB snapshots, local actions and foreground synchronization are not implemented. See the [dedicated plan](OFFLINE_IMPLEMENTATION_PLAN.md).                                      |
 | ◇      | Hosted GitHub CI execution                                             | Optional later by user decision; workflow validated locally, no remote configured, no hosted execution claimed                                                                                                             |
 
 ### Review fixes and owning phases
@@ -979,6 +1011,17 @@ handoff checks (section 6.12). Hosted GitHub CI is ◇ optional later.** clean c
 documented steps, both transports verified, all selected workflows pass, unit/integration/E2E
 evidence available, remaining stubs explicit, manual Web Push result honest. No claim of production
 readiness or untested guarantees.
+
+### Phase 9 — Offline application implementation plan
+
+**Status:** proposed, not started. The dedicated [offline implementation plan](OFFLINE_IMPLEMENTATION_PLAN.md)
+owns detailed delivery steps, policy/security decisions, dependencies and acceptance for the full
+feature: technician and dispatcher offline views/actions, request and notification synchronization,
+offline unlock, and Windows background synchronization with the browser fully closed.
+
+Implement read-only snapshots first, then durable writes/replay, then the full-feature extensions.
+The narrower [theoretical architecture](ARCHITECTURE.md#offline-technician-synchronization--future-design)
+remains a description of future work. No runtime implementation or acceptance is claimed here.
 
 ## 6. Acceptance test matrix
 

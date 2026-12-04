@@ -7,6 +7,9 @@
     <span class="connection-status" role="status">
       <span class="connection-dot" aria-hidden="true"></span>{{ live.status() }}
     </span>
+    @defer (on immediate) {
+      <app-push-preferences />
+    }
   }
   <button mat-stroked-button type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.mode() === 'dark'" aria-label="Dark theme">{{ theme.mode() === 'dark' ? 'Light appearance' : 'Dark appearance' }}</button>
   @if (auth.status() === 'authenticated') {

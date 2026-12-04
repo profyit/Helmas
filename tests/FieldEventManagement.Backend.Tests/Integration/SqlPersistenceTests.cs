@@ -257,7 +257,8 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
             await using var provider = new ServiceCollection().AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(connection.ConnectionString).UseOpenIddict()).BuildServiceProvider();
             var initializer = new BackendDatabaseInitializer(provider.GetRequiredService<IServiceScopeFactory>(),
-                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+                Microsoft.Extensions.Options.Options.Create(new FieldEventManagement.Backend.Infrastructure.BackendOptions()));
             await Assert.ThrowsAsync<InvalidOperationException>(() => initializer.StartAsync(CancellationToken.None));
         }
     }

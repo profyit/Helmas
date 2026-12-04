@@ -6,6 +6,7 @@ namespace FieldEventManagement.Agent.Authentication;
 public sealed class MachineTokenCache(OpenIddictClientService client, IOptions<MachineAuthenticationOptions> options,
     TimeProvider clock) : IDisposable
 {
+    public const int MaximumAuthenticationAttempts = 2;
     private readonly SemaphoreSlim gate = new(1, 1);
     private string? token;
     private DateTimeOffset renewAtUtc;

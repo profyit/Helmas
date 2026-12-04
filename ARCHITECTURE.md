@@ -23,7 +23,7 @@ deployable Agent continues durable intake during Backend outages. SQL Server is 
 SQLite is the local intake/delivery ledger. Angular holds authorized snapshots without a local
 authoritative business store.
 
-Diagrams below use [standalone SVG illustrations](docs/diagrams/architecture/README.md) with titles
+Diagrams below use [standalone SVG illustrations](docs/diagrams/README.md) with titles
 and reading guides. Open an illustration for its full-size view; expand **View editable Mermaid
 source** to inspect or edit the underlying diagram.
 
@@ -51,7 +51,7 @@ source** to inspect or edit the underlying diagram.
 
 ## 1. System context
 
-[![System context](docs/diagrams/architecture/system-context.svg)](docs/diagrams/architecture/system-context.svg)
+[![System context](docs/diagrams/system/system-context.svg)](docs/diagrams/system/system-context.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -136,7 +136,7 @@ idempotent; they do not make external delivery exactly once.
 
 ### Network topology and trust
 
-[![Network topology and trust](docs/diagrams/architecture/network-topology.svg)](docs/diagrams/architecture/network-topology.svg)
+[![Network topology and trust](docs/diagrams/system/network-topology.svg)](docs/diagrams/system/network-topology.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -198,7 +198,7 @@ Helmas/
 │   ├── angular.json
 │   ├── nginx.conf
 │   └── Dockerfile
-├── docs/diagrams/architecture/         SVG illustrations of the Mermaid diagrams
+├── docs/diagrams/                      SVG illustrations grouped by functionality
 ├── tests/                             Host-specific .NET test projects
 └── compose.yaml                       Service orchestration
 ```
@@ -214,7 +214,7 @@ Account UI is Angular without Razor or SPA middleware.
 ### Configuration and persistent resources
 
 Hosts use standard appsettings, environment variants, environment variables and validated options.
-Angular CLI environments contain public URLs only. Secrets remain outside source/images. Exact
+Angular CLI environments contain public URLs, identity settings and client timing budgets. Secrets remain outside source/images. Exact
 versions belong to package metadata, lock files and the
 [dependency inventory](docs/dependency-inventory.json).
 
@@ -236,7 +236,7 @@ initializes ownership; application processes run as non-root.
 
 ### Internal responsibilities
 
-[![Backend responsibilities](docs/diagrams/architecture/backend-responsibilities.svg)](docs/diagrams/architecture/backend-responsibilities.svg)
+[![Backend responsibilities](docs/diagrams/system/backend-responsibilities.svg)](docs/diagrams/system/backend-responsibilities.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -315,7 +315,7 @@ failure. Errors exclude private payloads and stack traces.
 event/request versions. Unused fields are rejected. Safe result IDs and completion code identify
 what committed; clients refresh authoritative current state.
 
-[![Workflow command and replay](docs/diagrams/architecture/workflow-command.svg)](docs/diagrams/architecture/workflow-command.svg)
+[![Workflow command and replay](docs/diagrams/events/workflow-command.svg)](docs/diagrams/events/workflow-command.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -383,7 +383,7 @@ operation.
 SQLite queue and the hosted forwarding worker. The source's request completes after local commit;
 delivery to the Backend happens separately.
 
-[![Agent A / Store and forward](docs/diagrams/architecture/agent-store-and-forward.svg)](docs/diagrams/architecture/agent-store-and-forward.svg)
+[![Agent A / Store and forward](docs/diagrams/ingestion/agent-store-and-forward.svg)](docs/diagrams/ingestion/agent-store-and-forward.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -446,7 +446,7 @@ bounded demo; it does not provide replicated queue storage or Agent high availab
 immediately, holding the source request open until the Backend has committed. It owns no durable
 backlog.
 
-[![Agent B / Synchronous relay](docs/diagrams/architecture/agent-synchronous-relay.svg)](docs/diagrams/architecture/agent-synchronous-relay.svg)
+[![Agent B / Synchronous relay](docs/diagrams/ingestion/agent-synchronous-relay.svg)](docs/diagrams/ingestion/agent-synchronous-relay.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -506,7 +506,7 @@ RabbitMQ with persistent messages, durable queues,
 are separate. This design does not assume that every MQTT configuration provides equivalent
 persistence or acknowledgement semantics.
 
-[![Agent C / Broker and consumers](docs/diagrams/architecture/agent-broker-consumers.svg)](docs/diagrams/architecture/agent-broker-consumers.svg)
+[![Agent C / Broker and consumers](docs/diagrams/ingestion/agent-broker-consumers.svg)](docs/diagrams/ingestion/agent-broker-consumers.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -620,7 +620,7 @@ supplied by the current skeletons.
 payloads cannot impersonate another source. Digests, constant-time comparison and body/rate limits
 protect admission. `POST /api/v1/source/auth` probes authentication without accepting work.
 
-[![Durable admission](docs/diagrams/architecture/durable-admission.svg)](docs/diagrams/architecture/durable-admission.svg)
+[![Durable admission](docs/diagrams/ingestion/durable-admission.svg)](docs/diagrams/ingestion/durable-admission.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -654,6 +654,12 @@ capacity. Changed content under the same identity returns `409`; storage/capacit
 
 ### Canonical identity and Backend ingestion
 
+The REST v1 receipt preserves its published `created` and `alreadyAccepted` disposition tokens in
+the shared `BackendReceipt` transport adapter. Application code uses the numeric
+`IngestionReceiptDisposition` enum, and the protobuf adapter maps that classification explicitly to
+gRPC's enum. Unknown REST tokens are rejected as invalid receipts. This compatibility boundary does
+not turn domain classifications into strings or require a change to the existing REST schema.
+
 | Identity                      | Purpose                                           |
 | ----------------------------- | ------------------------------------------------- |
 | `(SourceId, ExternalEventId)` | Source identity across retries                    |
@@ -665,7 +671,7 @@ representation/validation. Timestamps require explicit offsets and at most milli
 Coordinates form a bounded pair with at most six decimals; priorities are the four defined values.
 Edge whitespace is rejected without implicit Unicode normalization of source identifiers.
 
-[![Canonical identity and ingestion](docs/diagrams/architecture/ingestion-identity.svg)](docs/diagrams/architecture/ingestion-identity.svg)
+[![Canonical identity and ingestion](docs/diagrams/ingestion/ingestion-identity.svg)](docs/diagrams/ingestion/ingestion-identity.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -691,7 +697,7 @@ of persistence.
 
 ### Queue recovery and policy
 
-[![Queue recovery and delivery](docs/diagrams/architecture/queue-recovery.svg)](docs/diagrams/architecture/queue-recovery.svg)
+[![Queue recovery and delivery](docs/diagrams/ingestion/queue-recovery.svg)](docs/diagrams/ingestion/queue-recovery.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -742,7 +748,7 @@ distributed transaction.
 
 ### Event lifecycle
 
-[![Event lifecycle](docs/diagrams/architecture/event-lifecycle.svg)](docs/diagrams/architecture/event-lifecycle.svg)
+[![Event lifecycle](docs/diagrams/events/event-lifecycle.svg)](docs/diagrams/events/event-lifecycle.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -794,7 +800,7 @@ old-owner access. Notification links are reauthorized/redacted and cannot grant 
 
 ### Assignment requests
 
-[![Assignment requests](docs/diagrams/architecture/assignment-requests.svg)](docs/diagrams/architecture/assignment-requests.svg)
+[![Assignment requests](docs/diagrams/events/assignment-requests.svg)](docs/diagrams/events/assignment-requests.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -831,7 +837,7 @@ relationship overview; the guide includes the Identity/OpenIddict and classifica
 
 ### Business relationship map
 
-[![Business data relationships](docs/diagrams/architecture/business-data-model.svg)](docs/diagrams/architecture/business-data-model.svg)
+[![Business data relationships](docs/diagrams/database/business-data-model.svg)](docs/diagrams/database/business-data-model.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -893,7 +899,7 @@ identity. Domain FK deletion restrictions preserve audit history.
 
 ### Independent Agent schema
 
-[![Agent queue and receipt schema](docs/diagrams/architecture/agent-data-model.svg)](docs/diagrams/architecture/agent-data-model.svg)
+[![Agent queue and receipt schema](docs/diagrams/database/agent-data-model.svg)](docs/diagrams/database/agent-data-model.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -953,7 +959,7 @@ ASP.NET Identity owns users/roles; embedded OpenIddict supplies OAuth/OIDC and J
 Angular owns account views. Backend account APIs protect cookie-based credential submission and
 logout with CSRF checks.
 
-[![Human authentication](docs/diagrams/architecture/human-authentication.svg)](docs/diagrams/architecture/human-authentication.svg)
+[![Human authentication](docs/diagrams/authentication/human-authentication.svg)](docs/diagrams/authentication/human-authentication.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1038,7 +1044,7 @@ old-owner notices can omit EventId to avoid stale private links.
 
 ### Live delivery and ACK fallback
 
-[![Live delivery and push fallback](docs/diagrams/architecture/notification-fallback.svg)](docs/diagrams/architecture/notification-fallback.svg)
+[![Live delivery and push fallback](docs/diagrams/notifications/notification-fallback.svg)](docs/diagrams/notifications/notification-fallback.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1094,7 +1100,7 @@ Presence tracks multiple connection IDs/user. Eligibility requires a current use
 token; five-second monitoring complements disconnect/expiry. The last eligible connection leaving
 means offline. In-memory presence resets on restart and is neither distributed nor receipt proof.
 
-[![Push subscription lifecycle](docs/diagrams/architecture/push-subscription.svg)](docs/diagrams/architecture/push-subscription.svg)
+[![Push subscription lifecycle](docs/diagrams/notifications/push-subscription.svg)](docs/diagrams/notifications/push-subscription.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1171,7 +1177,7 @@ storage is unavailable.
 
 ### Snapshot reconciliation
 
-[![Snapshot reconciliation](docs/diagrams/architecture/snapshot-reconciliation.svg)](docs/diagrams/architecture/snapshot-reconciliation.svg)
+[![Snapshot reconciliation](docs/diagrams/client/snapshot-reconciliation.svg)](docs/diagrams/client/snapshot-reconciliation.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1240,7 +1246,7 @@ access. Comment completion clears an unchanged submitted draft while preserving 
 
 EF Core owns database retries. Each worker handles SQL, update and retry-exhaustion exceptions at its storage boundary, logs the failure and waits before polling again. Unrelated exceptions propagate; shutdown cancellation exits the loop. Durable work remains in SQL.
 
-[![Hosted storage recovery](docs/diagrams/quality-review/sql-retry-exhaustion.svg)](docs/diagrams/quality-review/sql-retry-exhaustion.svg)
+[![Hosted storage recovery](docs/diagrams/background-jobs/sql-retry-exhaustion.svg)](docs/diagrams/background-jobs/sql-retry-exhaustion.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1263,7 +1269,7 @@ flowchart TB
 
 RevokeAsync runs inside the EF execution strategy, clears tracking on each attempt and holds binding/range locks through eligibility and disabling. EnrollAsync uses the same isolation. The unsubscribe response describes the committed decision; it cannot reserve the endpoint against future enrollment.
 
-[![Push binding coordination](docs/diagrams/quality-review/push-enrollment-race.svg)](docs/diagrams/quality-review/push-enrollment-race.svg)
+[![Push binding coordination](docs/diagrams/notifications/push-enrollment-race.svg)](docs/diagrams/notifications/push-enrollment-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1287,7 +1293,7 @@ flowchart TB
 
 EventActions captures the target before opening Material dialogs. takeUntilDestroyed releases pending dialog subscriptions. A cancelled dialog or destroyed owner sends no command. Confirmed actions submit the captured ID and expectedVersion; Backend remains responsible for authorization and stale-version rejection.
 
-[![Reviewed command targets](docs/diagrams/quality-review/dialog-version-race.svg)](docs/diagrams/quality-review/dialog-version-race.svg)
+[![Reviewed command targets](docs/diagrams/client/dialog-version-race.svg)](docs/diagrams/client/dialog-version-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1310,7 +1316,7 @@ flowchart TB
 
 Signal Forms keeps the editable draft. EventActions captures its submitted text, then awaits EventCommands. On success, commentModel.update compares the current text with that submitted value. Later edits survive; rejected or uncertain results retain the draft.
 
-[![Pending comment drafts](docs/diagrams/quality-review/comment-draft-race.svg)](docs/diagrams/quality-review/comment-draft-race.svg)
+[![Pending comment drafts](docs/diagrams/client/comment-draft-race.svg)](docs/diagrams/client/comment-draft-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1331,7 +1337,7 @@ flowchart TB
 
 ### App-shell versions and caching
 
-[![App-shell updates and caching](docs/diagrams/architecture/app-shell-updates.svg)](docs/diagrams/architecture/app-shell-updates.svg)
+[![App-shell updates and caching](docs/diagrams/client/app-shell-updates.svg)](docs/diagrams/client/app-shell-updates.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1418,7 +1424,7 @@ Backend. The existing command owner retains one uncertain request in memory; it 
 offline queue. The following design proposes a future technician capability without changing that
 implementation status.
 
-[![Offline technician synchronization](docs/diagrams/architecture/offline-technician-design.svg)](docs/diagrams/architecture/offline-technician-design.svg)
+[![Offline technician synchronization](docs/diagrams/offline/offline-technician-design.svg)](docs/diagrams/offline/offline-technician-design.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1576,7 +1582,7 @@ labels come from [client/package.json](client/package.json),
 [Directory.Packages.props](Directory.Packages.props), [global.json](global.json) and the checked-in
 Dockerfiles/Compose configuration; they are repository pins, not a claim about the newest releases.
 
-[![Offline integration stack and package owners](docs/diagrams/architecture/offline-technical-stack.svg)](docs/diagrams/architecture/offline-technical-stack.svg)
+[![Offline integration stack and package owners](docs/diagrams/offline/offline-technical-stack.svg)](docs/diagrams/offline/offline-technical-stack.svg)
 
 <details>
 <summary>View editable Mermaid source: stack and ownership</summary>
@@ -1631,7 +1637,7 @@ The .NET/SQLite Agent remains the independent **external-report ingestion** proc
 EF Core SQLite queue is not browser storage and cannot retain actions on a disconnected technician's
 device. Human reads, workflow commands and replay use Backend directly over the existing HTTPS API.
 
-[![Offline command replay through existing code](docs/diagrams/architecture/offline-command-replay.svg)](docs/diagrams/architecture/offline-command-replay.svg)
+[![Offline command replay through existing code](docs/diagrams/offline/offline-command-replay.svg)](docs/diagrams/offline/offline-command-replay.svg)
 
 <details>
 <summary>View editable Mermaid source: technical command and recovery flow</summary>

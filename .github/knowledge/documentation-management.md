@@ -115,6 +115,10 @@ history and database migration history are application concepts and remain docum
 
 ### Diagram and formatting conventions
 
+Group SVG assets under `docs/diagrams/` by the functionality they explain. Keep offline foundation,
+flow and stack illustrations together in `docs/diagrams/offline/`. Update incoming links and both
+the functional gallery and main diagram index when adding or moving an illustration.
+
 Use Mermaid for editable component, sequence, state and relationship diagrams. Explain the diagram's
 question and important limitations in nearby text. Label transport and trust boundaries; distinguish
 durable storage, asynchronous work and external actors. A future path must be explicitly marked
@@ -143,7 +147,7 @@ mentions the feature.
 
 ## Documentation ownership workflow
 
-[![Documentation ownership workflow](../../docs/diagrams/implementation/current-source-review.svg)](../../docs/diagrams/implementation/current-source-review.svg)
+[![Documentation ownership workflow](../../docs/diagrams/guidance/current-source-review.svg)](../../docs/diagrams/guidance/current-source-review.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>

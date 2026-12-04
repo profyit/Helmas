@@ -76,7 +76,7 @@ export class PushEnrollmentStore {
       if (!this.valid(generation) || read !== this.refreshGeneration) return;
       if (!native) {
         this.currentState.set(null);
-        this.messageState.set('Push is disabled on this browser.');
+        this.messageState.set('Push is disabled for this browser and session.');
         return;
       }
       const hash = await this.browser.endpointHash(native.endpoint);
@@ -96,7 +96,7 @@ export class PushEnrollmentStore {
       this.messageState.set(
         own?.boundToCurrentSession
           ? 'Push is enabled for this browser and session.'
-          : 'Enable push to bind this browser to your current session.',
+          : 'Push is disabled for this browser and session.',
       );
     } catch {
       if (this.valid(generation) && read === this.refreshGeneration)
@@ -158,7 +158,7 @@ export class PushEnrollmentStore {
       this.currentState.set(null);
       removed = true;
       if (result.unsubscribeAllowed) await this.browser.unsubscribeOwned(userId);
-      this.messageState.set('Push disabled on this browser. Other devices are unchanged.');
+      this.messageState.set('Push is disabled for this browser and session.');
     } catch {
       if (this.valid(generation))
         this.messageState.set(

@@ -23,4 +23,25 @@ public sealed record EventPayload : SourceEventRequest
 
 public sealed record DeliveryEnvelope(Guid MessageId, EventPayload Payload, string PayloadHash);
 public sealed record SourceReceipt(Guid MessageId, DateTimeOffset AcceptedAtUtc);
-public sealed record BackendReceipt(Guid EventId, Guid AcceptedMessageId, DateTimeOffset PersistedAtUtc, string Disposition);
+public enum IngestionReceiptDisposition { Created = 1, AlreadyAccepted = 2 }
+
+/// <summary>The existing REST receipt retains its published string tokens at this transport boundary.</summary>
+public sealed record BackendReceipt(Guid EventId, Guid AcceptedMessageId, DateTimeOffset PersistedAtUtc, string Disposition)
+{
+    private const string CreatedCode = "created";
+    private const string AlreadyAcceptedCode = "alreadyAccepted";
+    public static BackendReceipt Create(Guid eventId, Guid messageId, DateTimeOffset persistedAtUtc, IngestionReceiptDisposition disposition) =>
+        new(eventId, messageId, persistedAtUtc, disposition switch
+        {
+            IngestionReceiptDisposition.Created => CreatedCode,
+            IngestionReceiptDisposition.AlreadyAccepted => AlreadyAcceptedCode,
+            _ => throw new ArgumentOutOfRangeException(nameof(disposition))
+        });
+
+    public IngestionReceiptDisposition? GetDisposition() => Disposition switch
+    {
+        CreatedCode => IngestionReceiptDisposition.Created,
+        AlreadyAcceptedCode => IngestionReceiptDisposition.AlreadyAccepted,
+        _ => null
+    };
+}
