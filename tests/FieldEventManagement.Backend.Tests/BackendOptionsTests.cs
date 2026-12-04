@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class BackendOptionsTests
 {
     [Fact]

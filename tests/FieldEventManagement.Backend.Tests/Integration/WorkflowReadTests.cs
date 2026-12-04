@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
     [Fact]

@@ -3,6 +3,7 @@ using FieldEventManagement.Backend.Persistence.Entities;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class CommandIdentifierTests
 {
     [Fact]

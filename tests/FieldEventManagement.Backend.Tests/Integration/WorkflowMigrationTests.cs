@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class WorkflowMigrationTests(SqlDatabaseFixture fixture) : IClassFixture<SqlDatabaseFixture>
 {
     [Fact]

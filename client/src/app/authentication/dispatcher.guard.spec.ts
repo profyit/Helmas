@@ -1,55 +1,72 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, type ActivatedRouteSnapshot, type RouterStateSnapshot } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideRouter, Router, UrlTree } from '@angular/router';
+import { MemoryStorage, OAuthStorage, provideOAuthClient } from 'angular-oauth2-oidc';
+import { expect, it } from 'vitest';
 import { AuthService } from './auth.service';
 import { dispatcherGuard, homeGuard, technicianGuard } from './dispatcher.guard';
-import { initializeAuthentication } from './initialize-authentication';
 
-vi.mock('./initialize-authentication', () => ({ initializeAuthentication: vi.fn<() => Promise<void>>() }));
-
-describe('workspace authorization guards', () => {
+it('guards await authentication and enforce real role redirects for signed-out, wrong-role and role-less users', async () => {
   const status = signal('signed-out');
   const roles = signal<string[]>([]);
   const homePath = signal('/');
-  beforeEach(() => {
-    status.set('signed-out'); roles.set([]); homePath.set('/');
-    vi.mocked(initializeAuthentication).mockReset().mockResolvedValue();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: { status, roles, homePath } }] });
+  let settle: () => void = () => undefined;
+  const initialization = new Promise<void>((resolve) => {
+    settle = resolve;
   });
-  it.each([
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideOAuthClient(),
+      { provide: OAuthStorage, useClass: MemoryStorage },
+      {
+        provide: AuthService,
+        useValue: { status, roles, homePath, initialize: () => initialization },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const snapshot = router.routerState.snapshot;
+  const route = snapshot.root;
+  let completed = false;
+  const pending = Promise.resolve(
+    TestBed.runInInjectionContext(() => homeGuard(route, snapshot)),
+  ).then((result) => {
+    completed = true;
+    return result;
+  });
+  await Promise.resolve();
+  expect(completed).toBe(false);
+  status.set('authenticated');
+  homePath.set('/dispatcher/events');
+  settle();
+  const home = await pending;
+  if (!(home instanceof UrlTree)) throw new Error('Expected home redirect.');
+  expect(router.serializeUrl(home)).toBe('/dispatcher/events');
+  const cases: [string, string[], boolean, boolean][] = [
     ['signed-out', [], false, false],
     ['authenticated', ['Dispatcher'], true, false],
     ['authenticated', ['Technician'], false, true],
     ['authenticated', [], false, false],
-  ])('checks %s roles %j against both workspaces', async (state, assignedRoles, dispatcher, technician) => {
-    status.set(state); roles.set(assignedRoles);
-    const route = {} as ActivatedRouteSnapshot;
-    const snapshot = {} as RouterStateSnapshot;
-    for (const [guard, allowed] of [[dispatcherGuard, dispatcher], [technicianGuard, technician]] as const) {
+  ];
+  for (const [state, assigned, dispatcher, technician] of cases) {
+    status.set(state);
+    roles.set(assigned);
+    for (const [guard, allowed] of [
+      [dispatcherGuard, dispatcher],
+      [technicianGuard, technician],
+    ] as const) {
       const result = await TestBed.runInInjectionContext(() => guard(route, snapshot));
       if (allowed) expect(result).toBe(true);
-      else {
-        expect(result).not.toBe(true);
-        if (typeof result === 'object' && result && 'root' in result)
-          expect(TestBed.inject(Router).serializeUrl(result)).toBe('/');
-        else throw new Error('Expected a router redirect.');
-      }
+      else if (result instanceof UrlTree) expect(router.serializeUrl(result)).toBe('/');
+      else throw new Error(`Expected redirect for ${state}/${assigned.join(',')}.`);
     }
-  });
-  it('waits for initialization before deciding the home destination', async () => {
-    let settle: () => void = () => undefined;
-    vi.mocked(initializeAuthentication).mockReturnValue(new Promise<void>(resolve => { settle = resolve; }));
-    const pending = TestBed.runInInjectionContext(() => homeGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
-    status.set('authenticated'); homePath.set('/dispatcher/events'); settle();
-    const result = await pending;
-    if (typeof result !== 'object' || !result || !('root' in result)) throw new Error('Expected home redirect.');
-    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/dispatcher/events');
-  });
-  it('keeps the welcome route available to signed-out or role-less users', async () => {
-    for (const state of ['signed-out', 'authenticated']) {
-      status.set(state);
-      expect(await TestBed.runInInjectionContext(() => homeGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot))).toBe(true);
-    }
-  });
+  }
+  homePath.set('/');
+  for (const state of ['signed-out', 'authenticated']) {
+    status.set(state);
+    expect(await TestBed.runInInjectionContext(() => homeGuard(route, snapshot))).toBe(true);
+  }
 });

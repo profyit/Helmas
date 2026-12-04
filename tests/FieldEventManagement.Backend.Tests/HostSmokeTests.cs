@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class HostSmokeTests
 {
     [Fact]

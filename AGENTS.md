@@ -31,6 +31,7 @@ flowchart LR
 | Repository standards audit     | Standards Reviewer agent and code review guide        |
 | Application QA planning        | QA Planner and application QA test plan               |
 | Playwright application testing | Playwright QA Tester and application QA test plan     |
+| Coverage and assertion quality | Test Coverage Reviewer and tests/TESTING_GUIDE.md     |
 | Completion                     | Meaningful-change checklist                           |
 
 Use the linked ownership index below to open these files. Bridges in `.codex/` and Copilot
@@ -115,6 +116,9 @@ documentation corrections to Documentation Updater within the invoking user's sc
   stale Markdown/Mermaid/SVG together, verify links/rendering and return changes for reviewer recheck.
 - [QA Planner agent](.github/agents/qa-planner.agent.md): whole-application coverage, test cases and
   prerequisites in the [QA test plan](docs/QA_TEST_PLAN.md).
+- [Test Coverage Reviewer](.github/agents/test-coverage.agent.md): runs scoped native test types,
+  inspects assertion quality and refreshes HTML/SVG reports using the
+  [test-owned guide](tests/TESTING_GUIDE.md) and pinned ReportGenerator tool.
 - [Playwright QA Tester agent](.github/agents/playwright-qa-tester.agent.md): execute selected plan
   groups, investigate failures and report bugs with actual evidence; no production-code fixes.
 - [Server architecture](.github/agents/server-architect.agent.md)

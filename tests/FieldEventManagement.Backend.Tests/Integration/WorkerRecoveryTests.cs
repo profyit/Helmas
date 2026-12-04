@@ -3,17 +3,18 @@ using FieldEventManagement.Backend.Features.Outbox;
 using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class WorkerRecoveryTests
 {
     [Theory]
@@ -35,8 +36,10 @@ public sealed class WorkerRecoveryTests
             await using var setup = fixture.Database.CreateContext();
             setup.NotificationDeliveries.Add(new()
             {
-                NotificationId = seeded.Notification, SubscriptionId = subscription.Id,
-                UserId = fixture.TechnicianId, NextAttemptAtUtc = fixture.Clock.GetUtcNow()
+                NotificationId = seeded.Notification,
+                SubscriptionId = subscription.Id,
+                UserId = fixture.TechnicianId,
+                NextAttemptAtUtc = fixture.Clock.GetUtcNow()
             });
             await setup.SaveChangesAsync(CancellationToken.None);
         }

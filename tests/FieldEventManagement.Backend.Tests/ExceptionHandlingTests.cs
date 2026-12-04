@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class ExceptionHandlingTests
 {
     [Fact]

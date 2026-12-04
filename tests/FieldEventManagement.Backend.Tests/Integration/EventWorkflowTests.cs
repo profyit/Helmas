@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<WorkflowFixture>
 {
     [Fact]

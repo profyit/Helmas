@@ -4,6 +4,7 @@ using FieldEventManagement.Backend.Features.Events;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed partial class EventDomainTests
 {
     private static readonly EventActor Dispatcher = new("dispatcher", ActorRole.Dispatcher, true);

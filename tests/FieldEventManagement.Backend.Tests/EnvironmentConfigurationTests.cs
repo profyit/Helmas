@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class EnvironmentConfigurationTests
 {
     [Theory]

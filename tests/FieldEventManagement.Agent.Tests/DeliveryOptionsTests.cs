@@ -2,6 +2,7 @@ using FieldEventManagement.Agent.Configuration;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class DeliveryOptionsTests
 {
     [Fact]

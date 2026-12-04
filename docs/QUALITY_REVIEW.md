@@ -361,3 +361,97 @@ these tests rather than additional test cases.
 | [notifications.spec](../client/e2e/notifications.spec.ts)               | event notification destinations survive sign-in and enforce current access                      |
 | [technician-dashboard.spec](../client/e2e/technician-dashboard.spec.ts) | technician dashboard rows open assigned events and reconcile reassignment and cancellation      |
 | [workspace.spec](../client/e2e/workspace.spec.ts)                       | production workspace connects to the independent HTTPS backend                                  |
+
+## Test evidence strengthening — 4 December 2026
+
+All four TQ findings have test changes and passing focused/provider evidence. No application code,
+validation or existing security assertions were weakened. Existing useful compatibility tests remain
+explicitly classified; passing framework probes no longer stand in for the replaced application checks.
+
+| Finding | Correction                                                                                                                                                                                                                                                                                                                                              | Verification                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TQ-01   | `PushCryptographyTests` receives the actual sender request, independently derives the ECDH/HKDF receiver keys, authenticates/decrypts the AES-GCM record and verifies VAPID audience, subject, expiry and ES256 signature. Tampered ciphertext, wrong auth secret and a changed signed header fail verification.                                        | Independent crypto test passes against the actual production sender. The HTTP boundary is captured; encryption/signing are not replaced.                                     |
+| TQ-02   | Worker recovery seeds actual outbox/device work before retry exhaustion. Tests wait for committed outbox/fanout or Sent/provider-accepted state, or observe an actual presence publication and eligible online user.                                                                                                                                    | All three worker modes pass against real SQL with injected failure and actual persisted/service outcomes.                                                                    |
+| TQ-03   | Added real guard redirects using Router snapshots, one-time OAuth configuration with the real initialization entry point and direct BrowserPush ownership/replacement/timeout tests.                                                                                                                                                                    | Guards and initialization have 100% unit line/branch coverage; BrowserPush has 100% line and 96% branch coverage.                                                            |
+| TQ-04   | Replaced hand-configured Stateless/InlineValidator checks with actual EventStateMachine/EventCommandValidator behavior; replaced the test-only Carter endpoint with authenticated production ingestion validation; replaced the test-only form/grid probes with actual SignIn/AuthService/antiforgery flow and production timestamp column definitions. | Application-wiring regressions pass; actual SQL/HTTP validation is classified Integration. Genuine OpenIddict/TLS dependency checks are separately classified Compatibility. |
+
+### Verified test-type breakdown
+
+The new native xUnit `TestType` traits cover all 44 .NET test classes. Existing Category selectors
+remain intact. Each type ran separately against the same application source denominator, with a
+fresh output directory. ReportGenerator 5.6.2 (test-owned SDK manifest) rendered actual HTML, SVG
+badges/history chart, Markdown and JSON for every selected type. Percentages below are the native
+ReportGenerator presentation; separate-type percentages are not additive.
+
+| Type                                     | Passed / failed | Application line coverage | Branch coverage |
+| ---------------------------------------- | --------------: | ------------------------: | --------------: |
+| Unit                                     |         115 / 0 |                     24.8% |           23.2% |
+| Component                                |         109 / 0 |                     36.8% |           38.6% |
+| Persistence (SQLite)                     |          16 / 0 |                     10.5% |            5.1% |
+| Compatibility                            |          14 / 0 |                        0% |              0% |
+| Integration (real providers)             |          93 / 0 |                     78.2% |           60.8% |
+| Combined .NET, merged from this run only |         347 / 0 |                     93.4% |           82.0% |
+| Angular unit/component                   |          80 / 0 |                    69.43% |          73.33% |
+| Browser/provider/manual                  |       Not rerun |             Not collected |   Not collected |
+
+Compatibility's 0% is expected: those probes exercise dependency APIs rather than handwritten
+application source. The .NET combined view is a native union of this run's covered lines, not a
+sum/average. Angular's visual report uses LCOV with `-sourcedirs:../client`, preserving the native
+752/1083 covered lines and 418/570 branches (shown at one decimal in ReportGenerator). The raw
+Angular Cobertura conversion expanded line records during rendering, so it is not used as the
+visual source. Angular's raw JSON also reports 68.35% statements and 57.41% functions.
+
+The actual reports are under `tests/TestResults/coverage/evidence-strengthening/<type>/report/`.
+Open `index.html`, `badge_linecoverage.svg`, `badge_branchcoverage.svg` or `CoverageHistory.svg`.
+Generated output/history/previews stay ignored; static guide/flow SVGs and the reusable agent
+procedure live under `tests/`. A small `.github/agents` bridge enables profile discovery.
+
+Local runtime evidence includes all 347 .NET tests and 80 Angular tests. The .NET split run used
+the existing trusted SQL/HTTP services and disposable fixture databases without restarting shared
+services. Browser/OS/provider acceptance was not rerun. Hosted CI changes are configured, not claimed
+as executed. Keep these measured limits when invoking the new coverage profile.
+
+Final checks: full `npm run verify --prefix client`, .NET format verification, 215 documentation
+file links, static SVG XML and native browser rendering of both diagrams and the generated combined
+HTML report passed. Preview captures are retained under the same ignored test run directory.
+
+## Coverage Reviewer refresh — 4 December 2026
+
+Run ID: `coverage-20261204192629Z`. Source revision: `d72d9f8`, with the existing uncommitted test-strengthening,
+classification, CI, agent and guide changes. Revision and complete dirty-path evidence are retained
+in the ignored run directory. This refresh changed no application code, test source or expectations.
+
+The solution built with zero warnings/errors. The pinned local ReportGenerator restored successfully.
+Native xUnit coverage ran separately by TestType; Angular used the normal CLI builder. All tests
+passed with no failed/skipped cases in the executed groups.
+
+| Group                  | Passed | Line coverage | Branch coverage |
+| ---------------------- | -----: | ------------: | --------------: |
+| Unit                   |    115 |         24.8% |           23.2% |
+| Component              |    109 |         36.8% |           38.6% |
+| SQLite persistence     |     16 |         10.5% |            5.1% |
+| Compatibility          |     14 |            0% |              0% |
+| Integration            |     93 |         78.1% |           60.8% |
+| Combined .NET          |    347 |         93.4% |           82.0% |
+| Angular unit/component |     80 |        69.43% |          73.33% |
+
+Combined .NET is a native merge of this run's five explicit input groups: 3453/3696 lines and
+1615/1969 branches. Type percentages are not additive. Angular retains the native 752/1083 lines,
+418/570 branches, 68.35% statements and 57.41% functions; its visual display rounds to one decimal.
+Its raw LCOV, Cobertura and JSON summary were preserved under this run's Angular/raw directory
+before rendering. Compatibility's zero application coverage remains correctly visible.
+
+Refreshed reports, SVG badges, history charts, Markdown and JSON summaries:
+`tests/TestResults/coverage/coverage-20261204192629Z/<group>/report/`. Combined and Angular HTML reports and the
+type badges were rendered/visually inspected; all 441 generated SVG files parsed and every report
+contains its expected HTML, line/branch badges, history chart and summaries. Generated history and
+previews remain ignored under the test project.
+
+Focused assertion review confirmed the independent crypto and persisted worker recovery checks are
+still exercised. Guard and one-time initialization line/branch coverage remains 100%; BrowserPush
+line coverage is 100% and branch coverage 96%. Assignment-request and event-detail page components
+remain unexecuted by the unit/component metric; separate browser scenarios do not raise that metric.
+
+The running trusted SQL/HTTP stack was reused and SQL fixture databases remained isolated. Shared
+services were not restarted or reset. Browser, real push-provider and physical Windows acceptance
+were not executed; hosted CI was not executed. Existing source changes were preserved.

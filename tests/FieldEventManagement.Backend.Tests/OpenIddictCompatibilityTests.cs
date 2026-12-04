@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Compatibility")]
 public sealed class OpenIddictCompatibilityTests(OpenIddictCompatibilityFixture fixture)
     : IClassFixture<OpenIddictCompatibilityFixture>
 {

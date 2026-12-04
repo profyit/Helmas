@@ -492,6 +492,10 @@ test client, not a global TLS bypass. The gRPC fixture is not Backend ingestion 
 
 ### Coverage and test quality
 
+For test-type selectors, visual HTML/SVG reports and the reusable coverage agent, use the
+[testing guide](tests/TESTING_GUIDE.md). Test-owned commands and classification live there; CI keeps
+unit, component, persistence, compatibility and provider results separate.
+
 The checked-in `.runsettings` enables the Microsoft Code Coverage collector already supplied by
 `Microsoft.NET.Test.Sdk`. Pass `--settings .runsettings` to produce Cobertura reports for Agent and
 Backend. Tests, dependency assemblies, generated `obj` sources and EF migrations are outside the

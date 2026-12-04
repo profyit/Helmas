@@ -4,7 +4,12 @@ permissions:
   contents: read
 jobs:
   dotnet:
+    name: .NET (${{ matrix.test-type }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test-type: [Unit, Component, Persistence, Compatibility]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -13,28 +18,18 @@ jobs:
       - run: dotnet restore FieldEventManagement.slnx --locked-mode
       - run: dotnet build FieldEventManagement.slnx --no-restore -c Release
       - run: dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
-      - run: dotnet test FieldEventManagement.slnx --no-build -c Release --settings .runsettings --filter "Category!=Integration" --logger trx --results-directory artifacts/coverage/dotnet
-      - name: Summarize application coverage
-        if: always()
-        shell: pwsh
+      - run: dotnet test FieldEventManagement.slnx --no-build -c Release --settings .runsettings --filter "TestType=${{ matrix.test-type }}" --logger trx --results-directory tests/TestResults/coverage/${{ matrix.test-type }}
+      - name: Render typed coverage graphics
+        working-directory: tests
         run: |
-          '| Assembly | Lines | Branches |' >> $env:GITHUB_STEP_SUMMARY
-          '| --- | ---: | ---: |' >> $env:GITHUB_STEP_SUMMARY
-          Get-ChildItem artifacts/coverage/dotnet -Recurse -Filter *.cobertura.xml |
-            Where-Object { $_.FullName -notmatch '[/\\]In[/\\]' } |
-            ForEach-Object {
-              [xml]$report = Get-Content -LiteralPath $_.FullName -Raw
-              foreach ($assembly in $report.coverage.packages.package) {
-                $lines = '{0:P2}' -f [double]::Parse($assembly.'line-rate', [cultureinfo]::InvariantCulture)
-                $branches = '{0:P2}' -f [double]::Parse($assembly.'branch-rate', [cultureinfo]::InvariantCulture)
-                "| $($assembly.name) | $lines | $branches |" >> $env:GITHUB_STEP_SUMMARY
-              }
-            }
+          dotnet tool restore
+          dotnet reportgenerator "-reports:TestResults/coverage/${{ matrix.test-type }}/*/*.cobertura.xml" "-targetdir:TestResults/coverage/${{ matrix.test-type }}/report" "-historydir:TestResults/coverage/history/${{ matrix.test-type }}" "-reporttypes:Html;Badges;SvgChart;MarkdownSummaryGithub;JsonSummary" "-title:${{ matrix.test-type }} coverage"
+          cat "TestResults/coverage/${{ matrix.test-type }}/report/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dotnet-coverage
-          path: artifacts/coverage/dotnet
+          name: dotnet-coverage-${{ matrix.test-type }}
+          path: tests/TestResults/coverage/${{ matrix.test-type }}
           if-no-files-found: error
           retention-days: 7
   angular:
@@ -53,20 +48,22 @@ jobs:
       - run: OPENAPI_GENERATOR_UID=$(id -u) OPENAPI_GENERATOR_GID=$(id -g) npm run generate:api
       - run: git diff --exit-code -- src/app/api/generated
       - run: npm run verify
-      - name: Summarize client coverage
-        if: always()
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Render client coverage graphics
+        working-directory: tests
         run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync, readFileSync } from 'node:fs';
-          const { total } = JSON.parse(readFileSync('coverage/field-event-management-client/coverage-summary.json', 'utf8'));
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `| Client lines | Statements | Branches | Functions |\n| ---: | ---: | ---: | ---: |\n| ${total.lines.pct}% | ${total.statements.pct}% | ${total.branches.pct}% | ${total.functions.pct}% |\n`);
-          JS
+          dotnet tool restore
+          dotnet reportgenerator "-reports:../client/coverage/field-event-management-client/lcov.info" "-targetdir:TestResults/coverage/Angular/report" "-sourcedirs:../client" "-historydir:TestResults/coverage/history/Angular" "-reporttypes:Html;Badges;SvgChart;MarkdownSummaryGithub;JsonSummary" "-title:Angular unit and component coverage"
+          cat TestResults/coverage/Angular/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: angular-coverage
-          path: client/coverage
+          path: |
+            tests/TestResults/coverage/Angular
+            client/coverage
           if-no-files-found: error
           retention-days: 7
 
@@ -144,32 +141,22 @@ jobs:
           docker compose up --build -d
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --cacert certs/ca.crt https://localhost:5001/health/ready
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --cacert certs/ca.crt https://localhost:5002/health/ready
-      - name: All .NET suites with real SQL, SQLite and TLS
-        run: dotnet test FieldEventManagement.slnx -c Release --no-restore --settings .runsettings --logger trx --results-directory artifacts/coverage/integration
+      - name: Integration suites with real SQL, identity and TLS
+        run: dotnet test FieldEventManagement.slnx -c Release --no-restore --settings .runsettings --filter "TestType=Integration" --logger trx --results-directory tests/TestResults/coverage/Integration
       - name: Production browser regression
         run: npm run test:browser --prefix client -- --grep-invert '@provider' --workers=1
-      - name: Summarize provider coverage
-        if: always()
-        shell: pwsh
+      - name: Render integration coverage graphics
+        working-directory: tests
         run: |
-          '| Assembly (provider suite) | Lines | Branches |' >> $env:GITHUB_STEP_SUMMARY
-          '| --- | ---: | ---: |' >> $env:GITHUB_STEP_SUMMARY
-          Get-ChildItem artifacts/coverage/integration -Recurse -Filter *.cobertura.xml |
-            Where-Object { $_.FullName -notmatch '[/\\]In[/\\]' } |
-            ForEach-Object {
-              [xml]$report = Get-Content -LiteralPath $_.FullName -Raw
-              foreach ($assembly in $report.coverage.packages.package) {
-                $lines = '{0:P2}' -f [double]::Parse($assembly.'line-rate', [cultureinfo]::InvariantCulture)
-                $branches = '{0:P2}' -f [double]::Parse($assembly.'branch-rate', [cultureinfo]::InvariantCulture)
-                "| $($assembly.name) | $lines | $branches |" >> $env:GITHUB_STEP_SUMMARY
-              }
-            }
-      - name: Retain test reports only
+          dotnet tool restore
+          dotnet reportgenerator "-reports:TestResults/coverage/Integration/*/*.cobertura.xml" "-targetdir:TestResults/coverage/Integration/report" "-historydir:TestResults/coverage/history/Integration" "-reporttypes:Html;Badges;SvgChart;MarkdownSummaryGithub;JsonSummary" "-title:Integration ${{ matrix.transport }} coverage"
+          cat TestResults/coverage/Integration/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain integration results and coverage graphics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: integration-${{ matrix.transport }}
-          path: artifacts/coverage/integration
+          path: tests/TestResults/coverage/Integration
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop isolated runner stack

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class OutboxPersistenceTests(SqlDatabaseFixture fixture) : IClassFixture<SqlDatabaseFixture>
 {
     private static OutboxOptions Settings() => new()

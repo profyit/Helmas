@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
     [Fact]

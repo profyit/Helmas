@@ -15,6 +15,7 @@ using OpenIddict.Server;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticationFixture>
 {
     private readonly SqlAuthenticationFixture fixture;

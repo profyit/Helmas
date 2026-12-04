@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class StartupValidationTests
 {
     [Theory]

@@ -15,9 +15,25 @@ describe('browser push ownership and cleanup', () => {
     subscription = new BehaviorSubject<PushSubscription | null>(original);
     unsubscribe.mockReset().mockResolvedValue();
     requestSubscription.mockReset().mockResolvedValue(original);
-    TestBed.configureTestingModule({ providers: [{ provide: SwPush, useValue: { isEnabled: true, subscription, messages: EMPTY, pushSubscriptionChanges: EMPTY, unsubscribe, requestSubscription } }] });
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SwPush,
+          useValue: {
+            isEnabled: true,
+            subscription,
+            messages: EMPTY,
+            pushSubscriptionChanges: EMPTY,
+            unsubscribe,
+            requestSubscription,
+          },
+        },
+      ],
+    });
   });
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('unsubscribes the captured account endpoint after local owner state is cleared', async () => {
     const push = TestBed.inject(BrowserPush);
     push.rememberOwner('first', original.endpoint);
@@ -51,7 +67,13 @@ describe('browser push ownership and cleanup', () => {
   });
   it('times out a stalled subscription read without unsubscribing anything', async () => {
     vi.useFakeTimers();
-    TestBed.overrideProvider(SwPush, { useValue: { isEnabled: true, subscription: new Subject<PushSubscription | null>(), unsubscribe } });
+    TestBed.overrideProvider(SwPush, {
+      useValue: {
+        isEnabled: true,
+        subscription: new Subject<PushSubscription | null>(),
+        unsubscribe,
+      },
+    });
     const push = TestBed.inject(BrowserPush);
     push.rememberOwner('first', original.endpoint);
     const failed = expect(push.captureCleanup('first')()).rejects.toThrow();
@@ -65,6 +87,8 @@ describe('browser push ownership and cleanup', () => {
     expect(push.enabled).toBe(false);
     expect(await push.current()).toBeNull();
     await expect(push.request('key')).rejects.toThrow('production service worker');
-    expect(await push.endpointHash('https://PUSH.example:443/original')).toBe(await push.endpointHash('https://push.example/original'));
+    expect(await push.endpointHash('https://PUSH.example:443/original')).toBe(
+      await push.endpointHash('https://push.example/original'),
+    );
   });
 });

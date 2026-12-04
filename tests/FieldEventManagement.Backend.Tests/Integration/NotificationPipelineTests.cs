@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class NotificationPipelineTests : IAsyncLifetime
 {
     private readonly NotificationFixture fixture = new();

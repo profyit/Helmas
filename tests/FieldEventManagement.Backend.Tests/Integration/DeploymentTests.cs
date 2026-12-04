@@ -4,6 +4,7 @@ using System.Text.Json;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class DeploymentTests(DeploymentFixture fixture) : IClassFixture<DeploymentFixture>
 {
     [Theory]

@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class PushApiTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
     [Fact]

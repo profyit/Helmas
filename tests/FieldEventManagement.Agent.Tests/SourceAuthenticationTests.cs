@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class SourceAuthenticationTests
 {
     [Fact]

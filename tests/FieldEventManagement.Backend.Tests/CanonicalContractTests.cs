@@ -4,6 +4,7 @@ using Google.Protobuf;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class CanonicalContractTests
 {
     [Fact]

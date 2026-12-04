@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class PushPolicyTests
 {
     [Theory]

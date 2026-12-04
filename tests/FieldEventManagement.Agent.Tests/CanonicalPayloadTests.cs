@@ -5,6 +5,7 @@ using Google.Protobuf;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class CanonicalPayloadTests
 {
     [Fact]

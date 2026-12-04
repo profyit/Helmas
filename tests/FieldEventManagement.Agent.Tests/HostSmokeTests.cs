@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class HostSmokeTests
 {
     [Theory]

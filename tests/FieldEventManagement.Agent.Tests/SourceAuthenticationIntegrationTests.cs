@@ -5,6 +5,7 @@ using System.Text.Json;
 namespace FieldEventManagement.Agent.Tests;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class SourceAuthenticationIntegrationTests
 {
     [Fact]

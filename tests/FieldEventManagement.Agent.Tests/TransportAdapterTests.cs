@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class TransportAdapterTests
 {
     [Theory]

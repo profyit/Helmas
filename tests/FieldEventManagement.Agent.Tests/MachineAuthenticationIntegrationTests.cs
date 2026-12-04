@@ -13,6 +13,7 @@ using Microsoft.Extensions.Http;
 namespace FieldEventManagement.Agent.Tests;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class MachineAuthenticationIntegrationTests
 {
     [Fact]

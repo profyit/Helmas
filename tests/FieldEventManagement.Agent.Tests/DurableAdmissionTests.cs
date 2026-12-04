@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Persistence")]
 public sealed class DurableAdmissionTests : IClassFixture<DurableQueueFixture>
 {
     private readonly DurableQueueFixture fixture;

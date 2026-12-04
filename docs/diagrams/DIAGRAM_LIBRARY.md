@@ -21,6 +21,10 @@ Update a diagram and its owner together.
 
 ## Reading the illustrations
 
+Test-owned [layer and coverage-flow diagrams](../../tests/TESTING_GUIDE.md) live with the test
+project, alongside its visual-report procedure. They are separate from the application SVG groups
+counted above; generated coverage badges/charts belong in ignored test results.
+
 Titles and reading guides explain the boundary being illustrated. Current runtime, conceptual
 alternatives, engineering procedures and proposed offline components remain explicitly labelled.
 Future diagrams do not establish implemented behavior or completed acceptance.

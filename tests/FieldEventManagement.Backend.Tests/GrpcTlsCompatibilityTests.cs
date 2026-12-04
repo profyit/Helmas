@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Compatibility")]
 public sealed class GrpcTlsCompatibilityTests
 {
     [Theory]

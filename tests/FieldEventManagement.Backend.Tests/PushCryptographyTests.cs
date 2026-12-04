@@ -27,8 +27,11 @@ public sealed class PushCryptographyTests
         const string endpoint = "https://fcm.googleapis.com/independent-crypto";
         var subscription = new PushSubscription
         {
-            UserId = "recipient", DeviceId = "browser", EndpointHash = "hash",
-            Endpoint = secrets.Protect(endpoint), P256dh = secrets.Protect(WebEncoders.Base64UrlEncode(receiverPublic)),
+            UserId = "recipient",
+            DeviceId = "browser",
+            EndpointHash = "hash",
+            Endpoint = secrets.Protect(endpoint),
+            P256dh = secrets.Protect(WebEncoders.Base64UrlEncode(receiverPublic)),
             Auth = secrets.Protect(WebEncoders.Base64UrlEncode(auth))
         };
         var notification = new PushNotification(Guid.NewGuid(), Guid.NewGuid());

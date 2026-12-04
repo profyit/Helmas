@@ -190,6 +190,10 @@ checks, use the root guide.
 
 ### Coverage reports
 
+The [test project guide](../tests/TESTING_GUIDE.md#angular-coverage-in-the-test-project-report)
+describes the consolidated HTML/SVG view and coverage-agent workflow. Its Angular visual report
+uses native LCOV with the client source directory to preserve the builder's line counts.
+
 The normal `npm test` (and `npm run verify`) uses the Angular unit-test builder with its pinned
 `@vitest/coverage-v8` provider. `angular.json` includes every `src/app/**/*.ts` file, including files
 without a dedicated spec, while excluding generated SDK code and test sources. It prints statement,

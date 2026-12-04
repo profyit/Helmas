@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class AuthenticationOptionsTests
 {
     [Theory]

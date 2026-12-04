@@ -3,6 +3,7 @@ using FieldEventManagement.Backend.Features.Workflow;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class DependencyCompatibilityTests
 {
     [Fact]

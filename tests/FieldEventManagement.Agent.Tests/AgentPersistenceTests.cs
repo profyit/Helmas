@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Persistence")]
 public sealed class AgentPersistenceTests : IAsyncLifetime
 {
     private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"field-events-queue-{Guid.NewGuid():N}.db");

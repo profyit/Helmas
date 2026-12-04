@@ -3,6 +3,7 @@ using FieldEventManagement.Contracts;
 
 namespace FieldEventManagement.Agent.Tests;
 
+[Trait("TestType", "Unit")]
 public sealed class ReceiptContractTests
 {
     [Theory]

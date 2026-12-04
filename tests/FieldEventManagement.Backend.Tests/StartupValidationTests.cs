@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 namespace FieldEventManagement.Backend.Tests;
 
+[Trait("TestType", "Component")]
 public sealed class StartupValidationTests
 {
     private const string SecretMarker = "startup-secret-must-not-be-logged";

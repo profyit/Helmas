@@ -10,6 +10,7 @@ using OpenIddict.EntityFrameworkCore.Models;
 namespace FieldEventManagement.Backend.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Trait("TestType", "Integration")]
 public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixture<SqlDatabaseFixture>
 {
     private static readonly EventActor Dispatcher = new("dispatcher", ActorRole.Dispatcher, true);

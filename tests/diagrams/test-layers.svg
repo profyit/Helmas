@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc"><title id="title">Test layers and evidence boundaries</title><desc id="desc">Choose the layer that can observe the failure; keep coverage and acceptance scope explicit.</desc>
+<rect width="1200" height="650" rx="22" fill="#f1f5f9"/><rect x="20" y="20" width="1160" height="130" rx="18" fill="#102a43"/>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="48" y="59" font-size="13" fill="#5eead4" letter-spacing="2">HELMAS / TEST ENGINEERING</text><text x="48" y="96" font-size="29" font-weight="700" fill="#fff">Test layers and evidence boundaries</text><text x="48" y="126" font-size="16" fill="#d9e2ec">Choose the layer that can observe the failure; keep coverage and acceptance scope explicit.</text>
+<rect x="30" y="176" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="30" y="176" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="52" y="206" font-size="12" font-weight="700" fill="#0f766e">01 / UNIT</text>
+<text x="52" y="238" font-size="20" font-weight="700" fill="#102a43">Rules and contracts</text>
+<text x="52" y="269" font-size="15" fill="#334155">Real domain and validators</text>
+<text x="52" y="293" font-size="15" fill="#334155">No database or network required</text>
+<text x="52" y="317" font-size="15" fill="#334155">Assert outcomes and rejected inputs</text>
+<rect x="420" y="176" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="420" y="176" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="442" y="206" font-size="12" font-weight="700" fill="#0f766e">02 / COMPONENT</text>
+<text x="442" y="238" font-size="20" font-weight="700" fill="#102a43">Application wiring</text>
+<text x="442" y="269" font-size="15" fill="#334155">Real hosts, forms and adapters</text>
+<text x="442" y="293" font-size="15" fill="#334155">Control only external boundaries</text>
+<text x="442" y="317" font-size="15" fill="#334155">Inspect requests, UI and state</text>
+<rect x="810" y="176" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="810" y="176" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="832" y="206" font-size="12" font-weight="700" fill="#0f766e">03 / PERSISTENCE</text>
+<text x="832" y="238" font-size="20" font-weight="700" fill="#102a43">Durable SQLite behavior</text>
+<text x="832" y="269" font-size="15" fill="#334155">Real isolated files and migrations</text>
+<text x="832" y="293" font-size="15" fill="#334155">Capacity, leases and transactions</text>
+<text x="832" y="317" font-size="15" fill="#334155">Assert durable rows and fencing</text>
+<rect x="30" y="384" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="30" y="384" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="52" y="414" font-size="12" font-weight="700" fill="#0f766e">04 / INTEGRATION</text>
+<text x="52" y="446" font-size="20" font-weight="700" fill="#102a43">SQL and trusted services</text>
+<text x="52" y="477" font-size="15" fill="#334155">Real SQL / Identity / HTTP paths</text>
+<text x="52" y="501" font-size="15" fill="#334155">Commands, auth and worker recovery</text>
+<text x="52" y="525" font-size="15" fill="#334155">Assert commit and delivery effects</text>
+<rect x="420" y="384" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="420" y="384" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="442" y="414" font-size="12" font-weight="700" fill="#0f766e">05 / COMPATIBILITY</text>
+<text x="442" y="446" font-size="20" font-weight="700" fill="#102a43">Dependency contract checks</text>
+<text x="442" y="477" font-size="15" fill="#334155">Probe third-party APIs and TLS</text>
+<text x="442" y="501" font-size="15" fill="#334155">Separate from application proof</text>
+<text x="442" y="525" font-size="15" fill="#334155">Use native TestType selectors</text>
+<rect x="810" y="384" width="360" height="180" rx="14" fill="#fff" stroke="#cbd5e1"/>
+<rect x="810" y="384" width="6" height="180" rx="3" fill="#0f766e"/>
+<text x="832" y="414" font-size="12" font-weight="700" fill="#0f766e">06 / BROWSER + MANUAL</text>
+<text x="832" y="446" font-size="20" font-weight="700" fill="#102a43">User and OS evidence</text>
+<text x="832" y="477" font-size="15" fill="#334155">Production SPA and real APIs</text>
+<text x="832" y="501" font-size="15" fill="#334155">Provider/Windows need observation</text>
+<text x="832" y="525" font-size="15" fill="#334155">No invented coverage percentage</text>
+<text x="42" y="623" font-size="14" fill="#475569">Owner: tests/TESTING_GUIDE.md · Static procedure; measured graphics are generated in TestResults.</text></g></svg>
