@@ -23,7 +23,7 @@ public sealed class BackendOptionsTests
     {
         var options = ValidOptions();
         options.SqlRetryCount = retries;
-        Assert.Equal(valid, BackendOptions.IsValid(options));
+        Assert.Equal(valid, new BackendOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public sealed class BackendOptionsTests
     {
         var options = ValidOptions();
         options.InitializationTimeout = TimeSpan.FromMilliseconds(milliseconds);
-        Assert.Equal(valid, BackendOptions.IsValid(options));
+        Assert.Equal(valid, new BackendOptionsValidator().Validate(null, options).Succeeded);
     }
 
     private static BackendOptions ValidOptions() => new()
@@ -58,7 +58,7 @@ public sealed class BackendOptionsTests
             SqlConnectionString = "Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false",
             AllowedOrigins = [origin]
         };
-        Assert.Equal(valid, BackendOptions.IsValid(options));
+        Assert.Equal(valid, new BackendOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Theory]
@@ -68,10 +68,10 @@ public sealed class BackendOptionsTests
     [InlineData("Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=true")]
     public void MissingOrInsecureDatabaseConfigurationIsRejected(string connection)
     {
-        Assert.False(BackendOptions.IsValid(new BackendOptions
+        Assert.False(new BackendOptionsValidator().Validate(null, new BackendOptions
         {
             SqlConnectionString = connection,
             AllowedOrigins = ["https://localhost:4200"]
-        }));
+        }).Succeeded);
     }
 }

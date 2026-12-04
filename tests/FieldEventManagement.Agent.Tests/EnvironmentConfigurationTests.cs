@@ -16,6 +16,6 @@ public sealed class EnvironmentConfigurationTests
             .AddJsonFile($"appsettings.{environment}.json");
         var options = configuration.GetSection(DeliveryOptions.SectionName).Get<DeliveryOptions>();
         Assert.NotNull(options);
-        Assert.Equal(valid, DeliveryOptions.IsValid(options));
+        Assert.Equal(valid, new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 }

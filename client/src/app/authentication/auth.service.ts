@@ -205,7 +205,7 @@ export class AuthService {
     this.client.logOut(true);
   }
 
-  /** Ends the Identity SSO session with the same antiforgery-protected POST the confirmation page used. */
+  /** Ends the Identity SSO session with an antiforgery-protected POST. */
   private async endIdentitySession(): Promise<void> {
     const parameters = new URLSearchParams({ client_id: environment.oidcClientId });
     const idToken = this.client.getIdToken();

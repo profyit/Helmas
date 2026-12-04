@@ -14,7 +14,8 @@ describe('OIDC redirect storage', () => {
     expect(storage.getItem('access_token')).toBe('private-value');
     expect(new RedirectStorage().getItem('access_token')).toBeNull();
     expect(new RedirectStorage().getItem('nonce')).toBe('correlation-nonce');
-    storage.clearCorrelation();
+    storage.removeItem('nonce');
+    storage.removeItem('PKCE_verifier');
     expect(Object.keys(sessionStorage)).toEqual([]);
   });
 });

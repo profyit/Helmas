@@ -79,9 +79,6 @@ public sealed class FieldEvent
         return value;
     }
 
-    public IReadOnlyCollection<EventTrigger> AllowedTriggers(EventActor actor) =>
-        EventStateMachine.Create(Status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, AssignedTechnicianId)).ToArray();
-
     public void Assign(EventMutation mutation, string technicianId, bool technicianEnabled)
     {
         Require(mutation.Actor, EventTrigger.Assign);

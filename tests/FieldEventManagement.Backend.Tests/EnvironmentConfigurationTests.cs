@@ -18,6 +18,6 @@ public sealed class EnvironmentConfigurationTests
         configuration["Backend:SqlConnectionString"] = "Server=localhost;Database=FieldEvents;Integrated Security=true;Encrypt=true;TrustServerCertificate=false";
         var options = configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();
         Assert.NotNull(options);
-        Assert.Equal(validWithDatabase, BackendOptions.IsValid(options));
+        Assert.Equal(validWithDatabase, new BackendOptionsValidator().Validate(null, options).Succeeded);
     }
 }

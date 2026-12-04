@@ -21,6 +21,4 @@ public sealed class DeliveryOptions
     public int MaxBodyBytes { get; set; }
     public TimeSpan DeliveredPayloadRetention { get; set; }
     public TimeSpan CleanupInterval { get; set; }
-
-    public static bool IsValid(DeliveryOptions options) => new DeliveryOptionsValidator().Validate(null, options).Succeeded;
 }

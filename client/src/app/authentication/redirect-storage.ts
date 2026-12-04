@@ -20,8 +20,4 @@ export class RedirectStorage extends OAuthStorage {
     if (this.correlationKeys.has(key)) sessionStorage.removeItem(`field-events.oidc.${key}`);
     else this.memory.delete(key);
   }
-
-  clearCorrelation(): void {
-    for (const key of this.correlationKeys) this.removeItem(key);
-  }
 }

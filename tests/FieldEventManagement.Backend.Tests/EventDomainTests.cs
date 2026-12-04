@@ -45,7 +45,7 @@ public sealed partial class EventDomainTests
             if (trigger == EventTrigger.Assign) value.Assign(new(Dispatcher, Clock), Technician.UserId, true);
             else value.Transition(new(Dispatcher, Clock), trigger);
         }
-        Assert.Equal(target.HasValue, value.AllowedTriggers(Dispatcher).Contains(trigger));
+        Assert.Equal(target.HasValue, FieldEvent.AllowedActions(value.Status, value.AssignedTechnicianId, Dispatcher).Contains(FieldEvent.Action(trigger)));
         if (target.HasValue)
         {
             Act();
@@ -73,7 +73,7 @@ public sealed partial class EventDomainTests
         var value = At(status);
         foreach (var actor in new[] { Technician with { UserId = "other" }, Technician with { IsEnabled = false }, Dispatcher with { IsEnabled = false } })
         {
-            Assert.Empty(value.AllowedTriggers(actor));
+            Assert.Empty(FieldEvent.AllowedActions(value.Status, value.AssignedTechnicianId, actor));
             Assert.Throws<UnauthorizedAccessException>(() => value.Transition(new(actor, Clock), trigger));
             Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(new(actor, Clock), "comment"));
         }
@@ -95,7 +95,7 @@ public sealed partial class EventDomainTests
         Assert.Throws<InvalidOperationException>(() => value.Reassign(new(Dispatcher, Clock), Technician.UserId, true));
         value.Reassign(new(Dispatcher, Clock), "replacement", true, "handover");
         Assert.Equal(status, value.Status);
-        Assert.Empty(value.AllowedTriggers(Technician));
+        Assert.Empty(FieldEvent.AllowedActions(value.Status, value.AssignedTechnicianId, Technician));
         Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(new(Technician, Clock), "stale owner"));
         Assert.Equal(Technician.UserId, value.History.Last().OldTechnicianId);
         Assert.Equal("replacement", value.History.Last().NewTechnicianId);
@@ -111,7 +111,7 @@ public sealed partial class EventDomainTests
         Assert.Throws<InvalidOperationException>(() => value.Reassign(new(Dispatcher, Clock), "replacement", true));
         Assert.Throws<InvalidOperationException>(() => value.ChangePriority(new(Dispatcher, Clock), EventPriority.Critical));
         Assert.Throws<InvalidOperationException>(() => value.AddComment(new(Dispatcher, Clock), "late"));
-        Assert.Empty(value.AllowedTriggers(Dispatcher));
+        Assert.Empty(FieldEvent.AllowedActions(value.Status, value.AssignedTechnicianId, Dispatcher));
     }
 
     [Fact]

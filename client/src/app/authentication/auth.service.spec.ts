@@ -100,8 +100,8 @@ describe('authentication renewal', () => {
         statusText: 'No Content',
         headers: { 'X-Push-Unsubscribe-Allowed': 'true' },
       });
-    // The identity session ends through the antiforgery-protected POST the old
-    // confirmation page used, so the local token cleanup never redirects.
+    // The identity session ends through an antiforgery-protected POST,
+    // so the local token cleanup never redirects.
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });

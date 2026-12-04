@@ -5,7 +5,7 @@ namespace FieldEventManagement.Agent.Tests;
 public sealed class DeliveryOptionsTests
 {
     [Fact]
-    public void ValidConfigurationIsAccepted() => Assert.True(DeliveryOptions.IsValid(ValidOptions()));
+    public void ValidConfigurationIsAccepted() => Assert.True(new DeliveryOptionsValidator().Validate(null, ValidOptions()).Succeeded);
 
     [Theory]
     [InlineData(0)]
@@ -14,7 +14,7 @@ public sealed class DeliveryOptionsTests
     {
         var options = ValidOptions();
         options.MaxOutstandingItems = capacity;
-        Assert.False(DeliveryOptions.IsValid(options));
+        Assert.False(new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public sealed class DeliveryOptionsTests
     {
         var options = ValidOptions();
         options.LeaseDuration = options.Timeout;
-        Assert.False(DeliveryOptions.IsValid(options));
+        Assert.False(new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Theory]
@@ -33,7 +33,7 @@ public sealed class DeliveryOptionsTests
     {
         var options = ValidOptions();
         options.BackendUrl = address;
-        Assert.False(DeliveryOptions.IsValid(options));
+        Assert.False(new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class DeliveryOptionsTests
     {
         var options = ValidOptions();
         options.MaxOutstandingPayloadBytes = options.MaxBodyBytes - 1;
-        Assert.False(DeliveryOptions.IsValid(options));
+        Assert.False(new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class DeliveryOptionsTests
     {
         var options = ValidOptions();
         options.Transport = (DeliveryTransport)99;
-        Assert.False(DeliveryOptions.IsValid(options));
+        Assert.False(new DeliveryOptionsValidator().Validate(null, options).Succeeded);
     }
 
     private static DeliveryOptions ValidOptions() => new()
