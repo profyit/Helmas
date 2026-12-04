@@ -10,6 +10,7 @@ public sealed record AdmissionResult(AdmissionDisposition Disposition, SourceRec
 
 public sealed class EventAdmission(AgentDbContext database, QueueCapacity capacity, QueueWakeup wakeup, TimeProvider clock)
 {
+    /// <summary>Accepts a validated payload only after durable receipt/queue storage; identical retries reuse its receipt.</summary>
     public async Task<AdmissionResult> AdmitAsync(EventPayload payload, CancellationToken cancellationToken)
     {
         var json = CanonicalPayload.Serialize(payload);

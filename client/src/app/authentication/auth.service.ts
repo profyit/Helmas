@@ -53,6 +53,7 @@ export class AuthService {
     return this.oauth;
   }
 
+  /** Shares one initialization result so route guards cannot restart the PKCE flow. */
   initialize(oauth: OAuthService, storage: OAuthStorage): Promise<void> {
     this.initialization ??= this.initializeSession(oauth, storage);
     return this.initialization;
@@ -119,6 +120,7 @@ export class AuthService {
     return result.requestToken;
   }
 
+  /** Establishes the Identity cookie; the OIDC callback obtains the workspace tokens separately. */
   async submitCredentials(email: string, password: string): Promise<void> {
     const token = await this.csrfToken();
     await firstValueFrom(
@@ -130,6 +132,7 @@ export class AuthService {
     );
   }
 
+  /** Returns a usable bearer token, renewing when possible; an empty string means none is available. */
   token(): Promise<string> {
     if (!this.oauth) return Promise.resolve('');
     if (this.client.hasValidAccessToken()) return Promise.resolve(this.client.getAccessToken());
@@ -137,6 +140,7 @@ export class AuthService {
     return this.renew();
   }
 
+  /** Shares one refresh within this tab and rejects results from a session ended during renewal. */
   renew(): Promise<string> {
     if (this.refreshing) return this.refreshing;
     const generation = this.generation;
@@ -162,6 +166,7 @@ export class AuthService {
     return this.refreshing;
   }
 
+  /** Ends local access and attempts remote revocation; browser unsubscribe requires server approval. */
   async logout(): Promise<void> {
     const cleanup = this.browserPush.captureCleanup(this.userId());
     this.generation++;
@@ -232,6 +237,7 @@ export class AuthService {
     );
   }
 
+  /** Invalidates in-flight renewal and clears local credentials without claiming remote revocation. */
   private clear(): void {
     this.browserPush.clearOwner();
     this.generation++;

@@ -19,6 +19,7 @@ public sealed partial class QueueForwardingWorker(IServiceScopeFactory scopes, Q
         await Task.WhenAll(tasks);
     }
 
+    /// <summary>Delivers one leased item at a time; interrupted work remains recoverable after lease expiry.</summary>
     private async Task RunLaneAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
@@ -49,6 +50,7 @@ public sealed partial class QueueForwardingWorker(IServiceScopeFactory scopes, Q
         }
     }
 
+    /// <summary>Classifies delivery failures for durable retry; host shutdown cancellation propagates without completion.</summary>
     private static async Task<DeliveryResult> DeliverAsync(IEventTransport transport, QueuedEvent row,
         CancellationToken timeoutToken, CancellationToken stoppingToken)
     {

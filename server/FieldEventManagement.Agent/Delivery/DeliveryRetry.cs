@@ -10,6 +10,7 @@ public sealed class DeliveryRetry(IOptions<DeliveryOptions> options)
     private const int JitterScale = 1000;
     private const int MinimumJitter = JitterScale / 2;
 
+    /// <summary>Jitters capped exponential backoff; a longer server Retry-After takes precedence over that cap.</summary>
     public TimeSpan Delay(int attempt, TimeSpan? retryAfter)
     {
         var settings = options.Value;

@@ -49,6 +49,7 @@ export class PushEnrollmentStore {
       });
     });
   }
+  /** Reads browser and server enrollment without prompting; only the latest session/read may update UI. */
   async refresh(): Promise<void> {
     this.readsChanged.next();
     const read = ++this.refreshGeneration;
@@ -105,6 +106,7 @@ export class PushEnrollmentStore {
         );
     }
   }
+  /** Requests permission from a user gesture and binds the endpoint to the current server session. */
   async enable(): Promise<void> {
     const configuration = this.configuration;
     if (this.busy() || !configuration?.enabled || !this.browser.enabled) return;
@@ -139,6 +141,7 @@ export class PushEnrollmentStore {
       if (this.valid(generation)) this.busyState.set(false);
     }
   }
+  /** Revokes server enrollment first; unsubscribes the browser only when no eligible binding needs it. */
   async disable(): Promise<void> {
     const current = this.current();
     if (!current || this.busy()) return;
@@ -170,6 +173,7 @@ export class PushEnrollmentStore {
       if (this.valid(generation)) this.busyState.set(false);
     }
   }
+  /** Revokes the known old endpoint after browser rotation; replacement requires explicit enablement. */
   private async subscriptionChanged(previous: PushSubscription | null): Promise<void> {
     const current = this.current();
     const generation = this.generation;
@@ -198,6 +202,7 @@ export class PushEnrollmentStore {
         );
     }
   }
+  /** Records browser ownership only after enrollment succeeds for the still-current session. */
   private async enroll(native: PushSubscription, generation: number): Promise<void> {
     const data = native.toJSON();
     const p256dh = data.keys?.['p256dh'];
@@ -221,6 +226,7 @@ export class PushEnrollmentStore {
     this.currentState.set(result);
     this.messageState.set('Push is enabled for this browser and session.');
   }
+  /** Prevents async work from a previous session or destroyed store from updating enrollment state. */
   private valid(generation: number): boolean {
     return (
       generation === this.generation &&

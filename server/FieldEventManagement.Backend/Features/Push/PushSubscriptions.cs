@@ -17,6 +17,7 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
     IOptions<PushOptions> options, TimeProvider clock)
 {
     public const string UnsubscribeAllowedHeader = "X-Push-Unsubscribe-Allowed";
+    /// <summary>Requires at least one unrevoked binding to a human session that remains eligible now.</summary>
     public async Task<bool> EligibleAsync(Guid subscriptionId, string userId, CancellationToken cancellationToken)
     {
         var bindings = await database.PushSessionBindings.AsNoTracking().Where(value => value.SubscriptionId == subscriptionId
@@ -25,6 +26,7 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
             if (await sessions.FindEligibleAsync(session, userId, cancellationToken) is not null) return true;
         return false;
     }
+    /// <summary>Binds a validated, protected endpoint to an eligible session without transferring another account's endpoint.</summary>
     public async Task<EnrollmentResult> EnrollAsync(HumanSession session, PushEnrollment input, CancellationToken cancellationToken)
     {
         if (!options.Value.Enabled) return new(EnrollmentOutcome.Disabled);
@@ -78,6 +80,8 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
         catch (DbUpdateException exception) when (exception.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
         { return new(EnrollmentOutcome.Conflict); }
     }
+    /// <summary>Revokes a selected subscription's user bindings, or this session's bindings when no ID is supplied.</summary>
+    /// <remarks>Browser unsubscribe is allowed only when affected endpoints have no remaining eligible bindings.</remarks>
     public async Task<PushRevocation?> RevokeAsync(HumanSession session, Guid? subscriptionId, CancellationToken cancellationToken)
     {
         return await database.Database.CreateExecutionStrategy().ExecuteAsync(async () =>

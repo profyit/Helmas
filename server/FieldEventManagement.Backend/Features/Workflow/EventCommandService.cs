@@ -8,6 +8,7 @@ namespace FieldEventManagement.Backend.Features.Workflow;
 
 public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvider clock)
 {
+    /// <summary>Executes or replays an actor-scoped operation, preserving generated identities across SQL retries.</summary>
     public async Task<CommandResult> ExecuteAsync(CommandRequest request, CancellationToken cancellationToken)
     {
         var validation = await new EventCommandValidator().ValidateAsync(request.Command, cancellationToken);
@@ -33,6 +34,7 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         });
     }
 
+    /// <summary>Commits domain changes, history, notifications, outbox work and the replay receipt in one transaction.</summary>
     private async Task<CommandResult> AttemptAsync(CommandRequest request, CommandIdentifiers ids, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -79,6 +81,7 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         return Completed(receipt);
     }
 
+    /// <summary>Rechecks target access before replay; reusing an operation ID with different input conflicts.</summary>
     private static async Task<CommandResult?> ReplayAsync(AppDbContext database, CommandRequest request,
         CommandIdentifiers ids, CancellationToken cancellationToken)
     {

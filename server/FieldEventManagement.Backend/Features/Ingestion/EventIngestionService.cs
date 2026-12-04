@@ -14,6 +14,7 @@ public sealed record IngestionResult(IngestionOutcome Outcome, BackendReceipt? R
 
 public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvider clock)
 {
+    /// <summary>Validates source authority and content, then persists the event and outbox together or replays its receipt.</summary>
     public async Task<IngestionResult> HandleAsync(DeliveryEnvelope envelope, string agentId, CancellationToken cancellationToken)
     {
         if (envelope.Payload is null) return new(IngestionOutcome.Invalid);
@@ -60,6 +61,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
          where grant.AgentClientId == agent && grant.SourceId == source && grant.IsEnabled && origin.IsEnabled
          select grant).AnyAsync(cancellationToken);
 
+    /// <summary>Accepts duplicate identities only when source identity and content match the original committed event.</summary>
     private static async Task<IngestionResult?> FindExistingAsync(AppDbContext database, DeliveryEnvelope envelope,
         string hash, CancellationToken cancellationToken)
     {

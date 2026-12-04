@@ -80,6 +80,7 @@ export class EventConnection {
     this.stopped = false;
     void this.connect();
   }
+  /** Stops reconnect attempts and tells workspace stores to discard session-owned pending state. */
   private endSession(): void {
     const wasStarted = this.started;
     this.started = false;
@@ -103,10 +104,12 @@ export class EventConnection {
       this.scheduleRetry();
     }
   }
+  /** Refreshes authoritative snapshots after connecting because invalidations may have been missed. */
   private connected(): void {
     this.state.set('Live updates connected');
     this.changed.next();
   }
+  /** Retries failed starts and closed connections beyond SignalR's automatic reconnect cycle. */
   private scheduleRetry(): void {
     if (this.stopped) return;
     this.state.set('Live updates unavailable. Reconnecting…');

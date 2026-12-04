@@ -11,6 +11,7 @@ public sealed class MachineTokenCache(OpenIddictClientService client, IOptions<M
     private string? token;
     private DateTimeOffset renewAtUtc;
 
+    /// <summary>Serializes token acquisition and renews before expiry using the configured skew.</summary>
     public async Task<string> GetAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
@@ -38,6 +39,7 @@ public sealed class MachineTokenCache(OpenIddictClientService client, IOptions<M
         finally { gate.Release(); }
     }
 
+    /// <summary>Discards cached credentials so the transport can retry authentication with a fresh token.</summary>
     public async Task InvalidateAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);

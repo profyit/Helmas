@@ -12,6 +12,7 @@ namespace FieldEventManagement.Backend.Authentication;
 public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations, IOpenIddictApplicationManager applications,
     UserManager<AppUser> users, IOptions<AuthenticationOptions> options, TimeProvider clock, AppDbContext database)
 {
+    /// <summary>Creates the authorization ID used to identify the human session and its push bindings.</summary>
     public async Task<string> CreateAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var application = await applications.FindByClientIdAsync(options.Value.SpaClientId, cancellationToken)
@@ -31,6 +32,7 @@ public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations
         return await FindEligibleAsync(id, subject, cancellationToken);
     }
 
+    /// <summary>Requires valid authorization, matching subject, fixed session lifetime and an enabled user.</summary>
     public async Task<HumanSession?> FindEligibleAsync(string id, string subject, CancellationToken cancellationToken)
     {
         if (!await database.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>().AnyAsync(value =>
@@ -44,6 +46,7 @@ public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations
         return user is { IsEnabled: true } ? new HumanSession(id, user, created.Value + options.Value.SessionLifetime) : null;
     }
 
+    /// <summary>Confirms durable authorization revocation before revoking the session's push bindings.</summary>
     public async Task RevokeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var id = principal.GetAuthorizationId();

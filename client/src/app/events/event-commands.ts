@@ -23,6 +23,7 @@ export class EventCommands {
       this.message.set('');
     });
   }
+  /** Assigns one operation ID and blocks new actions while an earlier outcome remains unconfirmed. */
   async execute(eventId: string, input: Omit<EventCommand, 'operationId'>): Promise<boolean> {
     if (this.busy()) return false;
     if (this.previous()) {
@@ -34,10 +35,12 @@ export class EventCommands {
     this.previous.set({ eventId, command: { ...input, operationId: crypto.randomUUID() } });
     return this.send();
   }
+  /** Resends the original command, including its operation ID and expected version, for server replay. */
   async retry(): Promise<boolean> {
     if (this.busy()) return false;
     return this.send();
   }
+  /** Retains uncertain network/server outcomes for retry; definitive client errors release the command. */
   private async send(): Promise<boolean> {
     const pending = this.previous();
     if (!pending) return false;

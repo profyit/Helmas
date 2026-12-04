@@ -7,6 +7,7 @@ namespace FieldEventManagement.Agent.Persistence;
 
 public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<DeliveryOptions> options, TimeProvider clock, DeliveryRetry retry)
 {
+    /// <summary>Leases due or abandoned work atomically; each claim consumes an attempt before network delivery.</summary>
     public async Task<List<QueuedEvent>> ClaimAsync(string owner, int count, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -39,6 +40,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
         return claimed;
     }
 
+    /// <summary>Records an outcome only for the current unexpired lease; false means the worker no longer owns it.</summary>
     public async Task<bool> CompleteAsync(Guid id, string owner, DeliveryResult result, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();

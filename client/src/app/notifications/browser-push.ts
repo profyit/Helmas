@@ -28,6 +28,7 @@ export class BrowserPush {
   clearOwner(): void {
     this.owner = null;
   }
+  /** Captures this account's known endpoint so delayed cleanup skips a replacement subscription. */
   captureCleanup(userId: string): () => Promise<void> {
     const owner = this.owner?.userId === userId ? this.owner : null;
     return async () => {
@@ -40,11 +41,13 @@ export class BrowserPush {
     await this.captureCleanup(userId)();
     this.owner = null;
   }
+  /** Replaces an existing browser endpoint after explicit enablement encounters an ownership conflict. */
   async replacePreviousSubscription(): Promise<void> {
     if (!this.sw) return;
     await this.sw.unsubscribe();
     this.owner = null;
   }
+  /** Matches the server's canonical URL hash without exposing endpoint secrets in list responses. */
   async endpointHash(endpoint: string): Promise<string> {
     const bytes = new TextEncoder().encode(new URL(endpoint).href);
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (value) =>

@@ -7,6 +7,7 @@ namespace FieldEventManagement.Backend.Features.Push;
 
 public sealed class PushDelivery(AppDbContext database, PushSubscriptions subscriptions, IPushSender sender, Microsoft.Extensions.Options.IOptions<OutboxOptions> options, TimeProvider clock)
 {
+    /// <summary>Rechecks ACK, session eligibility and lease ownership before sending; provider sends cannot be recalled.</summary>
     public async Task<PushSendResult> SendAsync(NotificationDelivery row, CancellationToken cancellationToken)
     {
         if (await database.UserNotifications.AnyAsync(value => value.Id == row.NotificationId && value.AcknowledgedAtUtc != null, cancellationToken))
