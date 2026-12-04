@@ -43,3 +43,35 @@ it('shares real OAuth configuration and initialization without resetting discove
   expect(oauth.tokenEndpoint).toBe(new URL('connect/token', environment.oidcAuthority).href);
   TestBed.inject(HttpTestingController).verify();
 });
+
+it('initializes a fresh injector independently without reusing another OAuth client startup', async () => {
+  const createClient = (): OAuthService => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideOAuthClient(),
+        { provide: OAuthStorage, useClass: MemoryStorage },
+      ],
+    });
+    const oauth = TestBed.inject(OAuthService);
+    vi.spyOn(oauth, 'loadDiscoveryDocument').mockResolvedValue(
+      new OAuthSuccessEvent('discovery_document_loaded'),
+    );
+    return oauth;
+  };
+  const firstClient = createClient();
+  const first = TestBed.runInInjectionContext(initializeAuthentication);
+  await first;
+  TestBed.resetTestingModule();
+  const secondClient = createClient();
+  const secondDiscovery = vi.spyOn(secondClient, 'loadDiscoveryDocument');
+  const second = TestBed.runInInjectionContext(initializeAuthentication);
+  expect(secondClient).not.toBe(firstClient);
+  expect(second).not.toBe(first);
+  await second;
+  expect(secondClient.issuer).toBe(environment.oidcAuthority);
+  expect(secondDiscovery).toHaveBeenCalledTimes(1);
+  expect(TestBed.inject(AuthService).status()).toBe('signed-out');
+  TestBed.inject(HttpTestingController).verify();
+});

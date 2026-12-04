@@ -1,52 +1,42 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '@app/authentication/auth.service';
+import { environment } from '@environments/environment';
+import { HubConnectionState } from '@microsoft/signalr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventConnection } from './event-connection';
+import { EVENT_HUB_CONNECTION, EventConnection } from './event-connection';
 
-const hub = vi.hoisted(() => ({
+const hub = {
   handlers: new Map<string, (message?: unknown) => void>(),
   reconnecting: () => {},
   reconnected: () => {},
   closed: () => {},
   start: vi.fn<() => Promise<void>>(),
   stop: vi.fn<() => Promise<void>>(),
-}));
-vi.mock('@microsoft/signalr', () => ({
-  LogLevel: { None: 6 },
-  HubConnectionBuilder: class {
-    withUrl(): this {
-      return this;
-    }
-    withAutomaticReconnect(): this {
-      return this;
-    }
-    configureLogging(): this {
-      return this;
-    }
-    build(): typeof hub & {
-      on: (name: string, handler: (message?: unknown) => void) => void;
-      onreconnecting: (handler: () => void) => void;
-      onreconnected: (handler: () => void) => void;
-      onclose: (handler: () => void) => void;
-    } {
-      return Object.assign(hub, {
-        on: (name: string, handler: (message?: unknown) => void) => {
-          hub.handlers.set(name, handler);
-        },
-        onreconnecting: (handler: () => void) => {
-          hub.reconnecting = handler;
-        },
-        onreconnected: (handler: () => void) => {
-          hub.reconnected = handler;
-        },
-        onclose: (handler: () => void) => {
-          hub.closed = handler;
-        },
-      });
-    }
+};
+const connection = Object.assign(hub, {
+  on: (name: string, handler: (message?: unknown) => void): void => {
+    hub.handlers.set(name, handler);
   },
-}));
+  onreconnecting: (handler: () => void): void => {
+    hub.reconnecting = handler;
+  },
+  onreconnected: (handler: () => void): void => {
+    hub.reconnected = handler;
+  },
+  onclose: (handler: () => void): void => {
+    hub.closed = handler;
+  },
+});
+
+it('constructs the real production SignalR client for the configured hub without opening it eagerly', () => {
+  TestBed.configureTestingModule({
+    providers: [{ provide: AuthService, useValue: { token: () => Promise.resolve('test-token') } }],
+  });
+  const actual = TestBed.inject(EVENT_HUB_CONNECTION);
+  expect(actual.baseUrl).toBe(environment.hubUrl);
+  expect(actual.state).toBe(HubConnectionState.Disconnected);
+});
 
 describe('live connection lifecycle', () => {
   const status = signal('authenticated');
@@ -59,6 +49,7 @@ describe('live connection lifecycle', () => {
     TestBed.configureTestingModule({
       providers: [
         EventConnection,
+        { provide: EVENT_HUB_CONNECTION, useValue: connection },
         { provide: AuthService, useValue: { status, token: () => Promise.resolve('test-token') } },
       ],
     });

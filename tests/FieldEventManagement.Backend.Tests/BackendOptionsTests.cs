@@ -75,4 +75,34 @@ public sealed class BackendOptionsTests
             AllowedOrigins = ["https://localhost:4200"]
         }).Succeeded);
     }
+
+    [Theory]
+    [InlineData("Server=localhost;Integrated Security=true;Encrypt=true", false)]
+    [InlineData("Database=FieldEvents;Integrated Security=true;Encrypt=true", false)]
+    [InlineData("Server=localhost;Database=FieldEvents;User ID=demo;Encrypt=true", false)]
+    [InlineData("Server=localhost;Database=FieldEvents;Password=private-sql-secret;Encrypt=true", false)]
+    [InlineData("Server=localhost;Database=FieldEvents;User ID=demo;Password=private-sql-secret;Encrypt=true", true)]
+    [InlineData("Server=localhost;Database=FieldEvents;Authentication=Active Directory Integrated;Encrypt=true", true)]
+    public void DatabaseIdentityRequiresExplicitAuthenticationWithoutLeakingConnectionValues(string connection, bool expected)
+    {
+        var options = ValidOptions(); options.SqlConnectionString = connection;
+        var result = new BackendOptionsValidator().Validate(null, options);
+        Assert.Equal(expected, result.Succeeded);
+        if (!expected)
+        {
+            Assert.True(result.Failed);
+            Assert.All(result.Failures, failure => Assert.DoesNotContain("private-sql-secret", failure));
+        }
+    }
+
+    [Theory]
+    [InlineData("https://localhost:4200?query=value")]
+    [InlineData("https://localhost:4200#fragment")]
+    public void CorsOriginsCannotContainQueryOrFragment(string origin)
+    {
+        var options = ValidOptions(); options.AllowedOrigins = [origin];
+        Assert.True(new BackendOptionsValidator().Validate(null, options).Failed);
+        options.AllowedOrigins = [];
+        Assert.True(new BackendOptionsValidator().Validate(null, options).Failed);
+    }
 }

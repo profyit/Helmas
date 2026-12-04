@@ -123,8 +123,13 @@ reusable field rules, and `FormField`/`FormRoot` integrate controls and submissi
 hold strings in the DOM; convert them to generated numeric enums at the API boundary. Do not
 reintroduce Reactive Forms or duplicate enum label mappings.
 
-Authentication initialization is shared by the shell and route guards through one memoized
-initialization promise. Configure the OAuth client once, then reuse discovery endpoints for renewal.
+Authentication initialization is shared by the shell and route guards through a memoized promise
+keyed by the injected OAuth client. Each client configures once and reuses discovery endpoints for
+renewal; independent application injectors initialize their own client instead of inheriting another
+client's startup result.
+The live-update service owns one native SignalR connection through `EVENT_HUB_CONNECTION`.
+Production uses the configured hub URL and current access-token factory; lifecycle tests replace
+that injected transport boundary while exercising the real service and its teardown/retry behavior.
 Tokens and claims remain in memory; redirect correlation alone uses session storage. The
 authenticated session owns live connection startup/cleanup, including when a workspace route is not
 mounted.

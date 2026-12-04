@@ -23,6 +23,43 @@ Historical advice does not authorize validation or security bypasses.
 
 ## Confirmed repository lessons
 
+### SignalR module mocks can depend on Angular spec import order — 2026-12-04
+
+- Subjects: Angular CLI unit-test bundling, Vitest module mocks, SignalR; paths:
+  `client/src/app/events/event-connection.ts` and its spec.
+- Cause/impact: a module mock of `@microsoft/signalr` did not reliably replace a client imported by
+  other expanded specs first. Lifecycle tests then observed no registrations in their fake handler
+  map, because the real service had another connection; the assertions depended on suite order.
+- Prevention: expose the actual connection through an Angular injection token and substitute that
+  external boundary with TestBed. Keep the real lifecycle owner under test, plus a separate real
+  factory wiring check. Do not reset module caches, suppress assertions or lengthen timers to hide it.
+- Evidence: the expanded suite reproduced missing fake listeners; the injected-boundary regressions
+  preserve listener/retry/logout assertions and verify the real production URL/disconnected state.
+
+### Invalid elliptic-curve points can throw platform exceptions on Windows — 2026-12-04
+
+- Subjects: .NET 10, Windows CNG, P-256 configuration validation; path:
+  `server/FieldEventManagement.Backend/Features/Push/PushOptions.cs`.
+- Cause/impact: importing a malformed uncompressed point through `ECDsa.Create(ECParameters)`
+  raised `PlatformNotSupportedException` wrapping `CryptographicException` on Windows. The validator
+  caught crypto/format/argument exceptions but let this malformed-key failure escape.
+- Prevention: at this configuration-validation boundary, translate the provider's platform exception
+  to the same safe failed validation result. Do not accept invalid keys or disclose key material.
+- Evidence: `PushOptionsTests` supplies an invalid curve point through the real validator and checks
+  failed validation and redacted output, alongside valid-key and other malformed-key cases.
+
+### Authentication startup caching must follow its injected client — 2026-12-04
+
+- Subjects: Angular/OAuth client lifetimes, independent injectors, test isolation; path:
+  `client/src/app/authentication/initialize-authentication.ts`.
+- Cause/impact: one module-level startup promise survived root injector teardown. A different OAuth
+  client could receive an earlier injector's resolved promise without being configured or initialized;
+  the expanded suite exposed the error through a different test execution order.
+- Prevention: key startup memoization by the actual injected OAuth client. Preserve concurrent
+  same-client sharing and discovery-derived endpoints; do not reset the module cache to hide the issue.
+- Evidence: direct same-client concurrent/navigation checks and a separate two-injector regression
+  in `initialize-authentication.spec.ts`; no relative module mocks or production test-reset hooks.
+
 ### Exhausted SQL retries need their own worker boundary — 2026-12-03
 
 - Subjects: EF Core 10.0.15, outbox/push/presence workers, recovery.

@@ -87,6 +87,46 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         var workloads = await dispatcher.GetFromJsonAsync<TechnicianPage>("/api/v1/technicians", CancellationToken.None);
         Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && !item.Online);
     }
+    [Theory]
+    [InlineData(EventSort.Priority, false)]
+    [InlineData(EventSort.Priority, true)]
+    [InlineData(EventSort.Title, false)]
+    [InlineData(EventSort.Title, true)]
+    [InlineData(EventSort.Status, false)]
+    [InlineData(EventSort.Status, true)]
+    [InlineData(EventSort.UpdatedAtUtc, false)]
+    [InlineData(EventSort.UpdatedAtUtc, true)]
+    [InlineData(EventSort.ReceivedAtUtc, false)]
+    [InlineData(EventSort.ReceivedAtUtc, true)]
+    public async Task PublishedSortsAndDirectionAreAppliedByTheSqlBackedReadEndpoint(EventSort sort, bool descending)
+    {
+        var type = Guid.NewGuid().ToString("N");
+        var before = new ReadClock(DateTimeOffset.Parse("2026-12-04T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        var after = new ReadClock(before.GetUtcNow().AddHours(1));
+        FieldEvent Create(string title, EventPriority priority, TimeProvider clock) => FieldEvent.Create(
+            new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString(), new string('a', 64), fixture.Database.Demo.AgentClientId),
+            new(type, title, null, null, null, null, priority, before.GetUtcNow()), clock);
+        var first = Create("Alpha alarm", EventPriority.Low, before);
+        var second = Create("Zulu alarm", EventPriority.High, after);
+        await using (var database = fixture.Database.CreateContext())
+        {
+            var dispatcher = await database.Users.SingleAsync(user => user.Email == fixture.Database.Demo.DispatcherEmail, CancellationToken.None);
+            var technician = await database.Users.SingleAsync(user => user.Email == fixture.Database.Demo.TechnicianEmail, CancellationToken.None);
+            second.Assign(new(new(dispatcher.Id, ActorRole.Dispatcher, true), after), technician.Id, true);
+            database.Events.AddRange(first, second); await database.SaveChangesAsync(CancellationToken.None);
+        }
+        using var client = await HumanAsync();
+        var page = await client.GetFromJsonAsync<EventPage>($"/api/v1/events?type={type}&sort={sort}&descending={descending}", CancellationToken.None);
+        Assert.NotNull(page);
+        Assert.Equal(2, page.Total);
+        Assert.Equal(descending ? new[] { second.Id, first.Id } : [first.Id, second.Id], page.Items.Select(value => value.Id));
+    }
+
+    private sealed class ReadClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private FieldEvent NewEvent(string type, EventPriority priority) => FieldEvent.Create(
         new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, Guid.NewGuid().ToString(), new string('a', 64), fixture.Database.Demo.AgentClientId),
         new(type, "Read gate event", "Private description", "Private location", null, null, priority,

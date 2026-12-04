@@ -46,7 +46,7 @@ public sealed class PushOptionsValidator : IValidateOptions<PushOptions>
             return verifier.VerifyData(data, signature, HashAlgorithmName.SHA256) ? ValidateOptionsResult.Success
                 : ValidateOptionsResult.Fail("Push VAPID keys do not match.");
         }
-        catch (Exception exception) when (exception is FormatException or CryptographicException or ArgumentException)
+        catch (Exception exception) when (exception is FormatException or CryptographicException or ArgumentException or PlatformNotSupportedException)
         { return ValidateOptionsResult.Fail("Push requires valid P-256 VAPID key material."); }
     }
 }

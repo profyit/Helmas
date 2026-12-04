@@ -1,9 +1,22 @@
-import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@app/authentication/auth.service';
 import { environment } from '@environments/environment';
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr';
 import { fromEvent, Subject } from 'rxjs';
+
+/** One session-owned SignalR client; DI can replace only the transport boundary in tests. */
+export const EVENT_HUB_CONNECTION = new InjectionToken<HubConnection>('EventHubConnection', {
+  providedIn: 'root',
+  factory: () => {
+    const auth = inject(AuthService);
+    return new HubConnectionBuilder()
+      .withUrl(environment.hubUrl, { accessTokenFactory: () => auth.token() })
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.None)
+      .build();
+  },
+});
 
 @Injectable({ providedIn: 'root' })
 export class EventConnection {
@@ -19,11 +32,7 @@ export class EventConnection {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
   private stopped = false;
-  private readonly connection = new HubConnectionBuilder()
-    .withUrl(environment.hubUrl, { accessTokenFactory: () => this.auth.token() })
-    .withAutomaticReconnect()
-    .configureLogging(LogLevel.None)
-    .build();
+  private readonly connection = inject(EVENT_HUB_CONNECTION);
   readonly status = this.state.asReadonly();
 
   constructor() {

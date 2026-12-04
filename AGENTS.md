@@ -98,6 +98,7 @@ instructions only point here; they do not create additional policy.
 | C#, async, persistence, errors and configuration        | [.NET standards](.github/knowledge/standards/dotnet-standards.md)           |
 | Angular, TypeScript, state, templates and accessibility | [Angular standards](.github/knowledge/standards/angular-standards.md)       |
 | Markdown ownership, plans, evidence and changelog       | [Documentation management](.github/knowledge/documentation-management.md)   |
+| Open-source components used by client and server       | [Open-source solutions](docs/OPEN_SOURCE_SOLUTIONS.md)                      |
 | Significant reusable failure-prevention lessons         | [Error memory](.github/memory/errors.md)                                    |
 | Completion review                                       | [Meaningful-change checklist](.github/ai/checklists/meaningful-change.md)   |
 | Substantive changes by month                            | `.github/changelog/YYYY-MM.md`                                              |

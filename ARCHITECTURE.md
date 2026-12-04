@@ -1220,7 +1220,7 @@ workload counts and the expanded assignments. Separate reads can observe concurr
 links open dispatcher detail, which rechecks access. The dispatcher event filter also supports
 inspection across terminal states.
 
-OAuth setup and session initialization are memoized across the shell and guards, preserving
+OAuth setup and session initialization are memoized per injected OAuth client across the shell and guards, preserving
 discovery endpoints for renewal. The authenticated session owns the live connection even outside
 workspace routes. Confirmations retain the reviewed target/version and stop on component destruction;
 successful comments preserve newer unsent drafts. Notification enrollment/revocation uses serializable

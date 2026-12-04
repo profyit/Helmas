@@ -52,4 +52,71 @@ public sealed class AuthenticationOptionsTests
         SpaOrigin = "https://client.tests.localhost",
         SpaClientId = "test-spa"
     };
+
+    [Theory]
+    [InlineData("relative")]
+    [InlineData("http://identity.tests.localhost")]
+    [InlineData("https://identity.tests.localhost/path")]
+    [InlineData("https://user@identity.tests.localhost/")]
+    [InlineData("https://identity.tests.localhost/?query=value")]
+    [InlineData("https://identity.tests.localhost/#fragment")]
+    public void BothIdentityOriginsRejectAmbiguousAddresses(string address)
+    {
+        var environment = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development }).Environment;
+        foreach (var issuer in new[] { true, false })
+        {
+            var options = Valid();
+            if (issuer) options.Issuer = address; else options.SpaOrigin = address;
+            var result = new AuthenticationOptionsValidator(environment).Validate(null, options);
+            Assert.True(result.Failed);
+            Assert.Contains(issuer ? "Authentication:Issuer" : "Authentication:SpaOrigin", Assert.Single(result.Failures));
+        }
+    }
+
+    [Theory]
+    [InlineData("audience", 0)]
+    [InlineData("spa-client", 0)]
+    [InlineData("access", -1)]
+    [InlineData("session", 600000)]
+    [InlineData("code", 0)]
+    [InlineData("login-limit", 0)]
+    [InlineData("login-window", 0)]
+    [InlineData("exchange-timeout", 0)]
+    public void IndependentRequiredSettingsAreRejected(string field, double milliseconds)
+    {
+        var options = Valid();
+        switch (field)
+        {
+            case "audience": options.Audience = " "; break;
+            case "spa-client": options.SpaClientId = " "; break;
+            case "access": options.AccessTokenLifetime = TimeSpan.FromMilliseconds(milliseconds); break;
+            case "session": options.SessionLifetime = TimeSpan.FromMilliseconds(milliseconds); break;
+            case "code": options.AuthorizationCodeLifetime = TimeSpan.FromMilliseconds(milliseconds); break;
+            case "login-limit": options.LoginPermitLimit = 0; break;
+            case "login-window": options.LoginWindow = TimeSpan.FromMilliseconds(milliseconds); break;
+            case "exchange-timeout": options.TokenExchangeTimeout = TimeSpan.FromMilliseconds(milliseconds); break;
+            default: throw new ArgumentOutOfRangeException(nameof(field));
+        }
+        var environment = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development }).Environment;
+        var result = new AuthenticationOptionsValidator(environment).Validate(null, options);
+        Assert.True(result.Failed);
+        if (field != "access") Assert.Single(result.Failures);
+    }
+
+    [Fact]
+    public void ProductionRequiresBothCertificatesAndAcceptsPositiveTimerBoundaries()
+    {
+        var environment = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production }).Environment;
+        var validator = new AuthenticationOptionsValidator(environment);
+        var options = Valid();
+        options.SigningCertificatePath = "signing.pfx";
+        Assert.True(validator.Validate(null, options).Failed);
+        options.EncryptionCertificatePath = "encryption.pfx"; options.SigningCertificatePath = "";
+        Assert.True(validator.Validate(null, options).Failed);
+        options.SigningCertificatePath = "signing.pfx";
+        options.LoginWindow = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        options.TokenExchangeTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        options.TokenExchangeQueueLimit = 0;
+        Assert.True(validator.Validate(null, options).Succeeded);
+    }
 }
