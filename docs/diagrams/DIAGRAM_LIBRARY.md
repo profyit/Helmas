@@ -1,6 +1,6 @@
 # Diagram library
 
-This library contains 94 standalone SVG illustrations grouped by application functionality.
+This library contains 95 standalone SVG illustrations grouped by application functionality.
 Open a group for its reading guides and full-size illustrations. The owning Markdown retains editable
 Mermaid for flows and relationships; database field cards and selected offline layouts use native SVG.
 Update a diagram and its owner together.
@@ -17,7 +17,7 @@ Update a diagram and its owner together.
 | [Offline application](offline/OFFLINE_DIAGRAMS.md)                |    5 | Planned browser storage/replay, full-feature flow and technical stack.        |
 | [Setup and operational demos](operations/OPERATIONS_DIAGRAMS.md)  |    2 | Stack startup and reproducible role workflows.                                |
 | [Background jobs](background-jobs/BACKGROUND_JOB_DIAGRAMS.md)     |    1 | Hosted storage polling, failure classification and recovery.                  |
-| [Engineering guidance](guidance/ENGINEERING_GUIDANCE_DIAGRAMS.md) |   12 | Repository work, reviews and documentation ownership.                         |
+| [Engineering guidance](guidance/ENGINEERING_GUIDANCE_DIAGRAMS.md) |   13 | Repository work, reviews, documentation ownership and open-source inventory.  |
 
 ## Reading the illustrations
 

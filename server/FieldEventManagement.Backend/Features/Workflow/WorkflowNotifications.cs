@@ -11,65 +11,109 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
 {
     public async Task AddAsync(CommandContext context, string? oldTechnician, EventStatus oldStatus, CancellationToken cancellationToken)
     {
-        var value = context.Value;
-        var ids = context.Ids;
-        var actor = context.Request.Actor;
-        var command = context.Request.Command;
+        var notices = await RecipientsAsync(context, oldTechnician, cancellationToken);
+        foreach (var (user, kind) in notices.Where(notice => notice.User != context.Request.Actor.UserId))
+            AddNotification(context, user, kind);
+        AddInvalidations(context, oldTechnician, oldStatus);
+    }
+
+    // Recipient policy runs inside the command transaction, including tracked request decisions.
+    private async Task<HashSet<(string User, NotificationKind Kind)>> RecipientsAsync(CommandContext context, string? oldTechnician, CancellationToken cancellationToken)
+    {
         var dispatchers = await (from user in database.Users
                                  join membership in database.UserRoles on user.Id equals membership.UserId
                                  join role in database.Roles on membership.RoleId equals role.Id
                                  where user.IsEnabled && role.NormalizedName == IdentityRoles.Normalized.Dispatcher
                                  select user.Id).Distinct().ToArrayAsync(cancellationToken);
         var notices = new HashSet<(string User, NotificationKind Kind)>();
-        if (oldTechnician != value.AssignedTechnicianId)
-        {
-            if (oldTechnician is not null) notices.Add((oldTechnician, NotificationKind.EventRemoved));
-            if (value.AssignedTechnicianId is { } assigned) notices.Add((assigned, NotificationKind.AssignmentChanged));
-        }
-        else if (actor.Role == ActorRole.Technician && command.Kind is EventCommandKind.Transition or EventCommandKind.AddComment or EventCommandKind.CreateRequest)
-        {
-            var kind = command.Kind == EventCommandKind.AddComment ? NotificationKind.CommentAdded
-                : command.Kind == EventCommandKind.CreateRequest ? NotificationKind.AssignmentRequested : NotificationKind.StatusChanged;
-            foreach (var dispatcher in dispatchers) notices.Add((dispatcher, kind));
-        }
-        else if (actor.Role == ActorRole.Dispatcher && value.AssignedTechnicianId is { } technician
-            && command.Kind is EventCommandKind.Transition or EventCommandKind.ChangePriority or EventCommandKind.AddComment)
-            notices.Add((technician, command.Kind == EventCommandKind.AddComment ? NotificationKind.CommentAdded
-                : command.Kind == EventCommandKind.ChangePriority ? NotificationKind.PriorityChanged : NotificationKind.StatusChanged));
+        if (oldTechnician != context.Value.AssignedTechnicianId)
+            AddAssignmentRecipients(notices, oldTechnician, context.Value.AssignedTechnicianId);
+        else
+            AddActorRecipients(notices, context, dispatchers);
         foreach (var entry in database.ChangeTracker.Entries<AssignmentRequest>().Where(entry => entry.State == EntityState.Modified))
             if (entry.Entity.Status is AssignmentRequestStatus.Approved or AssignmentRequestStatus.Rejected)
                 notices.Add((entry.Entity.TechnicianId, NotificationKind.RequestDecided));
-        foreach (var (user, kind) in notices.Where(notice => notice.User != actor.UserId))
-        {
-            var identifier = ids.Notification(user, kind);
-            var notification = new UserNotification
-            {
-                Id = identifier.Notification,
-                UserId = user,
-                EventId = kind == NotificationKind.EventRemoved ? null : value.Id,
-                Kind = kind,
-                OperationId = command.OperationId,
-                CommandReceiptId = ids.ReceiptId,
-                Title = "Field event update",
-                Message = kind == NotificationKind.EventRemoved ? "An event is no longer assigned to you." : "A field event was updated.",
-                CreatedAtUtc = clock.GetUtcNow()
-            };
-            database.UserNotifications.Add(notification);
-            database.OutboxMessages.Add(new()
-            {
-                Id = identifier.Outbox,
-                WorkKind = OutboxWorkKind.NotificationDelivery,
-                NotificationId = notification.Id,
-                OperationId = command.OperationId,
-                NextAttemptAtUtc = clock.GetUtcNow()
-            });
-        }
-        AddInvalidation(ids.DispatcherInvalidationId, "dispatchers", value.Id, command.OperationId);
-        foreach (var user in new[] { oldTechnician, value.AssignedTechnicianId }.OfType<string>().Distinct(StringComparer.Ordinal))
-            AddInvalidation(ids.Invalidation(user), "user:" + user, user == value.AssignedTechnicianId ? value.Id : null, command.OperationId);
-        if (oldStatus == EventStatus.New || value.Status == EventStatus.New)
-            AddInvalidation(ids.AvailableInvalidationId, "technicians-available", null, command.OperationId);
+        return notices;
     }
+
+    private static void AddAssignmentRecipients(HashSet<(string User, NotificationKind Kind)> notices, string? previous, string? current)
+    {
+        if (previous is not null) notices.Add((previous, NotificationKind.EventRemoved));
+        if (current is not null) notices.Add((current, NotificationKind.AssignmentChanged));
+    }
+
+    private static void AddActorRecipients(HashSet<(string User, NotificationKind Kind)> notices, CommandContext context, string[] dispatchers)
+    {
+        var command = context.Request.Command.Kind;
+        if (context.Request.Actor.Role == ActorRole.Technician)
+        {
+            var kind = TechnicianNotification(command);
+            if (kind is { } notificationKind)
+                foreach (var dispatcher in dispatchers) notices.Add((dispatcher, notificationKind));
+        }
+        else if (context.Request.Actor.Role == ActorRole.Dispatcher && context.Value.AssignedTechnicianId is { } technician)
+        {
+            var kind = DispatcherNotification(command);
+            if (kind is { } notificationKind) notices.Add((technician, notificationKind));
+        }
+    }
+
+    private static NotificationKind? TechnicianNotification(EventCommandKind command) =>
+        command switch
+        {
+            EventCommandKind.AddComment => NotificationKind.CommentAdded,
+            EventCommandKind.CreateRequest => NotificationKind.AssignmentRequested,
+            EventCommandKind.Transition => NotificationKind.StatusChanged,
+            _ => (NotificationKind?)null
+        };
+
+    private static NotificationKind? DispatcherNotification(EventCommandKind command) =>
+        command switch
+        {
+            EventCommandKind.AddComment => NotificationKind.CommentAdded,
+            EventCommandKind.ChangePriority => NotificationKind.PriorityChanged,
+            EventCommandKind.Transition => NotificationKind.StatusChanged,
+            _ => (NotificationKind?)null
+        };
+
+    private void AddNotification(CommandContext context, string user, NotificationKind kind)
+    {
+        var identifier = context.Ids.Notification(user, kind);
+        var notification = new UserNotification
+        {
+            Id = identifier.Notification,
+            UserId = user,
+            EventId = kind == NotificationKind.EventRemoved ? null : context.Value.Id,
+            Kind = kind,
+            OperationId = context.Request.Command.OperationId,
+            CommandReceiptId = context.Ids.ReceiptId,
+            Title = "Field event update",
+            Message = kind == NotificationKind.EventRemoved ? "An event is no longer assigned to you." : "A field event was updated.",
+            CreatedAtUtc = clock.GetUtcNow()
+        };
+        database.UserNotifications.Add(notification);
+        database.OutboxMessages.Add(new()
+        {
+            Id = identifier.Outbox,
+            WorkKind = OutboxWorkKind.NotificationDelivery,
+            NotificationId = notification.Id,
+            OperationId = context.Request.Command.OperationId,
+            NextAttemptAtUtc = clock.GetUtcNow()
+        });
+    }
+
+    private void AddInvalidations(CommandContext context, string? oldTechnician, EventStatus oldStatus)
+    {
+        var value = context.Value;
+        var ids = context.Ids;
+        var operation = context.Request.Command.OperationId;
+        AddInvalidation(ids.DispatcherInvalidationId, "dispatchers", value.Id, operation);
+        foreach (var user in new[] { oldTechnician, value.AssignedTechnicianId }.OfType<string>().Distinct(StringComparer.Ordinal))
+            AddInvalidation(ids.Invalidation(user), "user:" + user, user == value.AssignedTechnicianId ? value.Id : null, operation);
+        if (oldStatus == EventStatus.New || value.Status == EventStatus.New)
+            AddInvalidation(ids.AvailableInvalidationId, "technicians-available", null, operation);
+    }
+
     private void AddInvalidation(Guid id, string audience, Guid? eventId, Guid operationId) => database.OutboxMessages.Add(new()
     {
         Id = id,

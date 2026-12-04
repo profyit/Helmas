@@ -177,6 +177,14 @@ CORS uses exact configured SPA origins. WebSocket Origin is checked separately. 
 redirect/post-logout URIs are explicit. Certificate bypasses and wildcard credential origins are
 outside the design.
 
+ASP.NET middleware owns request security boundaries. `HubOriginMiddleware` checks hub origins
+after CORS and before authentication. `BackendRequestLimitsMiddleware` selects ingestion/event
+body limits separately from identity/account/push limits; the Agent uses
+`SourceRequestLimitsMiddleware` for its source routes. Each body-limit middleware rejects an
+oversized declared length and sets a writable `IHttpMaxRequestBodySizeFeature` so requests without
+a declared length remain bounded by the server. Authentication and rate-limit ordering stays in
+each host's composition root.
+
 ### Repository map
 
 ```text

@@ -19,28 +19,41 @@ public sealed class RestEventTransport(IHttpClientFactory clients, MachineTokenC
                 await tokens.InvalidateAsync(cancellationToken);
                 continue;
             }
-            if (response.IsSuccessStatusCode)
-            {
-                try
-                {
-                    var receipt = await response.Content.ReadFromJsonAsync<BackendReceipt>(cancellationToken);
-                    return receipt is not null && receipt.AcceptedMessageId == envelope.MessageId && receipt.EventId != Guid.Empty
-                        && receipt.GetDisposition() is IngestionReceiptDisposition.Created or IngestionReceiptDisposition.AlreadyAccepted && receipt.PersistedAtUtc != default
-                        ? DeliveryResult.Success : new(DeliveryDisposition.Retry, "invalid-receipt");
-                }
-                catch (JsonException) { return new(DeliveryDisposition.Retry, "invalid-receipt"); }
-            }
-            var code = "http-" + (int)response.StatusCode;
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                return new(DeliveryDisposition.DeadLetter, code);
-            if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
-            {
-                var retry = response.Headers.RetryAfter;
-                var delay = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
-                return new(DeliveryDisposition.Retry, code, delay > TimeSpan.Zero ? delay : null);
-            }
-            return new(DeliveryDisposition.DeadLetter, code);
+            return response.IsSuccessStatusCode
+                ? await ReadReceiptAsync(response.Content, envelope.MessageId, cancellationToken)
+                : ClassifyFailure(response);
         }
         throw new InvalidOperationException("Authentication retry budget exhausted.");
+    }
+
+    // HTTP success acknowledges delivery only when the durable receipt matches the submitted message.
+    private static async Task<DeliveryResult> ReadReceiptAsync(HttpContent content, Guid messageId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var receipt = await content.ReadFromJsonAsync<BackendReceipt>(cancellationToken);
+            return ValidReceipt(receipt, messageId) ? DeliveryResult.Success : new(DeliveryDisposition.Retry, "invalid-receipt");
+        }
+        catch (JsonException) { return new(DeliveryDisposition.Retry, "invalid-receipt"); }
+    }
+
+    private static bool ValidReceipt(BackendReceipt? receipt, Guid messageId) => receipt is not null
+        && receipt.AcceptedMessageId == messageId && receipt.EventId != Guid.Empty
+        && receipt.GetDisposition() is IngestionReceiptDisposition.Created or IngestionReceiptDisposition.AlreadyAccepted
+        && receipt.PersistedAtUtc != default;
+
+    private DeliveryResult ClassifyFailure(HttpResponseMessage response)
+    {
+        var code = "http-" + (int)response.StatusCode;
+        if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
+            return new(DeliveryDisposition.Retry, code, RetryDelay(response));
+        return new(DeliveryDisposition.DeadLetter, code);
+    }
+
+    private TimeSpan? RetryDelay(HttpResponseMessage response)
+    {
+        var retry = response.Headers.RetryAfter;
+        var delay = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
+        return delay > TimeSpan.Zero ? delay : null;
     }
 }

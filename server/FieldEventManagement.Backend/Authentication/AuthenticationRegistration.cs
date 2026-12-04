@@ -26,6 +26,14 @@ public static class AuthenticationRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<HumanSessions>();
         services.AddScoped<IAuthorizationHandler, HumanSessionHandler>();
+        AddHumanIdentity(services);
+        AddIssuer(builder);
+        AddAuthorizationPolicies(services);
+        AddRequestProtection(services);
+    }
+
+    private static void AddHumanIdentity(IServiceCollection services)
+    {
         services.AddIdentityCore<AppUser>(options =>
         {
             options.ClaimsIdentity.UserIdClaimType = Claims.Subject;
@@ -52,6 +60,11 @@ public static class AuthenticationRegistration
                 context.NewPrincipal.SetAuthorizationId(context.CurrentPrincipal.GetAuthorizationId());
             return Task.CompletedTask;
         });
+    }
+
+    private static void AddIssuer(WebApplicationBuilder builder)
+    {
+        var services = builder.Services;
         services.AddOpenIddict().AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>())
             .AddServer(options =>
             {
@@ -88,6 +101,10 @@ public static class AuthenticationRegistration
         });
         services.AddOptions<OpenIddictValidationOptions>().Configure<IOptions<AuthenticationOptions>>((options, configured) =>
             options.Audiences.Add(configured.Value.Audience));
+    }
+
+    private static void AddAuthorizationPolicies(IServiceCollection services)
+    {
         services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
             .AddRequirements(new HumanSessionRequirement()).Build())
             .AddPolicy(AuthPolicies.Human, policy => policy.RequireAuthenticatedUser().AddRequirements(new HumanSessionRequirement()))
@@ -96,6 +113,10 @@ public static class AuthenticationRegistration
             .AddPolicy(AuthPolicies.Machine, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                 context.User.HasScope(AuthPolicies.IngestScope) && !context.User.HasScope(AuthPolicies.HumanScope)
                 && !context.User.HasClaim(claim => claim.Type == Claims.Role)));
+    }
+
+    private static void AddRequestProtection(IServiceCollection services)
+    {
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-TOKEN";

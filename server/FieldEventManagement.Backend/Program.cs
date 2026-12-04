@@ -60,13 +60,6 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
 var app = builder.Build();
-// Route prefixes shared by the middleware checks and endpoint registrations below.
-const string HubPath = "/hubs/events";
-const string ConnectPath = "/connect";
-const string AccountPath = "/api/v1/account";
-const string IngestionPath = "/api/v1/ingestion";
-const string EventsPath = "/api/v1/events";
-const string PushPath = "/api/v1/push";
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpLogging();
@@ -80,42 +73,15 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseCors();
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments(HubPath) && context.Request.Headers.TryGetValue("Origin", out var origin)
-        && !context.RequestServices.GetRequiredService<IOptions<BackendOptions>>().Value.AllowedOrigins.Contains(origin.ToString(), StringComparer.Ordinal))
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return;
-    }
-    await next(context);
-});
-app.Use(async (context, next) =>
-{
-    var path = context.Request.Path;
-    var limited = path.StartsWithSegments(IngestionPath) || path.StartsWithSegments(EventsPath);
-    if (path.StartsWithSegments(ConnectPath) || path.StartsWithSegments(AccountPath) || limited || path.StartsWithSegments(PushPath))
-    {
-        var maximum = limited
-            ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes
-            : context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
-        if (context.Request.ContentLength > maximum)
-        {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-            return;
-        }
-        var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
-    }
-    await next(context);
-});
+app.UseMiddleware<HubOriginMiddleware>();
+app.UseMiddleware<BackendRequestLimitsMiddleware>();
 app.UseRequestTimeouts();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGrpcHealthChecksService().RequireAuthorization(AuthPolicies.Machine);
 app.MapGrpcService<IngestionGrpcService>();
-app.MapHub<EventHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Human);
+app.MapHub<EventHub>(HubOriginMiddleware.HubPath, options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization(AuthPolicies.Human);
 app.MapCarter();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 if (app.Environment.IsDevelopment())

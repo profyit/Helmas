@@ -77,21 +77,29 @@ public sealed class IdentityEndpoints : ICarterModule
         if (!string.Equals(request.ClientId, settings.Value.SpaClientId, StringComparison.Ordinal)) return Denied(Errors.UnauthorizedClient);
         var cookie = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         var session = cookie.Principal is null ? null : await sessions.FindEligibleAsync(cookie.Principal, context.RequestAborted);
-        var requiresFreshLogin = session is not null && request.MaxAge is { } maximumAge
-            && (clock.GetUtcNow() - (session.ExpiresAtUtc - settings.Value.SessionLifetime)).TotalSeconds > maximumAge;
+        var requiresFreshLogin = RequiresFreshLogin(session, request.MaxAge, settings.Value.SessionLifetime, clock);
         if (session is null || request.HasPromptValue(PromptValues.Login) || requiresFreshLogin)
         {
-            if (request.HasPromptValue(PromptValues.None)) return Denied(Errors.LoginRequired);
-            var parameters = request.GetParameters().Where(pair => pair.Key is not (Parameters.Prompt or Parameters.MaxAge))
-                .ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString());
-            var returnUrl = QueryHelpers.AddQueryString("/connect/authorize", parameters);
-            return Results.Redirect(QueryHelpers.AddQueryString(settings.Value.SpaOrigin.TrimEnd('/') + "/sign-in", "returnUrl", returnUrl));
+            return LoginRedirect(request, settings.Value.SpaOrigin);
         }
         var principal = await signIn.CreateUserPrincipalAsync(session.User);
         principal.SetAuthorizationId(session.Id);
         principal.SetScopes(request.GetScopes());
         PrepareHuman(principal, session, settings.Value, clock);
         return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    private static bool RequiresFreshLogin(HumanSession? session, long? maximumAge, TimeSpan sessionLifetime, TimeProvider clock) =>
+        session is not null && maximumAge is { } age
+        && (clock.GetUtcNow() - (session.ExpiresAtUtc - sessionLifetime)).TotalSeconds > age;
+
+    private static IResult LoginRedirect(OpenIddictRequest request, string spaOrigin)
+    {
+        if (request.HasPromptValue(PromptValues.None)) return Denied(Errors.LoginRequired);
+        var parameters = request.GetParameters().Where(pair => pair.Key is not (Parameters.Prompt or Parameters.MaxAge))
+            .ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString());
+        var returnUrl = QueryHelpers.AddQueryString("/connect/authorize", parameters);
+        return Results.Redirect(QueryHelpers.AddQueryString(spaOrigin.TrimEnd('/') + "/sign-in", "returnUrl", returnUrl));
     }
 
     private static async Task<IResult> ExchangeAsync(HttpContext context, HumanSessions sessions,

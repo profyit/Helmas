@@ -36,25 +36,34 @@ public sealed class EventCommandValidator : AbstractValidator<EventCommand>
         RuleFor(value => value.ExpectedVersion).Must(ValidVersion);
         RuleFor(value => value.TechnicianId).NotEmpty().MaximumLength(EventLimits.UserId)
             .When(value => value.Kind is EventCommandKind.Assign or EventCommandKind.Reassign);
+        ConfigureEventRules();
+        RuleFor(value => value.RequestId).NotNull().NotEqual(Guid.Empty).When(IsRequestDecision);
+        RuleFor(value => value.RequestVersion).Must(ValidVersion).When(IsRequestDecision);
+        RuleFor(value => value).Must(OnlyRelevantFields).WithMessage("Unexpected command fields.");
+    }
+    private void ConfigureEventRules()
+    {
         RuleFor(value => value.Trigger).Must(value => value is { } trigger && trigger != EventTrigger.Assign && Enum.IsDefined(trigger))
             .When(value => value.Kind == EventCommandKind.Transition);
         RuleFor(value => value.Priority).Must(value => value is { } priority && Enum.IsDefined(priority))
             .When(value => value.Kind == EventCommandKind.ChangePriority);
         RuleFor(value => value.Text).NotEmpty().MaximumLength(EventLimits.Comment).When(value => value.Kind == EventCommandKind.AddComment);
         RuleFor(value => value.Text).MaximumLength(EventLimits.Reason).When(value => value.Kind is EventCommandKind.Transition or EventCommandKind.Reassign);
-        RuleFor(value => value.RequestId).NotNull().NotEqual(Guid.Empty).When(IsRequestDecision);
-        RuleFor(value => value.RequestVersion).Must(ValidVersion).When(IsRequestDecision);
-        RuleFor(value => value).Must(OnlyRelevantFields).WithMessage("Unexpected command fields.");
     }
+
     private static bool IsRequestDecision(EventCommand value) => value.Kind is EventCommandKind.ApproveRequest or EventCommandKind.RejectRequest or EventCommandKind.WithdrawRequest;
     private static bool ValidVersion(string? value) => value is not null && Convert.TryFromBase64String(value, new byte[RowVersionBytes], out var size) && size == RowVersionBytes;
     private const int RowVersionBytes = 8;
-    private static bool OnlyRelevantFields(EventCommand value) =>
+    private static bool OnlyRelevantFields(EventCommand value) => ValidAssignmentFields(value) && ValidMutationFields(value);
+
+    private static bool ValidAssignmentFields(EventCommand value) =>
         (value.TechnicianId is null || value.Kind is EventCommandKind.Assign or EventCommandKind.Reassign)
-        && (value.Trigger is null || value.Kind == EventCommandKind.Transition)
-        && (value.Priority is null || value.Kind == EventCommandKind.ChangePriority)
-        && (value.Text is null || value.Kind is EventCommandKind.AddComment or EventCommandKind.Transition or EventCommandKind.Reassign)
         && (value.RequestId is null && value.RequestVersion is null || IsRequestDecision(value));
+
+    private static bool ValidMutationFields(EventCommand value) =>
+        (value.Trigger is null || value.Kind == EventCommandKind.Transition)
+        && (value.Priority is null || value.Kind == EventCommandKind.ChangePriority)
+        && (value.Text is null || value.Kind is EventCommandKind.AddComment or EventCommandKind.Transition or EventCommandKind.Reassign);
 }
 
 public sealed class WorkflowConflictException : Exception

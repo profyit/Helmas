@@ -15,6 +15,14 @@ public static class AgentAuthenticationRegistration
     {
         var services = builder.Services;
         services.AddSingleton(TimeProvider.System);
+        AddMachineClient(services);
+        AddBackendTransports(services);
+        AddSourceAuthentication(builder);
+        AddSourceAuthorization(services);
+    }
+
+    private static void AddMachineClient(IServiceCollection services)
+    {
         services.AddOptions<MachineAuthenticationOptions>().BindConfiguration("MachineAuthentication")
             .Validate(settings => Uri.TryCreate(settings.Issuer, UriKind.Absolute, out var issuer)
                 && issuer.Scheme == Uri.UriSchemeHttps && issuer.AbsolutePath == "/" && issuer.UserInfo.Length == 0
@@ -45,6 +53,10 @@ public static class AgentAuthenticationRegistration
                 }
             });
         });
+    }
+
+    private static void AddBackendTransports(IServiceCollection services)
+    {
         services.AddSingleton<MachineTokenCache>();
         services.AddTransient<MachineBearerHandler>();
         services.AddHttpClient(BackendClientName, (provider, client) =>
@@ -58,6 +70,11 @@ public static class AgentAuthenticationRegistration
             new Uri(provider.GetRequiredService<IOptions<DeliveryOptions>>().Value.BackendUrl))
             .AddCallCredentials(async (context, metadata, provider) => metadata.Add("Authorization", "Bearer " +
                 await provider.GetRequiredService<MachineTokenCache>().GetAsync(context.CancellationToken)));
+    }
+
+    private static void AddSourceAuthentication(WebApplicationBuilder builder)
+    {
+        var services = builder.Services;
         services.AddAuthentication(SourceKeyAuthenticationHandler.SchemeName)
             .AddScheme<SourceAuthenticationOptions, SourceKeyAuthenticationHandler>(SourceKeyAuthenticationHandler.SchemeName,
                 options => builder.Configuration.GetSection("SourceAuthentication").Bind(options));
@@ -70,6 +87,10 @@ public static class AgentAuthenticationRegistration
                 "SourceAuthentication source IDs and SHA-256 digests must be valid and unique.")
             .Validate(settings => settings.PermitLimit > 0 && settings.Window > TimeSpan.Zero, "SourceAuthentication rate limits must be positive.")
             .ValidateOnStart();
+    }
+
+    private static void AddSourceAuthorization(IServiceCollection services)
+    {
         services.AddAuthorizationBuilder().SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser().Build());
         services.AddRateLimiter(options =>

@@ -48,21 +48,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api/v1/source"))
-    {
-        var maximum = context.RequestServices.GetRequiredService<IOptions<DeliveryOptions>>().Value.MaxBodyBytes;
-        if (context.Request.ContentLength > maximum)
-        {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-            return;
-        }
-        var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
-    }
-    await next(context);
-});
+app.UseMiddleware<SourceRequestLimitsMiddleware>();
 app.MapPost("/api/v1/source/auth", async (HttpContext context) =>
 {
     await context.Request.Body.CopyToAsync(Stream.Null, context.RequestAborted);

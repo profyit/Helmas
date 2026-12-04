@@ -29,14 +29,19 @@ public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Inges
             { cancellationToken.ThrowIfCancellationRequested(); throw; }
             catch (RpcException exception)
             {
-                var disposition = exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
-                    or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal or StatusCode.Unknown
-                    ? DeliveryDisposition.Retry : DeliveryDisposition.DeadLetter;
-                var retryValue = exception.Trailers.GetValue("retry-after");
-                TimeSpan? delay = int.TryParse(retryValue, out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;
-                return new(disposition, "grpc-" + exception.StatusCode, delay);
+                return ClassifyFailure(exception);
             }
         }
         throw new InvalidOperationException("Authentication retry budget exhausted.");
+    }
+
+    private static DeliveryResult ClassifyFailure(RpcException exception)
+    {
+        var disposition = exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
+            or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal or StatusCode.Unknown
+            ? DeliveryDisposition.Retry : DeliveryDisposition.DeadLetter;
+        var retryValue = exception.Trailers.GetValue("retry-after");
+        TimeSpan? delay = int.TryParse(retryValue, out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;
+        return new(disposition, "grpc-" + exception.StatusCode, delay);
     }
 }

@@ -89,17 +89,39 @@ public sealed class DemoDataSeeder(AppDbContext database, UserManager<AppUser> u
 
     private static void Validate(DemoOptions settings)
     {
+        ValidateUsers(settings);
+        ValidateSource(settings);
+        ValidateClients(settings);
+        ValidateRedirects(settings);
+    }
+
+    private static void ValidateUsers(DemoOptions settings)
+    {
         var emails = new[] { settings.DispatcherEmail, settings.TechnicianEmail, settings.SecondTechnicianEmail };
         if (emails.Any(email => !new EmailAddressAttribute().IsValid(email)) || emails.Distinct(StringComparer.OrdinalIgnoreCase).Count() != emails.Length)
             throw new InvalidOperationException("Demo email fields must contain three distinct valid addresses.");
         if (new[] { settings.DispatcherPassword, settings.TechnicianPassword, settings.SecondTechnicianPassword, settings.AgentClientSecret }.Any(string.IsNullOrWhiteSpace))
             throw new InvalidOperationException("Demo password fields and AgentClientSecret must be supplied securely.");
+    }
+
+    private static void ValidateSource(DemoOptions settings)
+    {
         if (string.IsNullOrWhiteSpace(settings.SourceId) || settings.SourceId != settings.SourceId.Trim() || settings.SourceId.Length > IngestionLimits.SourceId
             || string.IsNullOrWhiteSpace(settings.SourceDisplayName) || settings.SourceDisplayName.Length > IngestionLimits.Title
-            || string.IsNullOrWhiteSpace(settings.AgentClientId) || settings.AgentClientId.Length > StorageLimits.ClientId
+)
+            throw new InvalidOperationException("Demo source and client identifier fields are invalid.");
+    }
+
+    private static void ValidateClients(DemoOptions settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.AgentClientId) || settings.AgentClientId.Length > StorageLimits.ClientId
             || string.IsNullOrWhiteSpace(settings.SpaClientId) || settings.SpaClientId.Length > StorageLimits.ClientId
             || settings.AgentClientId == settings.SpaClientId)
             throw new InvalidOperationException("Demo source and client identifier fields are invalid.");
+    }
+
+    private static void ValidateRedirects(DemoOptions settings)
+    {
         foreach (var redirect in new[] { settings.SpaRedirectUri, settings.SpaPostLogoutRedirectUri })
             if (!Uri.TryCreate(redirect, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
                 || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.Query))

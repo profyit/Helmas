@@ -35,25 +35,9 @@ public sealed class FieldEvent
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(details);
         ArgumentNullException.ThrowIfNull(clock);
-        if (origin.MessageId == Guid.Empty) throw new ArgumentException("MessageId is required.", nameof(origin));
-        Identifier(origin.SourceId, IngestionLimits.SourceId);
-        Identifier(origin.ExternalEventId, IngestionLimits.ExternalEventId);
-        Identifier(origin.MachineActorId, EventLimits.UserId);
-        if (origin.PayloadHash is null || origin.PayloadHash.Length != IngestionLimits.Hash || origin.PayloadHash.Any(character => !char.IsAsciiHexDigit(character)))
-            throw new ArgumentException("A SHA-256 hex fingerprint is required.", nameof(origin));
-        Text(details.Type, IngestionLimits.Type);
-        Text(details.Title, IngestionLimits.Title);
-        OptionalText(details.Description, IngestionLimits.Description);
-        OptionalText(details.LocationLabel, IngestionLimits.LocationLabel);
-        if (!Enum.IsDefined(details.Priority)) throw new ArgumentOutOfRangeException(nameof(details));
-        if (details.Latitude.HasValue != details.Longitude.HasValue
-            || details.Latitude is < -90 or > 90 || details.Longitude is < -180 or > 180
-            || (details.Latitude.HasValue && decimal.Round(details.Latitude.Value, 6) != details.Latitude.Value)
-            || (details.Longitude.HasValue && decimal.Round(details.Longitude.Value, 6) != details.Longitude.Value))
-            throw new ArgumentException("Coordinates must be a valid pair with at most six fractional digits.", nameof(details));
-        var occurred = details.OccurredAtUtc.ToUniversalTime();
-        if (occurred.Ticks % TimeSpan.TicksPerMillisecond != 0)
-            throw new ArgumentException("Occurrence time requires millisecond precision or coarser.", nameof(details));
+        ValidateOrigin(origin);
+        ValidateDetails(details);
+        var occurred = UtcOccurrence(details);
         var now = clock.GetUtcNow().ToUniversalTime();
         var value = new FieldEvent
         {
@@ -77,6 +61,44 @@ public sealed class FieldEvent
         };
         value.history.Add(EventHistory.Creation(value, origin, now));
         return value;
+    }
+
+    private static void ValidateOrigin(EventOrigin origin)
+    {
+        if (origin.MessageId == Guid.Empty) throw new ArgumentException("MessageId is required.", nameof(origin));
+        Identifier(origin.SourceId, IngestionLimits.SourceId);
+        Identifier(origin.ExternalEventId, IngestionLimits.ExternalEventId);
+        Identifier(origin.MachineActorId, EventLimits.UserId);
+        if (origin.PayloadHash is null || origin.PayloadHash.Length != IngestionLimits.Hash || origin.PayloadHash.Any(character => !char.IsAsciiHexDigit(character)))
+            throw new ArgumentException("A SHA-256 hex fingerprint is required.", nameof(origin));
+    }
+
+    private static void ValidateDetails(EventDetails details)
+    {
+        Text(details.Type, IngestionLimits.Type);
+        Text(details.Title, IngestionLimits.Title);
+        OptionalText(details.Description, IngestionLimits.Description);
+        OptionalText(details.LocationLabel, IngestionLimits.LocationLabel);
+        if (!Enum.IsDefined(details.Priority)) throw new ArgumentOutOfRangeException(nameof(details));
+        ValidateCoordinates(details);
+    }
+
+    private static void ValidateCoordinates(EventDetails details)
+    {
+        if (details.Latitude.HasValue != details.Longitude.HasValue
+            || !ValidCoordinate(details.Latitude, 90) || !ValidCoordinate(details.Longitude, 180))
+            throw new ArgumentException("Coordinates must be a valid pair with at most six fractional digits.", nameof(details));
+    }
+
+    private static bool ValidCoordinate(decimal? value, decimal maximum) => value is null
+        || value >= -maximum && value <= maximum && decimal.Round(value.Value, 6) == value.Value;
+
+    private static DateTimeOffset UtcOccurrence(EventDetails details)
+    {
+        var occurred = details.OccurredAtUtc.ToUniversalTime();
+        if (occurred.Ticks % TimeSpan.TicksPerMillisecond != 0)
+            throw new ArgumentException("Occurrence time requires millisecond precision or coarser.", nameof(details));
+        return occurred;
     }
 
     public void Assign(EventMutation mutation, string technicianId, bool technicianEnabled)
@@ -165,14 +187,19 @@ public sealed class FieldEvent
 
     public void RecordRequest(EventMutation mutation, EventAction action)
     {
-        var technicianAction = action is EventAction.RequestCreated or EventAction.RequestWithdrawn;
-        var dispatcherAction = action is EventAction.RequestApproved or EventAction.RequestRejected;
-        if (!Human(mutation.Actor) || !(technicianAction && mutation.Actor.Role == ActorRole.Technician || dispatcherAction && mutation.Actor.Role == ActorRole.Dispatcher))
+        if (!Human(mutation.Actor) || !PermitsRequestAction(mutation.Actor.Role, action))
             throw new UnauthorizedAccessException("The request action is not permitted.");
         if (action == EventAction.RequestApproved ? Status != EventStatus.Assigned : Status != EventStatus.New || AssignedTechnicianId is not null)
             throw new InvalidOperationException("The request action is not valid for this event state.");
         Record(mutation, new(action, Status, AssignedTechnicianId, Priority, null));
     }
+
+    private static bool PermitsRequestAction(ActorRole role, EventAction action) => role switch
+    {
+        ActorRole.Technician => action is EventAction.RequestCreated or EventAction.RequestWithdrawn,
+        ActorRole.Dispatcher => action is EventAction.RequestApproved or EventAction.RequestRejected,
+        _ => false
+    };
 
     private void Require(EventActor actor, EventTrigger trigger)
     {

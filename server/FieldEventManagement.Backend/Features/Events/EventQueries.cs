@@ -10,11 +10,13 @@ public static class EventQueries
     public const int DefaultPageSize = 25;
     public const int MaximumPageSize = 100;
     public static bool ValidPage(int? skip, int? take) => skip is null or >= 0 && take is null or > 0 and <= MaximumPageSize;
-    public static bool Valid(EventQuery query) => ValidPage(query.Skip, query.Take)
-        && (query.Status is not { } status || Enum.IsDefined(status))
+    public static bool Valid(EventQuery query) => ValidPage(query.Skip, query.Take) && ValidEnums(query) && ValidText(query);
+
+    private static bool ValidEnums(EventQuery query) => (query.Status is not { } status || Enum.IsDefined(status))
         && (query.Priority is not { } priority || Enum.IsDefined(priority))
-        && (query.Sort is not { } sort || Enum.IsDefined(sort))
-        && query.Type?.Length is not > IngestionLimits.Type && query.Search?.Length is not > IngestionLimits.Title && query.TechnicianId?.Length is not > EventLimits.UserId;
+        && (query.Sort is not { } sort || Enum.IsDefined(sort));
+
+    private static bool ValidText(EventQuery query) => query.Type?.Length is not > IngestionLimits.Type && query.Search?.Length is not > IngestionLimits.Title && query.TechnicianId?.Length is not > EventLimits.UserId;
     public static IQueryable<FieldEvent> Authorized(AppDbContext database, EventActor actor) => database.Events.AsNoTracking()
         .Where(value => actor.Role == ActorRole.Dispatcher || value.AssignedTechnicianId == actor.UserId);
     public static IQueryable<FieldEvent> Filter(IQueryable<FieldEvent> query, EventQuery filter)

@@ -14,31 +14,10 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
         var actor = context.Request.Actor;
         var command = context.Request.Command;
         var mutation = new EventMutation(actor, clock, ids.HistoryId);
-        if (command.Kind == EventCommandKind.CreateRequest)
-        {
-            if (actor.Role != ActorRole.Technician) throw new UnauthorizedAccessException("Only technicians request assignment.");
-            RequireAvailable(value);
-            if (await database.AssignmentRequests.AnyAsync(request => request.EventId == value.Id
-                && request.TechnicianId == actor.UserId && request.Status == AssignmentRequestStatus.Pending, cancellationToken))
-                throw new WorkflowConflictException("A pending request already exists.");
-            database.AssignmentRequests.Add(new()
-            {
-                Id = ids.RequestId,
-                EventId = value.Id,
-                TechnicianId = actor.UserId,
-                RequestedAtUtc = clock.GetUtcNow()
-            });
-            value.RecordRequest(mutation, EventAction.RequestCreated);
-            return ids.RequestId;
-        }
+        if (command.Kind == EventCommandKind.CreateRequest) return await CreateAsync(context, cancellationToken);
         var request = await database.AssignmentRequests.SingleOrDefaultAsync(request => request.Id == command.RequestId
             && request.EventId == value.Id, cancellationToken) ?? throw new WorkflowConflictException("Request unavailable.");
-        if (command.Kind == EventCommandKind.WithdrawRequest)
-        {
-            if (actor.Role != ActorRole.Technician || request.TechnicianId != actor.UserId)
-                throw new UnauthorizedAccessException("Only the requester can withdraw.");
-        }
-        else if (actor.Role != ActorRole.Dispatcher) throw new UnauthorizedAccessException("Dispatcher required.");
+        RequireDecisionActor(actor, command.Kind, request.TechnicianId);
         if (request.Status != AssignmentRequestStatus.Pending || Convert.ToBase64String(request.RowVersion) != command.RequestVersion)
             throw new WorkflowConflictException("Request changed. Refresh before trying again.");
         RequireAvailable(value);
@@ -55,6 +34,38 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
             value.RecordRequest(mutation, command.Kind == EventCommandKind.WithdrawRequest ? EventAction.RequestWithdrawn : EventAction.RequestRejected);
         }
         return request.Id;
+    }
+
+    private async Task<Guid> CreateAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var value = context.Value;
+        var ids = context.Ids;
+        var actor = context.Request.Actor;
+        var mutation = new EventMutation(actor, clock, ids.HistoryId);
+        if (actor.Role != ActorRole.Technician) throw new UnauthorizedAccessException("Only technicians request assignment.");
+        RequireAvailable(value);
+        if (await database.AssignmentRequests.AnyAsync(request => request.EventId == value.Id
+            && request.TechnicianId == actor.UserId && request.Status == AssignmentRequestStatus.Pending, cancellationToken))
+            throw new WorkflowConflictException("A pending request already exists.");
+        database.AssignmentRequests.Add(new()
+        {
+            Id = ids.RequestId,
+            EventId = value.Id,
+            TechnicianId = actor.UserId,
+            RequestedAtUtc = clock.GetUtcNow()
+        });
+        value.RecordRequest(mutation, EventAction.RequestCreated);
+        return ids.RequestId;
+    }
+
+    private static void RequireDecisionActor(EventActor actor, EventCommandKind kind, string technicianId)
+    {
+        if (kind == EventCommandKind.WithdrawRequest)
+        {
+            if (actor.Role != ActorRole.Technician || technicianId != actor.UserId)
+                throw new UnauthorizedAccessException("Only the requester can withdraw.");
+        }
+        else if (actor.Role != ActorRole.Dispatcher) throw new UnauthorizedAccessException("Dispatcher required.");
     }
 
     public async Task ResolvePendingAsync(FieldEvent value, string actor, CancellationToken cancellationToken)

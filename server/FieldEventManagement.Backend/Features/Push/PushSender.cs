@@ -25,16 +25,7 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
         target.SetKey(PushEncryptionKeyName.P256DH, secrets.Unprotect(subscription.P256dh));
         target.SetKey(PushEncryptionKeyName.Auth, secrets.Unprotect(subscription.Auth));
         var sender = new PushServiceClient(http) { AutoRetryAfter = false };
-        var payload = JsonSerializer.Serialize(new
-        {
-            notification = new
-            {
-                title = "Field event update",
-                body = "Open your workspace to view your notifications.",
-                tag = notification.Id.ToString(),
-                data = new { notificationId = notification.Id, onActionClick = new { @default = new { operation = "navigateLastFocusedOrOpen", url = notification.EventId is { } eventId ? $"/events/{eventId:D}" : "/notifications" } } }
-            }
-        });
+        var payload = CreatePayload(notification);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.Value.SendTimeout);
         using var authentication = new VapidAuthentication(options.Value.PublicKey, options.Value.PrivateKey) { Subject = options.Value.Subject };
@@ -46,14 +37,33 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
         }
         catch (PushServiceClientException exception)
         {
-            var code = "provider-" + (int)exception.StatusCode;
-            if (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone) return new(PushOutcome.Expired, code);
-            if (exception.StatusCode == HttpStatusCode.TooManyRequests || (int)exception.StatusCode >= 500)
-            {
-                var after = exception.Headers?.RetryAfter;
-                return new(PushOutcome.Retry, code, after?.Delta ?? (after?.Date is { } date ? date - clock.GetUtcNow() : null));
-            }
-            return new(PushOutcome.Rejected, code);
+            return ClassifyFailure(exception);
         }
+    }
+
+    private PushSendResult ClassifyFailure(PushServiceClientException exception)
+    {
+        var code = "provider-" + (int)exception.StatusCode;
+        if (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone) return new(PushOutcome.Expired, code);
+        if (exception.StatusCode == HttpStatusCode.TooManyRequests || (int)exception.StatusCode >= 500)
+        {
+            var after = exception.Headers?.RetryAfter;
+            return new(PushOutcome.Retry, code, after?.Delta ?? (after?.Date is { } date ? date - clock.GetUtcNow() : null));
+        }
+        return new(PushOutcome.Rejected, code);
+    }
+
+    private static string CreatePayload(PushNotification notification)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            notification = new
+            {
+                title = "Field event update",
+                body = "Open your workspace to view your notifications.",
+                tag = notification.Id.ToString(),
+                data = new { notificationId = notification.Id, onActionClick = new { @default = new { operation = "navigateLastFocusedOrOpen", url = notification.EventId is { } eventId ? $"/events/{eventId:D}" : "/notifications" } } }
+            }
+        });
     }
 }
