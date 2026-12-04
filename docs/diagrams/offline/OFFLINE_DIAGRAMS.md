@@ -2,7 +2,7 @@
 
 Planned browser storage/replay, full-feature flow and technical stack.
 
-See the [diagram library](../README.md) for all functional groups. Each SVG contains selectable
+See the [diagram library](../DIAGRAM_LIBRARY.md) for all functional groups. Each SVG contains selectable
 text, an accessible title/description and a reading guide. Its owning Markdown retains the editable
 Mermaid source where applicable; database field cards are native SVG.
 

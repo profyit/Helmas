@@ -9,7 +9,7 @@ Read [AGENTS.md](../../../AGENTS.md), relevant
 [error memory](../../../.github/memory/errors.md), the persistence/migration sections of
 [.NET standards](../../../.github/knowledge/standards/dotnet-standards.md), and the affected table in
 the [database guide](../../../docs/DATABASE.md). Follow the
-[native migration instructions](../../../README.md#native-development).
+[native migration instructions](../../../APPLICATION_SETUP.md#native-development).
 
 ## Select the actual persistence owner
 

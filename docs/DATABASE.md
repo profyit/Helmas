@@ -9,9 +9,9 @@ This guide documents the checked-in EF models and migration snapshots, not a liv
 inspection. They define **34 SQL Server tables and 5 SQLite tables**, plus the EF migration-history
 table created separately in each database. The [architecture](../ARCHITECTURE.md) owns application
 boundaries and flow decisions; this guide owns the detailed database dictionary. The
-[setup guide](../README.md#native-development) owns connection and migration commands.
+[setup guide](../APPLICATION_SETUP.md#native-development) owns connection and migration commands.
 
-The [database illustration gallery](diagrams/database/README.md) includes eight relationship/flow
+The [database illustration gallery](diagrams/database/DATABASE_DIAGRAMS.md) includes eight relationship/flow
 diagrams and one full-column SVG card for every mapped table. Table cards appear inside the
 expandable physical reference below; open any illustration for its full-size view.
 
@@ -586,7 +586,7 @@ opt-in; the demo Compose profile enables it. Initializers verify connectivity/sc
 preserve existing data on failure. Agent startup rejects an in-memory SQLite database and enables
 WAL after schema checks.
 
-Use the [root migration instructions](../README.md#native-development) and standard EF commands;
+Use the [root migration instructions](../APPLICATION_SETUP.md#native-development) and standard EF commands;
 check both contexts for pending model changes when the model changes. Do not edit applied migrations
 or delete a database/volume to conceal a startup error. Lookup membership, indexes, filtered unique
 constraints and data conversions belong in reviewed migrations, not manual repair scripts.

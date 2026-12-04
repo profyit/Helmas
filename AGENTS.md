@@ -46,6 +46,10 @@ instructions only point here; they do not create additional policy.
 - Keep guides, architecture and their Mermaid/SVG diagrams about current behavior, instructions and
   clearly labelled future designs. Put fix/review history and run results in the existing records,
   changelog and admitted error-memory lessons; follow documentation management for ownership.
+- Give documentation descriptive filenames that identify its subject, such as `APPLICATION_SETUP.md`,
+  `ANGULAR_DEVELOPMENT.md` or `DATABASE_DIAGRAMS.md`, rather than a generic `README.md`. Preserve
+  framework-required discovery names such as `AGENTS.md` and `SKILL.md`, and generated/vendor names.
+  When renaming a guide, repair incoming links, source captions and agent references in the same change.
 - Search [error memory](.github/memory/errors.md) before planning, reviewing or developing. Verify
   that dated lessons apply to current source and dependencies.
 - Follow [clean-code standards](.github/knowledge/standards/clean-code-standards.md) and the

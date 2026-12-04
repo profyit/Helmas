@@ -2,12 +2,14 @@ using System.Data.Common;
 using FieldEventManagement.Backend.Features.Outbox;
 using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
+using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
 
@@ -23,8 +25,21 @@ public sealed class WorkerRecoveryTests
         var failure = new ExhaustOnce();
         await using var fixture = new NotificationFixture { CommandInterceptor = failure };
         await fixture.InitializeAsync();
+        var seeded = await fixture.SeedAsync(fixture.TechnicianId);
         var principal = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
-        fixture.Services.GetRequiredService<EventConnections>().Add("recovery", principal);
+        var subscription = await fixture.SubscriptionAsync(principal, "recovery");
+        if (kind == "presence")
+            fixture.Services.GetRequiredService<EventConnections>().Add("recovery", principal);
+        if (kind == "push")
+        {
+            await using var setup = fixture.Database.CreateContext();
+            setup.NotificationDeliveries.Add(new()
+            {
+                NotificationId = seeded.Notification, SubscriptionId = subscription.Id,
+                UserId = fixture.TechnicianId, NextAttemptAtUtc = fixture.Clock.GetUtcNow()
+            });
+            await setup.SaveChangesAsync(CancellationToken.None);
+        }
         fixture.Outbox.ScanInterval = TimeSpan.FromMilliseconds(10);
         var scopes = fixture.Services.GetRequiredService<IServiceScopeFactory>();
         using BackgroundService worker = kind switch
@@ -38,6 +53,30 @@ public sealed class WorkerRecoveryTests
         try
         {
             await failure.Recovered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                await using var database = fixture.Database.CreateContext();
+                var completed = kind switch
+                {
+                    "outbox" => await database.OutboxMessages.AnyAsync(value => value.Id == seeded.Work
+                        && value.Stage == OutboxStage.Completed && value.ProcessedAtUtc != null, deadline.Token)
+                        && await database.NotificationDeliveries.AnyAsync(value => value.NotificationId == seeded.Notification
+                            && value.SubscriptionId == subscription.Id, deadline.Token),
+                    "push" => await database.NotificationDeliveries.AnyAsync(value => value.NotificationId == seeded.Notification
+                        && value.Stage == NotificationDeliveryStage.Sent && value.ProviderAcceptedAtUtc != null, deadline.Token),
+                    _ => fixture.Hub.PresenceChanges > 0
+                };
+                if (completed) break;
+                await Task.Delay(TimeSpan.FromMilliseconds(10), deadline.Token);
+            }
+            if (kind == "push") Assert.Contains(fixture.Sender.Calls,
+                call => call.Subscription == subscription.Id && call.Notification == seeded.Notification);
+            if (kind == "presence")
+            {
+                await using var scope = fixture.Services.CreateAsyncScope();
+                Assert.Contains(fixture.TechnicianId, await scope.ServiceProvider.GetRequiredService<PresencePublisher>().OnlineUsersAsync(deadline.Token));
+            }
             Assert.Equal(1, failure.Failures);
             Assert.NotNull(worker.ExecuteTask);
             Assert.False(worker.ExecuteTask.IsCompleted);

@@ -161,6 +161,8 @@ public sealed class RecordingPushSender : IPushSender
 }
 public sealed class RecordingHub : IHubContext<EventHub, IEventClient>, IHubClients<IEventClient>, IEventClient
 {
+    private int presenceChanges;
+    public int PresenceChanges => Volatile.Read(ref presenceChanges);
     public ConcurrentQueue<NotificationMessage> Received { get; } = new();
     public Func<NotificationMessage, Task>? OnNotification { get; set; }
     public IHubClients<IEventClient> Clients => this;
@@ -175,6 +177,6 @@ public sealed class RecordingHub : IHubContext<EventHub, IEventClient>, IHubClie
     public IEventClient User(string userId) => this;
     public IEventClient Users(IReadOnlyList<string> userIds) => this;
     public Task EventInvalidated(EventInvalidation message) => Task.CompletedTask;
-    public Task PresenceChanged() => Task.CompletedTask;
+    public Task PresenceChanged() { Interlocked.Increment(ref presenceChanges); return Task.CompletedTask; }
     public Task NotificationReceived(NotificationMessage message) { Received.Enqueue(message); return OnNotification?.Invoke(message) ?? Task.CompletedTask; }
 }

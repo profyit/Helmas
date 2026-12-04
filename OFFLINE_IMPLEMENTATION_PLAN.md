@@ -10,7 +10,7 @@ The existing future-design SVGs remain labelled theoretical until the correspond
 
 These illustrations describe the full proposed feature, including both roles, local unlock and
 Windows companion synchronization. Existing packages/code are labelled separately from additions.
-See the [offline gallery](docs/diagrams/offline/README.md) for the original technician foundation.
+See the [offline gallery](docs/diagrams/offline/OFFLINE_DIAGRAMS.md) for the original technician foundation.
 
 ### Full offline application flow
 

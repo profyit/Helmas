@@ -20,8 +20,8 @@ For a focused change, follow incoming links from the owning guide rather than sc
 features. A documentation request does not authorize application-code fixes.
 
 Trace claims to current routes, contracts, persistence mappings or package manifests. Use the
-[architecture](../../../ARCHITECTURE.md), [database guide](../../../docs/DATABASE.md), root/client
-READMEs and [diagram library](../../../docs/diagrams/README.md) to find the existing owner. Read only
+[architecture](../../../ARCHITECTURE.md), [database guide](../../../docs/DATABASE.md), [application setup](../../../APPLICATION_SETUP.md),
+[Angular development](../../../client/ANGULAR_DEVELOPMENT.md) and [diagram library](../../../docs/diagrams/DIAGRAM_LIBRARY.md) to find the existing owner. Read only
 the relevant sections. Do not infer implemented behavior from an old plan or successful test count.
 
 ## Update the explanation and its illustrations

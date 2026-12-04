@@ -4,7 +4,7 @@ This is the canonical coverage and execution plan for **QA Planner** and **Playw
 It plans checks; it does not declare the application passed. Dated acceptance evidence remains in
 [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md). Product behavior and theoretical features remain
 owned by [ARCHITECTURE.md](../ARCHITECTURE.md); setup remains owned by
-[README verification](../README.md#verification).
+[Application verification](../APPLICATION_SETUP.md#verification).
 
 Agent profiles: [QA Planner](../.github/agents/qa-planner.agent.md) maintains cases and gaps;
 [Playwright QA Tester](../.github/agents/playwright-qa-tester.agent.md) executes selected cases and
@@ -27,7 +27,7 @@ explicitly asked to implement a plan; production fixes remain a separate task.
   `npm run build --prefix client`, because its isolated HTTPS fixture reads `client/dist/`.
 - Supply dispatcher, technician and second-technician demo email/password variables, source API key
   and `FIELD_EVENTS_AGENT_URL` as required by the selected specs. See
-  [root verification](../README.md#verification) for environment setup. Do not print secrets or save
+  [root verification](../APPLICATION_SETUP.md#verification) for environment setup. Do not print secrets or save
   login state/token exchanges to reports. `npm` does not automatically load the root `.env`; Node's
   native `--env-file=.env` alternative is shown below.
 - Running business tests creates demo events, comments, requests and sessions. Use the authorized
@@ -70,7 +70,7 @@ test exists; the run status starts **Not run** until current execution establish
 This inventory targets the whole application but is not a claim of exhaustive combinations.
 Record missing negative cases, viewport/browser combinations and unautomated interactions as gaps.
 Real SQL concurrency, domain transition matrices and protocol-level security need the complementary
-.NET suites documented in the root README; browser QA alone does not establish those guarantees.
+.NET suites documented in the application setup guide; browser QA alone does not establish those guarantees.
 
 ## Execution groups and commands
 
@@ -128,7 +128,7 @@ baseline command above. It is the existing isolated-CI regression selection.
 ### Real-provider and manual groups
 
 Run QA-17 separately from deterministic CI. QA-18 additionally requires the interactive Windows
-procedure in [fully exited Edge acceptance](../README.md#fully-exited-edge-acceptance-on-windows):
+procedure in [fully exited Edge acceptance](../APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows):
 
 ```powershell
 npm run test:browser --prefix client -- notifications.spec.ts --grep '@provider' --workers=1

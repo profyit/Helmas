@@ -185,3 +185,179 @@ The earlier check counts above remain historical review evidence.
 ## Current flow documentation
 
 Current recovery and concurrency diagrams live in the [architecture](../ARCHITECTURE.md#concurrency-and-recovery-flows). This review record preserves the original findings and fix evidence; guide and SVG content describes the application's current behavior.
+
+## Coverage and test quality audit — 4 December 2026
+
+Coverage collection and source audit cover the dirty working tree, including the documentation
+renames and new coverage settings. No application behavior or existing test expectations were
+changed. All 72 test source files were inventoried and screened at their scenario, action, assertion
+and test-double boundaries: 43 .NET files, 20 Angular specs and 9 Playwright specs. Detailed inspection
+focused on authentication, command replay, durable admission/delivery, notification ACK/enrollment,
+provider cryptography and worker recovery. This is a source audit with executed .NET/Angular evidence,
+not a proof that every assertion is sufficient or every runtime interleaving is covered.
+
+### Measured coverage and execution
+
+| Scope                        | Passing tests | Line coverage | Branch coverage | Evidence                                                                       |
+| ---------------------------- | ------------: | ------------: | --------------: | ------------------------------------------------------------------------------ |
+| Agent, complete .NET suite   |           103 |        93.28% |          86.23% | Real SQLite and trusted HTTPS/issuer/transport tests                           |
+| Backend, complete .NET suite |           243 |        93.35% |          79.74% | Real SQL Server fixture databases, real identity middleware and HTTP endpoints |
+| Angular unit/component suite |            73 |        63.19% |          67.50% | Actual application classes/components with controlled external boundaries      |
+
+Angular statement coverage is 62.48%; function coverage is 50.48%. Its report includes all 44
+first-party application TypeScript files with executable coverage entries, including untested files.
+Generated SDK/test source is excluded. .NET includes the Agent/Backend assemblies, excluding test
+assemblies, dependencies, generated `obj` source and EF migration scaffolding. Migrations still run
+in provider tests; their execution is not counted toward the reported application coverage.
+
+The initial non-integration baseline passed 98 Agent and 157 Backend tests. Its line coverage was
+91.98% and 41.23%, respectively; excluding SQL integration paths explains the much lower Backend
+baseline. Do not compare it to the full suite as if the denominator or exercised scenarios were the
+same. The full Backend run passed; four Agent tests initially failed because the launch environment
+supplied no usable issuer. Repeating the complete Agent suite with its documented HTTPS issuer passed
+all 103 tests. No assertion or production validation was weakened to obtain that result.
+
+Raw local artifacts from this audit:
+
+- `artifacts/coverage/dotnet-full/`: complete Backend results, plus the initial Agent failure record.
+- `artifacts/coverage/dotnet-agent-full/`: corrected complete Agent run and coverage.
+- `artifacts/coverage/dotnet-baseline/`: non-integration baseline.
+- `client/coverage/field-event-management-client/`: Angular HTML, LCOV, Cobertura and JSON.
+
+Reports are generated/ignored artifacts, not permanent acceptance badges. VSTest can retain an
+intermediate copy under each TRX `In` directory; count the final reports once. CI now retains
+coverage reports and renders assembly/client percentage tables. The hosted workflow itself was not
+executed in this local pass. No browser suite, real Web Push provider acceptance or physical Windows
+notification scenario was rerun. Existing services stayed running; SQL fixtures created/removed
+only their uniquely named test databases. Outage browser scenarios must remain separate from these
+provider runs.
+
+### Findings and interpretation
+
+| ID    | Priority | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Limit and recommended follow-up                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TQ-01 | P2       | [PushPolicyTests.cs](../tests/FieldEventManagement.Backend.Tests/PushPolicyTests.cs), `NativeSenderEncryptsSignsAndClassifiesProviderResultsWithoutInlineRetries` and `ProviderResponse.SendAsync`                                                                                                                                                                                                                                                                    | The handler derives `Vapid` from the authorization scheme, and `Encrypted` from an encoding header plus plaintext absence. A corrupt ciphertext/signature can satisfy these checks. Keep the valuable status/retry tests, but add independent payload decryption and VAPID signature/claims verification before treating this as cryptographic interoperability acceptance. Real-provider browser coverage remains separate.                              |
+| TQ-02 | P2       | [WorkerRecoveryTests.cs](../tests/FieldEventManagement.Backend.Tests/Integration/WorkerRecoveryTests.cs), `RetryExhaustionRetainsTheWorkerAndPollingRecovers`                                                                                                                                                                                                                                                                                                         | `Recovered` completes after the first successful database reader and assertions check task liveness. This proves resumed polling, not delivery of retained work. A future regression should create actual pending work before the injected failure and assert its final persisted outcome after recovery. Existing queue/outbox/notification tests independently cover normal completion and stale leases.                                                |
+| TQ-03 | P2       | [dispatcher.guard.ts](../client/src/app/authentication/dispatcher.guard.ts), [initialize-authentication.ts](../client/src/app/authentication/initialize-authentication.ts), [browser-push.ts](../client/src/app/notifications/browser-push.ts)                                                                                                                                                                                                                        | Unit coverage is 0% for guards/one-time OAuth initialization and 32% for BrowserPush lines. Enrollment specs replace BrowserPush, so they cannot catch an incorrect endpoint-ownership check in delayed browser cleanup. Add direct wrong-role/signed-out guard and shared-initialization cases, plus account/endpoint replacement and timeout cleanup cases. Browser scenarios exercise some flows, but were not part of this unit metric or rerun here. |
+| TQ-04 | P3       | [DependencyCompatibilityTests.cs](../tests/FieldEventManagement.Backend.Tests/DependencyCompatibilityTests.cs), [CarterValidationCompatibilityTests.cs](../tests/FieldEventManagement.Backend.Tests/CarterValidationCompatibilityTests.cs), [dependency-compatibility.spec.ts](../client/src/app/dependency-compatibility/dependency-compatibility.spec.ts), [GrpcTlsCompatibilityTests.cs](../tests/FieldEventManagement.Backend.Tests/GrpcTlsCompatibilityTests.cs) | These deliberately construct third-party state machines, validators, probe routes/components or TLS services. They are valid dependency/transport compatibility checks, but they can pass while application wiring is broken. Retain that classification; do not count their passing status as proof of application workflow, ingestion or UI acceptance.                                                                                                 |
+
+No obvious application test was found that replaces its own system under test and then merely
+asserts the replacement's configured return value. Most doubles sit at meaningful boundaries:
+
+- `TransportAdapterTests` sends through actual REST/gRPC adapters and checks wire payload, bearer
+  credentials, receipt validation, error classification and bounded authentication retry.
+- `EventCommands` tests exercise the actual command owner, including unchanged operation/version
+  replay after a lost response, prevention of another action and ignored completion after logout.
+- Enrollment tests exercise the actual store and generated HTTP client, checking explicit permission
+  gestures, ownership conflict handling, logout cancellation and server removal despite browser failure.
+- UI tests instantiate actual components and check rendered state, DOM input/click effects, stale dialog
+  data, draft preservation and teardown. A store double is appropriate for the component's own contract;
+  it does not establish store/backend correctness by itself.
+- SQL and SQLite suites execute real provider migrations, transactions, constraints, concurrency,
+  rollback and persistence reads. Failure interceptors control the failure boundary; actual services
+  and database outcomes remain under test.
+- Playwright source submits through real APIs and checks actual page behavior. Response tampering,
+  outages and isolated service-worker fixture releases are deliberate fault injection. Browser/OS
+  provider scenarios require their documented prerequisites and human evidence.
+
+Coverage excludes no additional application branch to hide these gaps. No arbitrary minimum target
+or assertion count substitutes for reviewing scenarios and their observable outcomes.
+
+### Test source register
+
+The register records each reviewed source and one representative declared scenario. Parameterized
+cases and additional scenarios remain in the linked source; file-level classification is not a
+claim that a single example covers every case. Fixtures and helper-only files are dependencies of
+these tests rather than additional test cases.
+
+#### Agent .NET tests
+
+| Source                                                                                                                      | Representative scenario                                                       |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [AgentPersistenceTests](../tests/FieldEventManagement.Agent.Tests/AgentPersistenceTests.cs)                                 | InitializerIsRepeatableAndMigrationOptOutFailsOnMissingSchema                 |
+| [BrokerSkeletonTests](../tests/FieldEventManagement.Agent.Tests/BrokerSkeletonTests.cs)                                     | MappingUsesAuthenticatedAclIdentityAndSharedValidation                        |
+| [CanonicalPayloadTests](../tests/FieldEventManagement.Agent.Tests/CanonicalPayloadTests.cs)                                 | SharedVectorsMatchRestProtobufCanonicalJsonAndFixedHashes                     |
+| [DeliveryOptionsTests](../tests/FieldEventManagement.Agent.Tests/DeliveryOptionsTests.cs)                                   | ValidConfigurationIsAccepted                                                  |
+| [DurableAdmissionTests](../tests/FieldEventManagement.Agent.Tests/DurableAdmissionTests.cs)                                 | ConcurrentAdmissionHasOneIdentityAndResolvesDuplicatesBeforeFullCapacity      |
+| [DurableIngressEndpointTests](../tests/FieldEventManagement.Agent.Tests/DurableIngressEndpointTests.cs)                     | HttpReceiptIsDurableAndSourceIdentityIsDerivedBeforeDuplicateCapacityHandling |
+| [EnvironmentConfigurationTests](../tests/FieldEventManagement.Agent.Tests/EnvironmentConfigurationTests.cs)                 | ProductionRequiresAnExplicitBackendWhileDevelopmentHasALocalAddress           |
+| [ExceptionHandlingTests](../tests/FieldEventManagement.Agent.Tests/ExceptionHandlingTests.cs)                               | BodyLimitRejectionPreservesStatusAndHidesRequestDetails                       |
+| [HostSmokeTests](../tests/FieldEventManagement.Agent.Tests/HostSmokeTests.cs)                                               | BacklogAndDependencyHealthRemainSeparate                                      |
+| [MachineAuthenticationIntegrationTests](../tests/FieldEventManagement.Agent.Tests/MachineAuthenticationIntegrationTests.cs) | ConcurrentRestAndGrpcCallsShareOneTokenAndRenewBeforeExpiry                   |
+| [QueueDeliveryTests](../tests/FieldEventManagement.Agent.Tests/QueueDeliveryTests.cs)                                       | ExpiredLeaseIsRecoveredAndStaleOwnerCannotComplete                            |
+| [ReceiptContractTests](../tests/FieldEventManagement.Agent.Tests/ReceiptContractTests.cs)                                   | TypedReceiptsPreservePublishedRestTokensAndExplicitGrpcMapping                |
+| [SourceAuthenticationIntegrationTests](../tests/FieldEventManagement.Agent.Tests/SourceAuthenticationIntegrationTests.cs)   | LiveSourceIdentityIsDerivedFromTheKeyAndChunkedBodiesAreBounded               |
+| [SourceAuthenticationTests](../tests/FieldEventManagement.Agent.Tests/SourceAuthenticationTests.cs)                         | AuthenticatedIdentityIgnoresSpoofedPayloadSource                              |
+| [StartupValidationTests](../tests/FieldEventManagement.Agent.Tests/StartupValidationTests.cs)                               | InvalidConfigurationStopsTheActualProcessBeforeServing                        |
+| [TransportAdapterTests](../tests/FieldEventManagement.Agent.Tests/TransportAdapterTests.cs)                                 | RestUsesMachineBearerEquivalentPayloadAndExpectedOutcome                      |
+
+#### Backend .NET tests
+
+| Source                                                                                                                  | Representative scenario                                                             |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [AuthenticationOptionsTests](../tests/FieldEventManagement.Backend.Tests/AuthenticationOptionsTests.cs)                 | InvalidIdentitySettingsFailWithoutDisclosingValues                                  |
+| [BackendOptionsTests](../tests/FieldEventManagement.Backend.Tests/BackendOptionsTests.cs)                               | DesignTimeSqlStrategyUsesConfiguredRetryBudget                                      |
+| [CanonicalContractTests](../tests/FieldEventManagement.Backend.Tests/CanonicalContractTests.cs)                         | BackendIndependentlyRecalculatesSharedCanonicalVectors                              |
+| [CarterValidationCompatibilityTests](../tests/FieldEventManagement.Backend.Tests/CarterValidationCompatibilityTests.cs) | CarterUsesFluentValidationAndReturnsProblemDetails                                  |
+| [CommandIdentifierTests](../tests/FieldEventManagement.Backend.Tests/CommandIdentifierTests.cs)                         | RecipientIdentitiesAreAllocatedOnDemandAndRemainStableAcrossRetries                 |
+| [DependencyCompatibilityTests](../tests/FieldEventManagement.Backend.Tests/DependencyCompatibilityTests.cs)             | StatelessRejectsAnUnconfiguredTransition                                            |
+| [EnvironmentConfigurationTests](../tests/FieldEventManagement.Backend.Tests/EnvironmentConfigurationTests.cs)           | EnvironmentFilesRequireAnExplicitProductionOrigin                                   |
+| [EventDomainTests](../tests/FieldEventManagement.Backend.Tests/EventDomainTests.cs)                                     | EveryStateTriggerPairEnforcesDocumentedLifecycle                                    |
+| [ExceptionHandlingTests](../tests/FieldEventManagement.Backend.Tests/ExceptionHandlingTests.cs)                         | BodyLimitRejectionPreservesStatusAndHidesRequestDetails                             |
+| [GrpcTlsCompatibilityTests](../tests/FieldEventManagement.Backend.Tests/GrpcTlsCompatibilityTests.cs)                   | HttpsAndGrpcValidateCertificateTrustNameAndExpiry                                   |
+| [HostSmokeTests](../tests/FieldEventManagement.Backend.Tests/HostSmokeTests.cs)                                         | ProblemDetailsPreserveW3cTraceCorrelation                                           |
+| [AuthenticationProtocolTests](../tests/FieldEventManagement.Backend.Tests/Integration/AuthenticationProtocolTests.cs)   | RealCodePkceLoginIssuesAudienceBoundJwtAndEligibleSession                           |
+| [DeploymentTests](../tests/FieldEventManagement.Backend.Tests/Integration/DeploymentTests.cs)                           | BackendHealthChecksSucceedOverTrustedHttps                                          |
+| [EventAuthorizationTests](../tests/FieldEventManagement.Backend.Tests/Integration/EventAuthorizationTests.cs)           | EstablishedHubConnectionClosesWhenItsRealAccessTokenExpires                         |
+| [EventIngestionTests](../tests/FieldEventManagement.Backend.Tests/Integration/EventIngestionTests.cs)                   | ConcurrentDuplicatesCommitOneEventHistoryInboxAndBothOutboxKinds                    |
+| [EventWorkflowTests](../tests/FieldEventManagement.Backend.Tests/Integration/EventWorkflowTests.cs)                     | RealAssignmentWorkWaitCommentReassignmentAndClosureAreAtomicAndOldOwnerCannotReplay |
+| [NotificationPipelineTests](../tests/FieldEventManagement.Backend.Tests/Integration/NotificationPipelineTests.cs)       | AckBeforeSignalSendReturnsIsDurableAndCannotBeRegressedByBookkeeping                |
+| [OutboxPersistenceTests](../tests/FieldEventManagement.Backend.Tests/Integration/OutboxPersistenceTests.cs)             | ExpiredClaimsRecoverAndStaleOwnerCannotComplete                                     |
+| [PushApiTests](../tests/FieldEventManagement.Backend.Tests/Integration/PushApiTests.cs)                                 | EnrollmentProtectsKeysAndOwnershipIsNeverTransferredByDeviceId                      |
+| [PushConcurrencyTests](../tests/FieldEventManagement.Backend.Tests/Integration/PushConcurrencyTests.cs)                 | ConcurrentLogoutCleanupAndEnrollmentBothCompleteWithAnEligibleBinding               |
+| [SqlPersistenceTests](../tests/FieldEventManagement.Backend.Tests/Integration/SqlPersistenceTests.cs)                   | FreshMigrationAndRepeatedStartupPreserveAccountsClientsAndData                      |
+| [WorkerRecoveryTests](../tests/FieldEventManagement.Backend.Tests/Integration/WorkerRecoveryTests.cs)                   | RetryExhaustionRetainsTheWorkerAndPollingRecovers                                   |
+| [WorkflowMigrationTests](../tests/FieldEventManagement.Backend.Tests/Integration/WorkflowMigrationTests.cs)             | NotificationScopeUpgradePreservesExistingReceiptsInboxAndAccounts                   |
+| [WorkflowReadTests](../tests/FieldEventManagement.Backend.Tests/Integration/WorkflowReadTests.cs)                       | AggregatesCoverAllMatchingPagesAndRejectUnapprovedFilters                           |
+| [OpenIddictCompatibilityTests](../tests/FieldEventManagement.Backend.Tests/OpenIddictCompatibilityTests.cs)             | InternalEndpointRoutingPreservesTheSingleCanonicalIssuer                            |
+| [PushPolicyTests](../tests/FieldEventManagement.Backend.Tests/PushPolicyTests.cs)                                       | UntrustedSubscriptionAuthoritiesAreRejected                                         |
+| [StartupValidationTests](../tests/FieldEventManagement.Backend.Tests/StartupValidationTests.cs)                         | InvalidConfigurationStopsTheActualProcessWithoutLoggingSecrets                      |
+
+#### Angular unit/component tests
+
+| Source                                                                                                         | Representative scenario                                                                    |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [app.spec](../client/src/app/app.spec.ts)                                                                      | shows an accessible connection result after a user action                                  |
+| [auth-callback.spec](../client/src/app/authentication/auth-callback/auth-callback.spec.ts)                     | Parameterized role/session/return-path scenarios                                           |
+| [auth.interceptor.spec](../client/src/app/authentication/auth.interceptor.spec.ts)                             | attaches bearer credentials only to API paths on the configured HTTPS origin               |
+| [auth.service.spec](../client/src/app/authentication/auth.service.spec.ts)                                     | serializes concurrent renewal and clears a failed session                                  |
+| [redirect-storage.spec](../client/src/app/authentication/redirect-storage.spec.ts)                             | keeps tokens and claims in memory while persisting only redirect correlation               |
+| [dependency-compatibility.spec](../client/src/app/dependency-compatibility/dependency-compatibility.spec.ts)   | Material input and stable Signal Forms share validation and model updates                  |
+| [available-events.spec](../client/src/app/events/available-events/available-events.spec.ts)                    | submits native DOM input through FormRoot with schema-owned maximum length                 |
+| [event-actions.spec](../client/src/app/events/event-actions/event-actions.spec.ts)                             | preserves a newer comment draft when the submitted comment finishes                        |
+| [event-commands.spec](../client/src/app/events/event-commands.spec.ts)                                         | retains the original operation and version after a lost response and prevents a new action |
+| [event-connection.spec](../client/src/app/events/event-connection.spec.ts)                                     | registers listeners before start and refreshes on initial recovery, reconnect and focus    |
+| [event-grid.spec](../client/src/app/events/event-grid.spec.ts)                                                 | matches every timestamp of the picked UTC day                                              |
+| [event-history.spec](../client/src/app/events/event-history/event-history.spec.ts)                             | draws one box per entry and joins consecutive boxes with a connector                       |
+| [event-store.spec](../client/src/app/events/event-store.spec.ts)                                               | loads every state in the server default order with no server-side filter                   |
+| [inbox-store.spec](../client/src/app/events/inbox-store.spec.ts)                                               | shows only authorized fetched messages and suppresses duplicate deliveries                 |
+| [technicians.spec](../client/src/app/events/technicians/technicians.spec.ts)                                   | loads only an expanded technician and renders event links with status and priority         |
+| [theme-preference.spec](../client/src/app/infrastructure/theme/theme-preference.spec.ts)                       | restores a saved dark preference and applies both Material and grid modes                  |
+| [app-update.service.spec](../client/src/app/infrastructure/updates/app-update.service.spec.ts)                 | offers a reload only once the complete new version is ready                                |
+| [notification-landing.spec](../client/src/app/notifications/notification-landing/notification-landing.spec.ts) | Parameterized role/session/return-path scenarios                                           |
+| [push-enrollment-store.spec](../client/src/app/notifications/push-enrollment-store.spec.ts)                    | waits for an explicit enable gesture before requesting permission and enrollment           |
+| [push-preferences.spec](../client/src/app/notifications/push-preferences/push-preferences.spec.ts)             | is on only while the subscription is bound to the current session                          |
+
+#### Playwright scenarios (source review only)
+
+| Source                                                                  | Representative scenario                                                                         |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [application-update.spec](../client/e2e/application-update.spec.ts)     | a real service-worker deployment prompts before reloading into the new version                  |
+| [authentication.spec](../client/e2e/authentication.spec.ts)             | Angular login, memory-only tokens, reload SSO and CSRF-protected logout                         |
+| [closed-browser-push.spec](../client/e2e/closed-browser-push.spec.ts)   | Windows receives push after Edge exits, then physical click opens the event                     |
+| [event-ingestion.spec](../client/e2e/event-ingestion.spec.ts)           | external source reaches SQL, dispatcher grid, inbox and snackbar without reload                 |
+| [event-workflow.spec](../client/e2e/event-workflow.spec.ts)             | two technicians complete offline assignment, lost response recovery, work and reassignment live |
+| [frontend-quality.spec](../client/e2e/frontend-quality.spec.ts)         | theme preference persists and keyboard skip reaches main content on a narrow screen             |
+| [notifications.spec](../client/e2e/notifications.spec.ts)               | event notification destinations survive sign-in and enforce current access                      |
+| [technician-dashboard.spec](../client/e2e/technician-dashboard.spec.ts) | technician dashboard rows open assigned events and reconcile reassignment and cancellation      |
+| [workspace.spec](../client/e2e/workspace.spec.ts)                       | production workspace connects to the independent HTTPS backend                                  |

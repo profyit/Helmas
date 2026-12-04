@@ -19,7 +19,7 @@ or manual Windows checks. Read the selected specs/fixtures and
 scope, served build, target URL, browser/OS, prerequisites and exclusions. Do not equate a local build
 with the image currently served by Compose.
 
-Use existing trusted HTTPS and process-supplied demo credentials. The root README/QA plan describe
+Use existing trusted HTTPS and process-supplied demo credentials. The application setup guide and QA plan describe
 environment loading; do not echo secrets or retain authentication-bearing traces. Resolve routine
 reversible prerequisites within the existing authorization. Missing permission or credentials blocks
 the dependent case; continue useful independent cases.

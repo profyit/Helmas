@@ -42,7 +42,7 @@ services:
     environment:
       ACCEPT_EULA: Y
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md}
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in APPLICATION_SETUP.md}
       SSL_CERT_FILE: /var/opt/mssql/tls/ca.crt
     depends_on:
       sql-certificates: { condition: service_completed_successfully }
@@ -74,7 +74,7 @@ services:
       Authentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
       Authentication__SpaClientId: ${DEMO_SPA_CLIENT_ID:?Set DEMO_SPA_CLIENT_ID in .env}
       Authentication__SpaOrigin: https://localhost:${CLIENT_HTTPS_PORT:-4200}
-      Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in README.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
+      Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in APPLICATION_SETUP.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
       Database__ApplyMigrationsOnStartup: "true"
       Push__Enabled: ${PUSH_ENABLED:-false}
       Push__Subject: ${PUSH_SUBJECT:-}

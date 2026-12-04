@@ -26,7 +26,7 @@ commands and SignalR. See the
 [routing table and responsibility explanation](ARCHITECTURE.md#when-requests-use-the-agent-or-call-backend-directly)
 for when each path applies and what remains available during a Backend outage.
 
-The [diagram library](docs/diagrams/README.md) provides full-size SVGs and reading guides.
+The [diagram library](docs/diagrams/DIAGRAM_LIBRARY.md) provides full-size SVGs and reading guides.
 Push with every browser process exited remains unverified. Event notification clicks open the
 particular event in the role's workspace after sign-in
 and a current authorization check. Notifications without an event retain the inbox fallback.
@@ -36,7 +36,8 @@ and a current authorization check. Notifications without an event retain the inb
 | Goal                                 | Guide                                                                                                         |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Start a checkout                     | [Prerequisites](#prerequisites), then [run the stack](#run-the-stack)                                         |
-| Debug application code               | [Native development](#native-development) and [client guide](client/README.md)                                |
+| Run without Docker or WSL            | [Native Windows installation](docs/WINDOWS_NATIVE.md)                                                         |
+| Debug application code               | [Native development](#native-development) and [client guide](client/ANGULAR_DEVELOPMENT.md)                   |
 | Sign in or configure credentials     | [Authentication](#authentication)                                                                             |
 | Submit or recover a report           | [Agent intake and operations](#durable-agent-intake-and-operations)                                           |
 | Run checks or regenerate the SDK     | [Verification](#verification)                                                                                 |
@@ -52,13 +53,19 @@ and a current authorization check. Notifications without an event retain the inb
 - Globally installed .NET SDK 10.0.404 (pinned in `global.json`). No local SDK is installed or
   downloaded by repository setup.
 - Node 24.21.0 with npm 11, and PowerShell 7.4 or later.
-- Docker Desktop with Linux containers for Compose and SQL Server Developer.
-- OpenSSL 3 for container certificates (Git for Windows includes it in
+- For Compose: Docker Desktop with Linux containers for SQL Server Developer and the application.
+- For Windows without Docker/WSL: follow the [native installation](docs/WINDOWS_NATIVE.md), using
+  SQL Server Express/Developer as a Windows service and the SDK HTTPS certificate tools.
+- For Compose certificates: OpenSSL 3 (Git for Windows includes it in
   `C:\Program Files\Git\usr\bin`; add that directory to this terminal's PATH if `openssl version` is
   unavailable).
 - Microsoft Edge for the configured Playwright browser checks.
 
 ## Run the stack
+
+This section starts the Docker Compose stack. If Docker is unavailable, use the independent
+[native Windows procedure](docs/WINDOWS_NATIVE.md); it includes SQL, HTTPS, credentials, migrations,
+startup and optional local service-worker/push configuration without Docker or WSL.
 
 [![Start the local stack](docs/diagrams/operations/start-stack.svg)](docs/diagrams/operations/start-stack.svg)
 
@@ -158,6 +165,10 @@ directories. SQL startup waits for certificate provisioning; Backend waits for S
 health probe. These services preserve existing volume contents.
 
 ## Native development
+
+For a machine with no Docker or WSL, start with the complete
+[native Windows installation](docs/WINDOWS_NATIVE.md). The commands below also support debugging
+native .NET processes against an existing Compose SQL instance.
 
 Restore the pinned EF tool with `dotnet tool restore`. Configure Backend through user secrets or
 environment variables: `Backend:SqlConnectionString` must name a database with
@@ -468,7 +479,7 @@ overlap outage browser scenarios with database integration tests.
 ```powershell
 dotnet restore FieldEventManagement.slnx --locked-mode
 dotnet build FieldEventManagement.slnx --no-restore
-dotnet test FieldEventManagement.slnx --no-build --filter "Category!=Integration" --logger trx
+dotnet test FieldEventManagement.slnx --no-build --settings .runsettings --filter "Category!=Integration" --logger trx --results-directory artifacts/coverage/dotnet
 npm ci --prefix client
 npm run verify --prefix client
 dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
@@ -478,6 +489,47 @@ dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore
 tests cover configuration boundaries, host/OpenAPI discovery, selected package APIs and a real
 HTTP/2 gRPC fixture with certificate trust checks. Its test-certificate trust is isolated to the
 test client, not a global TLS bypass. The gRPC fixture is not Backend ingestion acceptance.
+
+### Coverage and test quality
+
+The checked-in `.runsettings` enables the Microsoft Code Coverage collector already supplied by
+`Microsoft.NET.Test.Sdk`. Pass `--settings .runsettings` to produce Cobertura reports for Agent and
+Backend. Tests, dependency assemblies, generated `obj` sources and EF migrations are outside the
+application coverage denominator. Handwritten configuration, validators, persistence and workflows
+remain included even when uncovered. No additional .NET collector or custom test runner is required.
+See [Microsoft's collector configuration](https://learn.microsoft.com/en-us/visualstudio/test/customizing-code-coverage-analysis).
+
+Results appear below `artifacts/coverage/dotnet/<run-id>/`. VSTest can also retain intermediate
+copies inside TRX `In` directories; do not count those copies again. Display each assembly's line
+and branch percentages with standard PowerShell/XML:
+
+```powershell
+Get-ChildItem artifacts/coverage/dotnet -Recurse -Filter *.cobertura.xml |
+  Where-Object { $_.FullName -notmatch '[/\\]In[/\\]' } |
+  ForEach-Object {
+    [xml]$report = Get-Content -LiteralPath $_.FullName -Raw
+    foreach ($assembly in $report.coverage.packages.package) {
+      [pscustomobject]@{
+        Assembly = $assembly.name
+        Lines = '{0:P2}' -f [double]::Parse($assembly.'line-rate', [cultureinfo]::InvariantCulture)
+        Branches = '{0:P2}' -f [double]::Parse($assembly.'branch-rate', [cultureinfo]::InvariantCulture)
+      }
+    }
+  }
+```
+
+Use a new results directory for a separate run or suite selection; never average percentages from
+overlapping reports. The non-integration command deliberately omits SQL-dependent business paths.
+For full .NET coverage, supply the [integration prerequisites](#provider-and-deployment-tests) and run
+the solution without that filter, still passing `.runsettings`. Coverage measures executed lines
+and branches, not whether assertions are correct. It does not combine with browser acceptance or
+physical Web Push delivery into one percentage. Current measurements and the test-quality audit
+are recorded in [the quality review](docs/QUALITY_REVIEW.md#coverage-and-test-quality-audit--4-december-2026).
+
+Angular's normal `npm test` and `npm run verify` also collect coverage. See the
+[client coverage instructions](client/ANGULAR_DEVELOPMENT.md#coverage-reports). CI publishes
+coverage artifacts and percentage summaries. No arbitrary minimum threshold is enforced; uncovered
+behavior remains visible rather than being excluded to raise the reported percentage.
 
 OpenIddict compatibility tests run in the normal .NET suite. They host the real issuer/validation
 middleware in ASP.NET TestServer, backed by a disposable SQLite store and ephemeral keys. They check
@@ -521,6 +573,8 @@ checks it. The server emits OpenAPI **3.0** with strict numeric JSON types to av
 document; CI regenerates from the snapshot and checks `git diff` before Angular verification. To
 check reproducibility, regenerate again and compare the generated diff. No custom generator schema,
 template, postprocessor script or runner is used.
+
+### Provider and deployment tests
 
 Cross-service deployment checks live under `Integration/` in Backend.Tests, using standard xUnit
 facts, theories, traits and a class fixture. The fast CI job selects `Category!=Integration`; the

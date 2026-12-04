@@ -57,6 +57,11 @@ message matching.
 - Test observable behavior, important failure paths and invariants. Use actual providers where
   query, migration, transaction or concurrency behavior matters. Keep checks deterministic and
   proportional to the change's risk.
+- Keep the application behavior under test real. Replace external boundaries when useful, then
+  assert the application's requests, results, state, persistence or UI; do not assert only values or
+  calls produced directly by test setup. Label dependency compatibility probes separately. Coverage
+  is execution evidence, not assertion quality or end-to-end acceptance; retain uncovered application
+  paths in the denominator and record suite/provider limits alongside reported percentages.
 
 ## Choosing a responsibility boundary
 

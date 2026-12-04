@@ -21,7 +21,7 @@ The November phase results below are historical acceptance records for their sta
 They are preserved rather than relabelled as December test runs. Current source includes Signal
 Forms throughout the client, local AG Grid column filters over server pages, dispatcher technician
 selection and separate full-set totals, session-owned live connections and memoized OAuth
-initialization. The [current client guide](client/README.md#event-paging-and-local-grid-filters)
+initialization. The [current client guide](client/ANGULAR_DEVELOPMENT.md#event-paging-and-local-grid-filters)
 explains the filtering boundary; the [architecture](ARCHITECTURE.md) owns decisions and the
 [quality review](docs/QUALITY_REVIEW.md) owns the four original findings and their current fix status.
 
@@ -332,7 +332,7 @@ profile/launch from Windows delivery or activation behavior; no application fix 
 Strict lint/type checks and client unit/component tests passed during implementation; the client
 suite reported **48 tests across 17 files**. Test discovery includes the new manual case and the
 three existing notification cases. The
-[README procedure](README.md#fully-exited-edge-acceptance-on-windows) describes how to perform the
+[Application setup procedure](APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows) describes how to perform the
 permission and human-observation steps. Runtime push policy, the five-minute TTL and session
 eligibility were not changed. The only browser setting changed was the site's notification permission,
 which the user explicitly set to Allow; no Windows policy or user data was changed.
@@ -492,7 +492,7 @@ Helmas/
 ├── FieldEventManagement.slnx         .NET application and test projects
 ├── ARCHITECTURE.md                   Canonical design and decisions
 ├── IMPLEMENTATION_PLAN.md            Execution records and current follow-up status
-├── README.md                         Setup, commands and operational acceptance
+├── APPLICATION_SETUP.md                         Setup, commands and operational acceptance
 └── compose.yaml                     Standard local service orchestration
 ```
 
@@ -992,7 +992,7 @@ drift, no critical accessibility/console errors in tested screens.
    Server Testcontainers or supplied external SQL Server when Docker unavailable; gRPC test with
    real HTTP/2 Kestrel when in-memory server not sufficient. SQLite file tests with actual
    process/restart or reopen. Test restart behavior with named volumes.
-2. ✅ Implement `README.md` prerequisites, cert/secret setup, one-command Compose startup, separate
+2. ✅ Implement `APPLICATION_SETUP.md` prerequisites, cert/secret setup, one-command Compose startup, separate
    .NET and `client/` native run/build commands, origins/CORS/OIDC configuration, demo identities
    (generated or environment provided), native debug, migration commands, transport switch, tests,
    troubleshooting, demo reset explicitly destructive, and optional broker profile. Provide safe

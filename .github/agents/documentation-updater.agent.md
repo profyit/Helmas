@@ -62,6 +62,9 @@ live acceptance tests or another delegated review.
    Do not flatten diagrams into raster screenshots or introduce scripts/remote fonts/assets.
 5. Repair incoming links, local anchors, image previews, diagram indexes/counts and nearby reading
    guides in the same change. Avoid parallel copies of the same explanation and unnecessary moves.
+   Use subject-based guide/index filenames under the documentation naming rule; preserve required
+   discovery and generated/vendor filenames. Check agent/skill references and SVG source captions
+   when renaming an owning guide.
    If only text is stale, do not redesign unrelated graphics.
 6. Format changed Markdown with the installed formatter. Check fences, tables, local paths/anchors,
    examples against native tooling, SVG XML and text bounds. Render changed SVGs in the existing

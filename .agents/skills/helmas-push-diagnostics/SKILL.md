@@ -7,7 +7,7 @@ description: Diagnose Helmas notification permission, enrollment, ACK fallback, 
 
 Read [AGENTS.md](../../../AGENTS.md), notification/session lessons in
 [error memory](../../../.github/memory/errors.md), the
-[push operating procedure](../../../README.md#browser-push-and-presence), and notification architecture
+[push operating procedure](../../../APPLICATION_SETUP.md#browser-push-and-presence), and notification architecture
 in [ARCHITECTURE.md](../../../ARCHITECTURE.md#8-notification-architecture).
 
 ## Identify the first missing boundary

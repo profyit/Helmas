@@ -6,7 +6,7 @@ keep both roles informed.
 
 This document describes responsibilities, contracts, data ownership and runtime flows. Execution
 history belongs to the [implementation plan](IMPLEMENTATION_PLAN.md). Setup and operating commands
-belong to the [README](README.md).
+belong to the [application setup guide](APPLICATION_SETUP.md).
 
 ## Architecture at a glance
 
@@ -23,7 +23,7 @@ deployable Agent continues durable intake during Backend outages. SQL Server is 
 SQLite is the local intake/delivery ledger. Angular holds authorized snapshots without a local
 authoritative business store.
 
-Diagrams below use [standalone SVG illustrations](docs/diagrams/README.md) with titles
+Diagrams below use [standalone SVG illustrations](docs/diagrams/DIAGRAM_LIBRARY.md) with titles
 and reading guides. Open an illustration for its full-size view; expand **View editable Mermaid
 source** to inspect or edit the underlying diagram.
 
@@ -186,7 +186,7 @@ Helmas/
 ├── AGENTS.md                          Agent entry point
 ├── ARCHITECTURE.md                     System design
 ├── IMPLEMENTATION_PLAN.md              Execution and verification record
-├── README.md                          Setup and operation
+├── APPLICATION_SETUP.md                          Setup and operation
 ├── FieldEventManagement.slnx           .NET hosts and tests
 ├── server/
 │   ├── FieldEventManagement.Backend/   Business and identity host
@@ -1015,7 +1015,7 @@ private bodies, token query strings and push endpoints are excluded from logs.
 
 ## 8. Notification architecture
 
-The [fully exited Edge acceptance procedure](README.md#fully-exited-edge-acceptance-on-windows) uses
+The [fully exited Edge acceptance procedure](APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows) uses
 a retained isolated profile, real browser permission, native Windows process inventory and two
 explicit human observation gates. Playwright cannot inspect a Windows toast after its browser has
 exited; the test therefore separates automated process/inbox assertions from human receipt and

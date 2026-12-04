@@ -6,15 +6,15 @@ history.
 
 ## Choose the canonical owner
 
-| Content                                              | Owner                                           | Keep out of it                                  |
-| ---------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| Setup, commands, operation and troubleshooting       | Root README; client README for workspace detail | Session transcripts and phase completion claims |
-| System boundaries, contracts, rationale and flows    | Architecture                                    | Test counts and ongoing task updates            |
-| Engineering rules and official references            | Stack/clean-code standards                      | Individual implementation incidents             |
-| Task execution, pending work and acceptance evidence | Implementation plan                             | Competing permanent engineering policy          |
-| Substantive changes by date                          | Monthly changelog                               | A second setup or architecture guide            |
-| Confirmed reusable failures                          | Error memory                                    | Speculative review concerns and routine retries |
-| Entry/navigation and tool adapters                   | AGENTS and thin bridges                         | Copies of stack rules                           |
+| Content                                              | Owner                                                                        | Keep out of it                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
+| Setup, commands, operation and troubleshooting       | `APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims |
+| System boundaries, contracts, rationale and flows    | Architecture                                                                 | Test counts and ongoing task updates            |
+| Engineering rules and official references            | Stack/clean-code standards                                                   | Individual implementation incidents             |
+| Task execution, pending work and acceptance evidence | Implementation plan                                                          | Competing permanent engineering policy          |
+| Substantive changes by date                          | Monthly changelog                                                            | A second setup or architecture guide            |
+| Confirmed reusable failures                          | Error memory                                                                 | Speculative review concerns and routine retries |
+| Entry/navigation and tool adapters                   | AGENTS and thin bridges                                                      | Copies of stack rules                           |
 
 [![Choose the documentation owner](../../docs/diagrams/guidance/documentation-ownership.svg)](../../docs/diagrams/guidance/documentation-ownership.svg)
 
@@ -40,8 +40,11 @@ flowchart TD
 
 - Give each policy/subject one canonical owner and link to it. Keep `AGENTS.md` as the entry index
   and tool adapters thin; never copy rules between owners.
-- Use self-explanatory filenames. Keep conventional discovery/submission names such as `AGENTS.md`
-  and `README.md` when required by tooling or deliverables.
+- Use descriptive subject-based filenames for owned documentation: `APPLICATION_SETUP.md`,
+  `ANGULAR_DEVELOPMENT.md` and `<SUBJECT>_DIAGRAMS.md` identify their purpose without opening them.
+  Do not create generic `README.md` guides/indexes unless a concrete tool or submission requirement
+  mandates that exact name. Preserve discovery filenames such as `AGENTS.md` and `SKILL.md` and
+  generated/vendor files. A convention alone does not require a duplicate README navigation stub.
 - Preserve established locations and existing user documents. Update incoming links in the same
   change as a move/rename; do not create parallel copies.
 - Current guides contain durable rules/procedures; architecture records contain decisions and

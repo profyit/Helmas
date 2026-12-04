@@ -4,10 +4,14 @@ The `field-event-management-client` workspace is the independent Angular fronten
 Management. It contains dispatcher/technician workspaces, account screens, event detail, inbox and
 browser notification preferences.
 
-Start with the [root setup guide](../README.md#run-the-stack) for credentials, certificates and
+Start with the [root setup guide](../APPLICATION_SETUP.md#run-the-stack) for credentials, certificates and
 running Backend/Agent services. See the
 [system architecture](../ARCHITECTURE.md#9-angular-application) for application boundaries and the
 [Angular standards](../.github/knowledge/standards/angular-standards.md) for implementation rules.
+
+For a computer without Docker or WSL, use the [native Windows installation](../docs/WINDOWS_NATIVE.md).
+It covers native SQL Server, separate SDK-exported HTTPS files and exact Angular CLI commands for
+development or local production-configuration service-worker checks.
 
 ## Choose a workflow
 
@@ -170,7 +174,7 @@ pending-draft behavior.
 
 The source of truth is [Backend OpenAPI](../server/contracts/backend-openapi.json). Do not duplicate
 its DTOs or edit generated output. From repository root, export the running Backend contract as
-described in [verification](../README.md#verification). Then, from this workspace:
+described in [verification](../APPLICATION_SETUP.md#verification). Then, from this workspace:
 
 ```powershell
 npm run generate:api
@@ -184,6 +188,23 @@ checks, use the root guide.
 
 ## Verification
 
+### Coverage reports
+
+The normal `npm test` (and `npm run verify`) uses the Angular unit-test builder with its pinned
+`@vitest/coverage-v8` provider. `angular.json` includes every `src/app/**/*.ts` file, including files
+without a dedicated spec, while excluding generated SDK code and test sources. It prints statement,
+branch, function and line percentages and writes HTML, LCOV, Cobertura and JSON summaries under
+`coverage/field-event-management-client/`. Open `index.html` there to inspect uncovered branches.
+The directory is ignored by Git and retained as a CI artifact. This uses
+[Angular's supported coverage options](https://angular.dev/guide/testing/code-coverage).
+
+Coverage belongs to the unit/component run; Playwright's browser scenarios are separate evidence.
+An uncovered guard or page is not proven correct by a passing mocked store test. Controlled HTTP,
+clock, service-worker and SignalR doubles are useful when real application code handles their
+responses and assertions check observable state, requests, UI or cleanup. Keep dependency
+compatibility probes distinct from application regression coverage. Measurements and current gaps
+belong in the [quality review](../docs/QUALITY_REVIEW.md#coverage-and-test-quality-audit--4-december-2026).
+
 | Command                                                         | Responsibility                                                                                                  |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `npm run lint`                                                  | Strict TypeScript/template/tooling lint, zero warnings                                                          |
@@ -196,7 +217,7 @@ checks, use the root guide.
 Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
 [playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured `ng e2e`
 target. Supply the accounts, source key and trusted CA process settings from the
-[root browser instructions](../README.md#verification).
+[root browser instructions](../APPLICATION_SETUP.md#verification).
 
 For routine smoke/regression, use the selected groups in the
 [application QA plan](../docs/QA_TEST_PLAN.md#smoke-and-routine-regression). The broad command above
@@ -237,10 +258,10 @@ not provide offline domain synchronization.
 
 Enable push through an explicit user gesture and keep provider checks separate from deterministic
 browser tests. A live inbox ACK can suppress push fallback; a provider receipt does not prove an OS
-toast. Follow the [push procedure](../README.md#browser-push-and-presence) for OS permission and
+toast. Follow the [push procedure](../APPLICATION_SETUP.md#browser-push-and-presence) for OS permission and
 physical-click checks.
 
-The separate [fully exited Edge scenario](../README.md#fully-exited-edge-acceptance-on-windows) is
+The separate [fully exited Edge scenario](../APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows) is
 tagged `@provider @closed-browser @manual`. Select `closed-browser-push.spec.ts` explicitly; it
 requires foreground user permission setup and human receipt/click confirmations. It is not part of
 the full non-provider command above. A pending or failed manual gate is not delivery acceptance.
