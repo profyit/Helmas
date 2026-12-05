@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using Lib.Net.Http.WebPush;
 using Lib.Net.Http.WebPush.Authentication;
@@ -47,10 +48,15 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
         if (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone) return new(PushOutcome.Expired, code);
         if (exception.StatusCode == HttpStatusCode.TooManyRequests || (int)exception.StatusCode >= 500)
         {
-            var after = exception.Headers?.RetryAfter;
-            return new(PushOutcome.Retry, code, after?.Delta ?? (after?.Date is { } date ? date - clock.GetUtcNow() : null));
+            return new(PushOutcome.Retry, code, RetryDelay(exception.Headers?.RetryAfter));
         }
         return new(PushOutcome.Rejected, code);
+    }
+
+    private TimeSpan? RetryDelay(RetryConditionHeaderValue? after)
+    {
+        if (after?.Delta is { } delta) return delta;
+        return after?.Date is { } date ? date - clock.GetUtcNow() : null;
     }
 
     private static string CreatePayload(PushNotification notification)

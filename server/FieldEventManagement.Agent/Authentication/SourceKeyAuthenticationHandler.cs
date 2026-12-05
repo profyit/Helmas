@@ -12,14 +12,12 @@ public sealed class SourceKeyAuthenticationHandler(IOptionsMonitor<SourceAuthent
 {
     public const string SchemeName = "SourceApiKey";
     public const string SourceClaim = "source_id";
-    private const int MaximumKeyCharacters = 512;
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.IsHttps || !Request.Headers.TryGetValue("X-Api-Key", out var keys) || keys.Count != 1
-            || string.IsNullOrEmpty(keys[0]) || keys[0]!.Length > MaximumKeyCharacters)
-            return Task.FromResult(AuthenticateResult.NoResult());
-        var fingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(keys[0]!));
+        var key = ApiKeyHeader.Read(Request, "X-Api-Key");
+        if (key is null) return Task.FromResult(AuthenticateResult.NoResult());
+        var fingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(key));
         SourceCredential? match = null;
         foreach (var source in Options.Sources)
         {

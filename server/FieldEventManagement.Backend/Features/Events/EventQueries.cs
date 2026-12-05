@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +22,7 @@ public static class EventQueries
         .Where(value => actor.Role == ActorRole.Dispatcher || value.AssignedTechnicianId == actor.UserId);
     public static IQueryable<FieldEvent> Filter(IQueryable<FieldEvent> query, EventQuery filter)
     {
-        // EventStatusFilter mirrors EventStatus for concrete states; Active is the non-terminal view.
-        if (filter.Status == EventStatusFilter.Active) query = query.Where(value => value.Status != EventStatus.Closed && value.Status != EventStatus.Cancelled);
-        else if (filter.Status is { } status) { var selected = (EventStatus)status; query = query.Where(value => value.Status == selected); }
+        query = FilterStatus(query, filter.Status);
         if (filter.Priority is { } priority) query = query.Where(value => value.Priority == priority);
         if (filter.Type is { } type) query = query.Where(value => value.Type == type);
         if (filter.TechnicianId is { } technician) query = query.Where(value => value.AssignedTechnicianId == technician);
@@ -32,20 +31,29 @@ public static class EventQueries
     }
     public static IOrderedQueryable<FieldEvent> Order(IQueryable<FieldEvent> query, EventQuery filter)
     {
-        var ordered = (filter.Sort ?? EventSort.ReceivedAtUtc, filter.Descending) switch
+        var ordered = filter.Sort switch
         {
-            (EventSort.Priority, true) => query.OrderByDescending(value => value.Priority),
-            (EventSort.Priority, false) => query.OrderBy(value => value.Priority),
-            (EventSort.Title, true) => query.OrderByDescending(value => value.Title),
-            (EventSort.Title, false) => query.OrderBy(value => value.Title),
-            (EventSort.Status, true) => query.OrderByDescending(value => value.Status),
-            (EventSort.Status, false) => query.OrderBy(value => value.Status),
-            (EventSort.UpdatedAtUtc, true) => query.OrderByDescending(value => value.UpdatedAtUtc),
-            (EventSort.UpdatedAtUtc, false) => query.OrderBy(value => value.UpdatedAtUtc),
-            (_, false) => query.OrderBy(value => value.ReceivedAtUtc),
-            _ => query.OrderByDescending(value => value.ReceivedAtUtc)
+            EventSort.Priority => OrderBy(query, value => value.Priority, filter.Descending),
+            EventSort.Title => OrderBy(query, value => value.Title, filter.Descending),
+            EventSort.Status => OrderBy(query, value => value.Status, filter.Descending),
+            EventSort.UpdatedAtUtc => OrderBy(query, value => value.UpdatedAtUtc, filter.Descending),
+            _ => OrderBy(query, value => value.ReceivedAtUtc, filter.Descending)
         };
         return filter.Descending ? ordered.ThenByDescending(value => value.Id) : ordered.ThenBy(value => value.Id);
+    }
+
+    private static IOrderedQueryable<FieldEvent> OrderBy<TKey>(IQueryable<FieldEvent> query,
+        Expression<Func<FieldEvent, TKey>> key, bool descending) =>
+        descending ? query.OrderByDescending(key) : query.OrderBy(key);
+
+    private static IQueryable<FieldEvent> FilterStatus(IQueryable<FieldEvent> query, EventStatusFilter? status)
+    {
+        // EventStatusFilter mirrors EventStatus for concrete states; Active is the non-terminal view.
+        if (status == EventStatusFilter.Active)
+            return query.Where(value => value.Status != EventStatus.Closed && value.Status != EventStatus.Cancelled);
+        if (status is null) return query;
+        var selected = (EventStatus)status;
+        return query.Where(value => value.Status == selected);
     }
     public static EventSummary Summary(FieldEvent value, EventActor actor) => new(value.Id, value.Title, value.Type,
         value.Priority, value.Status, value.OccurredAtUtc, value.ReceivedAtUtc, value.UpdatedAtUtc,

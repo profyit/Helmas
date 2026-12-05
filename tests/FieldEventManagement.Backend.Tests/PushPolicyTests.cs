@@ -85,12 +85,52 @@ public sealed class PushPolicyTests
         Assert.Equal(expected, result.Outcome); Assert.Equal(1, handler.Calls); Assert.True(handler.Encrypted); Assert.True(handler.Vapid);
         if (status == HttpStatusCode.TooManyRequests) Assert.Equal(TimeSpan.FromHours(1), result.RetryAfter);
     }
+    [Theory]
+    [InlineData("delta", 23)]
+    [InlineData("date", 37)]
+    [InlineData("missing", null)]
+    public async Task SenderPreservesProviderRetryHintUsingItsClock(string hint, int? expectedSeconds)
+    {
+        var input = PushTestData.Enrollment("retry-hint");
+        var settings = PushTestData.Options();
+        var clock = new FixedClock();
+        var secrets = new PushSecrets(new EphemeralDataProtectionProvider());
+        var subscription = new FieldEventManagement.Backend.Persistence.Entities.PushSubscription
+        {
+            UserId = "recipient",
+            DeviceId = "browser",
+            EndpointHash = "hash",
+            Endpoint = secrets.Protect(input.Endpoint),
+            P256dh = secrets.Protect(input.P256dh),
+            Auth = secrets.Protect(input.Auth)
+        };
+        var after = hint switch
+        {
+            "delta" => new RetryConditionHeaderValue(TimeSpan.FromSeconds(23)),
+            "date" => new RetryConditionHeaderValue(clock.GetUtcNow().AddSeconds(37)),
+            _ => null
+        };
+        using var handler = new ProviderResponse(HttpStatusCode.ServiceUnavailable, after);
+        using var http = new HttpClient(handler);
+        var sender = new PushSender(http, secrets, new PushEndpointPolicy(Options.Create(settings), new PublicTestResolver()), Options.Create(settings), clock);
+        var result = await sender.SendAsync(subscription, new PushNotification(Guid.NewGuid(), null), CancellationToken.None);
+        Assert.Equal(PushOutcome.Retry, result.Outcome);
+        Assert.Equal("provider-503", result.ErrorCode);
+        Assert.Equal(expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null, result.RetryAfter);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+    }
+
     private sealed class ChangingResolver : IPushAddressResolver
     {
         public IPAddress Address { get; set; } = IPAddress.Parse("8.8.8.8");
         public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken) => Task.FromResult(new[] { Address });
     }
-    private sealed class ProviderResponse(HttpStatusCode status) : HttpMessageHandler
+    private sealed class ProviderResponse(HttpStatusCode status, RetryConditionHeaderValue? retryAfter = null) : HttpMessageHandler
     {
         public int Calls { get; private set; }
         public bool Encrypted { get; private set; }
@@ -101,6 +141,7 @@ public sealed class PushPolicyTests
             var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
             Encrypted = request.Content.Headers.ContentEncoding.Contains("aes128gcm") && !Encoding.UTF8.GetString(bytes).Contains("Field event update", StringComparison.Ordinal);
             var response = new HttpResponseMessage(status);
+            response.Headers.RetryAfter = retryAfter;
             if (status == HttpStatusCode.TooManyRequests) response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1));
             if (status == HttpStatusCode.Redirect) response.Headers.Location = new Uri("https://127.0.0.1/private");
             return response;

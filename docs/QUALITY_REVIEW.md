@@ -682,3 +682,96 @@ All six report groups contain their expected HTML, SVG badges/history and JSON/M
 all 378 generated SVG files parsed. The current combined HTML summary and hotspot table were
 rendered in headless Edge and visually inspected. Markdown
 formatting and `git diff --check` passed. Generated previews remain in the ignored run directory.
+
+## Remaining report hotspot refactors — 5 December 2026
+
+The requested baseline is
+`tests/TestResults/coverage/complexity-refactor-20261204-final/Unit/report/index.htm`.
+The working tree was clean before this change. The original report remains historical evidence;
+fresh reports use `tests/TestResults/coverage/complexity-improvements-20261205/`.
+
+### Implemented scope and measured complexity
+
+| Production method                                        | Baseline complexity | Current complexity |
+| -------------------------------------------------------- | ------------------: | -----------------: |
+| `PushSender.ClassifyFailure`                             |                  20 |                 12 |
+| `LiveRecipients.EligibleAsync`                           |                  20 |                  8 |
+| `SourceKeyAuthenticationHandler.HandleAuthenticateAsync` |                  18 |                 10 |
+| `GrpcEventTransport.ClassifyFailure`                     |                  18 |                 14 |
+| `EventQueries.Order`                                     |                  17 |                  9 |
+| `EventQueries.Filter`                                    |                  16 |                 10 |
+| `OperatorAuthentication.HandleAuthenticateAsync`         |                  14 |                  6 |
+
+These are the pinned collector/ReportGenerator method measurements from matching Debug builds.
+A preliminary Release run is retained under `Local`; its optimized compiler branches are not used
+for the before/after comparison. The reductions include cohesive extractions, so they are not a
+claim that all application decision paths disappeared. New helpers measure 2–12: the shared
+`ApiKeyHeader.Read` is 12, audience matching 8, push retry parsing 10, gRPC retry parsing 4,
+status filtering 4 and generic directional ordering 2.
+
+- Both Agent authentication schemes share one owner for HTTPS, exactly one header, a nonempty key
+  and the 512-character limit. Credential hashing, constant-time comparison, enabled-source checks
+  and scheme-specific identities remain in their original handlers.
+- Event ordering chooses each typed SQL expression once and applies direction through one helper,
+  retaining the ID tie-break in the same direction. Concrete and Active status selection have a
+  separate owner; all remaining filters still compose on the resulting query.
+- Push and gRPC failure classification retain their existing status outcomes and expose retry-hint
+  parsing as a separate concern. There are no added inline retries or changed retry budgets.
+- Live audience selection avoids redundant role checks for role-selected broadcasts. Targeted
+  delivery still requires matching subject and a human role. Token expiry and durable human-session
+  revalidation remain in the send loop, with the original cancellation token and per-connection clock.
+
+### Regression assertions and acceptance limits
+
+Added 34 cases exercising both real authentication handlers through ASP.NET authentication,
+including accepted 512-character keys, rejected oversized/empty/insecure/missing/duplicate headers
+and the resulting identity. Transport tests assert exact disposition, error code, retry delay and
+one send for absent/malformed/nonpositive/overflowing gRPC hints, positive hints and Aborted status;
+push tests cover delta/date/missing hints using a fixed injected clock.
+
+Status tests cover every concrete lifecycle state, Active and no filter. Sort tests cover every
+published field and the default in both directions, including ID ties and the real SQL Server
+provider's generated `ORDER BY`. `ToQueryString` proves translation without connecting; it does
+not establish database execution or SQL collation behavior.
+
+SQL integration was not run: `Backend__SqlConnectionString` is absent, the documented trusted
+`tcp:localhost,14334` endpoint timed out, and the running SQLEXPRESS instance rejected a validated
+encrypted connection because its certificate chain is untrusted. No certificates, trust settings,
+services or shared data were changed. Existing SQL-backed workflow-read and notification-pipeline
+tests remain the provider acceptance checks, including durable live-session revalidation. Browser
+QA and external push delivery were not run.
+
+The unit-only report continues to flag uncovered endpoint/database paths. Remaining leading entries
+include both host entry points and `IdentityEndpoints.AddRoutes` (20), command access checks (18),
+queue registration/completion, account login, workflow recipient construction and enum schema
+transformation (16). Startup/route registration scores include compiler-generated delegate caching
+branches; they are not evidence of equivalent business-policy branching. No report thresholds,
+coverage exclusions or diagnostic settings were changed to remove these entries.
+
+### Verification and report artifacts
+
+| Debug test type | Passed | Failed / skipped | Application lines / branches |
+| --------------- | -----: | ---------------- | ---------------------------- |
+| Unit            |    287 | 0 / 0            | 29.1% / 31.6%                |
+| Component       |    148 | 0 / 0            | 37.7% / 39.0%                |
+| Persistence     |     16 | 0 / 0            | 9.9% / 5.2%                  |
+
+All 451 selected tests passed. These are separate suite measurements over included application
+source, not full application coverage; do not add or average their percentages. Added cases account
+for 34 tests. SQL Integration and Compatibility suites were not run in this change.
+
+Commands completed: Debug and Release `dotnet build FieldEventManagement.slnx --no-restore`
+(Release adds `-c Release`), `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore`,
+and separate `dotnet test FieldEventManagement.slnx --no-build --settings .runsettings --filter
+"TestType=<type>" --logger trx --results-directory <group>` invocations for the three types above.
+The first component invocation found one test-only clock error: `AuthenticationClock` tracks real
+elapsed time rather than returning a fixed instant, so an exact date-delay assertion drifted by
+milliseconds. Replacing it with a fixed test clock preserved the exact 37-second expectation;
+the complete component rerun passed. The failed TRX/coverage remains under `Component`; only
+`Component-final` supplies the successful component report.
+
+Pinned ReportGenerator produced HTML, SVG badges/history, Markdown and JSON separately under
+`Unit/report`, `Component-final/report` and `Persistence/report` within the new run directory.
+All 189 generated SVG files parse. Headless Edge rendered the unit hotspot table and its screenshot
+was visually inspected. Markdown formatting and `git diff --check` pass. No changes were committed
+or staged.

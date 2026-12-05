@@ -76,6 +76,7 @@ public sealed class TransportAdapterTests
     [InlineData(StatusCode.Unavailable, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.DeadlineExceeded, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.ResourceExhausted, DeliveryDisposition.Retry)]
+    [InlineData(StatusCode.Aborted, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.Internal, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.Unknown, DeliveryDisposition.Retry)]
     [InlineData(StatusCode.InvalidArgument, DeliveryDisposition.DeadLetter)]
@@ -121,6 +122,29 @@ public sealed class TransportAdapterTests
         transport = new(new FieldEventManagement.Contracts.Grpc.Ingestion.IngestionClient(cancelled),
             factory.Services.GetRequiredService<MachineTokenCache>(), factory.Services.GetRequiredService<IOptions<DeliveryOptions>>(), TimeProvider.System);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transport.DeliverAsync(Envelope(), cancellation.Token));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("invalid", null)]
+    [InlineData("0", null)]
+    [InlineData("-1", null)]
+    [InlineData("2147483648", null)]
+    [InlineData("17", 17)]
+    public async Task GrpcPreservesOnlyPositiveIntegerRetryHints(string? hint, int? expectedSeconds)
+    {
+        await using var factory = new AgentTestApplication();
+        using var host = factory.CreateClient();
+        var trailers = new Metadata();
+        if (hint is not null) trailers.Add("retry-after", hint);
+        var invoker = new ControlledInvoker((_, _) => throw new RpcException(new Status(StatusCode.Unavailable, "fixture"), trailers));
+        var transport = new GrpcEventTransport(new FieldEventManagement.Contracts.Grpc.Ingestion.IngestionClient(invoker),
+            factory.Services.GetRequiredService<MachineTokenCache>(), factory.Services.GetRequiredService<IOptions<DeliveryOptions>>(), TimeProvider.System);
+        var result = await transport.DeliverAsync(Envelope(), CancellationToken.None);
+        Assert.Equal(DeliveryDisposition.Retry, result.Disposition);
+        Assert.Equal("grpc-Unavailable", result.ErrorCode);
+        Assert.Equal(expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null, result.RetryAfter);
+        Assert.Equal(1, invoker.Calls);
     }
 
     private static DeliveryEnvelope Envelope()

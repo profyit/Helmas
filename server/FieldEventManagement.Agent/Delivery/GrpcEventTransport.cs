@@ -40,8 +40,9 @@ public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Inges
         var disposition = exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
             or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal or StatusCode.Unknown
             ? DeliveryDisposition.Retry : DeliveryDisposition.DeadLetter;
-        var retryValue = exception.Trailers.GetValue("retry-after");
-        TimeSpan? delay = int.TryParse(retryValue, out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;
-        return new(disposition, "grpc-" + exception.StatusCode, delay);
+        return new(disposition, "grpc-" + exception.StatusCode, RetryDelay(exception.Trailers));
     }
+
+    private static TimeSpan? RetryDelay(Metadata trailers) =>
+        int.TryParse(trailers.GetValue("retry-after"), out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;
 }

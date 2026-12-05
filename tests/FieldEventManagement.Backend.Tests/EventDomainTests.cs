@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Features.Events;
+using FieldEventManagement.Backend.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Tests;
 
@@ -175,6 +177,48 @@ public sealed partial class EventDomainTests
             $"{match.Groups[1].Value}|{match.Groups[2].Value}|{match.Groups[3].Value}").Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(9, Edges(EventStateMachine.Mermaid()).Length);
         Assert.Equal(Edges(documented), Edges(EventStateMachine.Mermaid()));
+    }
+
+    [Theory]
+    [InlineData(null, 6)]
+    [InlineData(EventStatusFilter.Active, 4)]
+    [InlineData(EventStatusFilter.New, 1)]
+    [InlineData(EventStatusFilter.Assigned, 1)]
+    [InlineData(EventStatusFilter.InProgress, 1)]
+    [InlineData(EventStatusFilter.Waiting, 1)]
+    [InlineData(EventStatusFilter.Closed, 1)]
+    [InlineData(EventStatusFilter.Cancelled, 1)]
+    public void StatusFilteringPreservesConcreteAndActiveViews(EventStatusFilter? status, int count)
+    {
+        var events = Enum.GetValues<EventStatus>().Select(At).AsQueryable();
+        var result = EventQueries.Filter(events, new EventQuery(Status: status)).ToArray();
+        Assert.Equal(count, result.Length);
+        if (status == EventStatusFilter.Active)
+            Assert.All(result, value => Assert.Contains(value.Status, new[] { EventStatus.New, EventStatus.Assigned, EventStatus.InProgress, EventStatus.Waiting }));
+        else if (status is { } selected)
+            Assert.Equal((EventStatus)selected, Assert.Single(result).Status);
+    }
+
+    [Theory]
+    [InlineData(null, "ReceivedAtUtc")]
+    [InlineData(EventSort.ReceivedAtUtc, "ReceivedAtUtc")]
+    [InlineData(EventSort.Priority, "Priority")]
+    [InlineData(EventSort.Title, "Title")]
+    [InlineData(EventSort.Status, "Status")]
+    [InlineData(EventSort.UpdatedAtUtc, "UpdatedAtUtc")]
+    public void SortsRetainDeterministicTiesAndSqlTranslation(EventSort? sort, string column)
+    {
+        var events = new[] { Create(external: "first"), Create(external: "second") };
+        using var database = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=unused;Database=QueryTranslation;Integrated Security=True;Encrypt=True").UseOpenIddict().Options);
+        foreach (var descending in new[] { false, true })
+        {
+            var filter = new EventQuery(Sort: sort, Descending: descending);
+            var expected = descending ? events.Select(value => value.Id).OrderDescending() : events.Select(value => value.Id).Order();
+            Assert.Equal(expected, EventQueries.Order(events.AsQueryable(), filter).Select(value => value.Id));
+            var sql = EventQueries.Order(database.Events, filter).ToQueryString();
+            Assert.Contains(descending ? $"ORDER BY [e].[{column}] DESC, [e].[Id] DESC" : $"ORDER BY [e].[{column}], [e].[Id]", sql, StringComparison.Ordinal);
+        }
     }
 
     [GeneratedRegex(@"\b(New|Assigned|InProgress|Waiting|Closed|Cancelled)\s*-->\s*(New|Assigned|InProgress|Waiting|Closed|Cancelled)\s*:\s*(Assign|Start|Wait|Resume|Close|Cancel)\b")]
