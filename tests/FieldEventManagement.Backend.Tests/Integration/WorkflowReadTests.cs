@@ -109,6 +109,13 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         var mine = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
         Assert.Single(mine!.Items); Assert.Equal(technicianId, mine.Items[0].TechnicianId);
         Assert.Equal(request.ResultId, mine.Items[0].Id);
+        var pending = await dispatcher.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}&status={(int)AssignmentRequestStatus.Pending}", CancellationToken.None);
+        var pendingRequest = Assert.Single(pending!.Items);
+        Assert.Equal(request.ResultId, pendingRequest.Id);
+        Assert.Contains(EventAction.RequestApproved, pendingRequest.AllowedActions);
+        Assert.Contains(EventAction.RequestRejected, pendingRequest.AllowedActions);
+        var allPending = await dispatcher.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?status={(int)AssignmentRequestStatus.Pending}&take=100", CancellationToken.None);
+        Assert.Contains(allPending!.Items, value => value.Id == request.ResultId);
         await SubmitAsync(dispatcher, id, new(EventCommandKind.Assign, Technician: technicianId));
         var own = await technician.GetFromJsonAsync<EventDetail>($"/api/v1/events/{id}", CancellationToken.None);
         Assert.Equal("Private description", own!.Description);
@@ -129,6 +136,8 @@ public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClass
         Assert.All(inbox!.Items, item => Assert.Null(item.EventId));
         var requests = await technician.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}", CancellationToken.None);
         Assert.Equal(AssignmentRequestStatus.Rejected, Assert.Single(requests!.Items).Status);
+        var decided = await dispatcher.GetFromJsonAsync<RequestPage>($"/api/v1/assignment-requests?eventId={id}&status={(int)AssignmentRequestStatus.Rejected}", CancellationToken.None);
+        Assert.Empty(Assert.Single(decided!.Items).AllowedActions);
         var workloads = await dispatcher.GetFromJsonAsync<TechnicianPage>("/api/v1/technicians", CancellationToken.None);
         Assert.Contains(workloads!.Items, item => item.Id == secondId && item.ActiveWorkload >= 1 && !item.Online);
     }

@@ -1249,3 +1249,51 @@ and principal variants, provider contention/failure paths, public push socket co
 fixed retry loops' unreachable fall-through guards. This is **not 100% branch coverage**. Deployed
 endpoint/browser/manual push execution is outside this run. No changes were staged or committed
 by the agent.
+
+## Further branch coverage — 5 December 2026
+
+Added **20 cases**: four Unit, seven Component and nine SQL Integration. Existing request-read
+assertions now verify dispatcher decision actions, unfiltered/event-filtered status queries and empty
+actions for decided requests. The workspace was clean at the start. Application source, security
+checks, coverage filters, test classifications and risk thresholds are unchanged.
+
+New cases exercise both services' real diagnostic registration and exception handlers with/without
+an active trace, verifying the response correlation ID and private-detail redaction. Request-limit
+middleware handles absent/read-only host features without changing the downstream result or a locked
+limit. EF tooling rejects blank SQL connections and negative retry budgets. Native push validation
+rejects valid-but-mismatched VAPID keys; the sender rejects a protected private endpoint before reading
+unreadable key material or sending HTTP, and DNS policy rejects it as well.
+
+SQL-backed cases verify every missing enrollment-field branch and disabled push with no subscription
+or binding writes. Principals missing an authorization ID or subject cannot resolve/revoke a real
+session, whose persisted authorization and binding remain intact. Human authorization supports a
+non-HTTP resource while still rejecting an expired session.
+
+| Debug suite                |  Passed | Failed / skipped | Lines / branches  |
+| -------------------------- | ------: | ---------------- | ----------------- |
+| Unit                       |     407 | 0 / 0            | 33.6% / 37.9%     |
+| Component                  |     188 | 0 / 0            | 40.9% / 41.6%     |
+| Persistence                |      35 | 0 / 0            | 12.6% / 6.2%      |
+| Compatibility              |      14 | 0 / 0            | 0.0% / 0.0%       |
+| In-process SQL Integration |     185 | 0 / 0            | 93.0% / 77.1%     |
+| Combined union             | **829** | **0 / 0**        | **99.3% / 95.9%** |
+
+Covered branches increase from **1759/1856 to 1780/1856**, leaving **76** uncovered. Line coverage
+remains **4133/4160**, with **27** uncovered lines. All **657** method metric rows were inspected:
+maximum complexity **9**, maximum CRAP **10**, and **"No risk hotspots found."** These are native
+collector/ReportGenerator results; percentages were not averaged or thresholds changed.
+
+Debug/Release builds report zero warnings/errors. Native `dotnet format FieldEventManagement.slnx
+--verify-no-changes --no-restore`, changed Markdown formatting and `git diff --check` pass. Native
+`dotnet test` executes the full local `TestType` selectors and the unchanged Backend provider selector
+`TestType=Integration&FullyQualifiedName!~DeploymentTests`, with `.runsettings`, coverage and TRX.
+The authorized Docker SQL instance uses process-only credentials, certificate-validated encrypted
+connections and isolated fixture databases. No shared data, services or machine trust were changed.
+
+Artifacts are under `tests/TestResults/coverage/branch-expansion-20261205/`. The final explicit union
+uses only `Unit-final`, `Component`, `Persistence`, `Compatibility` and `Integration-provider`.
+Focused and superseded inputs are excluded. Pinned ReportGenerator produces per-type reports and
+`Combined/report/index.html`; all **378** final SVGs parse. Headless Edge renders the combined summary
+and its screenshot is visually inspected. This is not 100% branch coverage: protected fallback,
+provider contention/failure, public socket and fixed retry-loop guard paths remain. Browser, deployed
+endpoint and manual/external push execution are not claimed. No changes were staged or committed.

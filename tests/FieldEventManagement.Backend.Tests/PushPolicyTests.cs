@@ -13,6 +13,31 @@ namespace FieldEventManagement.Backend.Tests;
 public sealed class PushPolicyTests
 {
     [Fact]
+    public async Task NativeSenderRejectsAnUntrustedEndpointBeforeReadingKeysOrSending()
+    {
+        var settings = PushTestData.Options();
+        var secrets = new PushSecrets(new EphemeralDataProtectionProvider());
+        var policy = new PushEndpointPolicy(Options.Create(settings), new PublicTestResolver());
+        const string endpoint = "https://127.0.0.1/private";
+        Assert.False(await policy.ResolvesPubliclyAsync(endpoint, CancellationToken.None));
+        using var handler = new ProviderResponse(HttpStatusCode.Created);
+        using var http = new HttpClient(handler);
+        var sender = new PushSender(http, secrets, policy, Options.Create(settings), TimeProvider.System);
+        var result = await sender.SendAsync(new FieldEventManagement.Backend.Persistence.Entities.PushSubscription
+        {
+            UserId = "recipient",
+            DeviceId = "browser",
+            EndpointHash = "hash",
+            Endpoint = secrets.Protect(endpoint),
+            P256dh = "unreadable-protected-value",
+            Auth = "unreadable-protected-value"
+        }, new PushNotification(Guid.NewGuid(), null), CancellationToken.None);
+        Assert.Equal(PushOutcome.Rejected, result.Outcome);
+        Assert.Equal("invalid-endpoint", result.ErrorCode);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
     public async Task DnsIsRevalidatedAndPrivateRebindingIsRejectedAtTheConnectionBoundary()
     {
         var resolver = new ChangingResolver(); var policy = new PushEndpointPolicy(Options.Create(PushTestData.Options()), resolver);

@@ -10,6 +10,19 @@ namespace FieldEventManagement.Agent.Tests;
 [Trait("TestType", "Unit")]
 public sealed class SourceRequestLimitsTests
 {
+    [Fact]
+    public async Task HostWithoutABodySizeFeatureStillRunsTheSourcePipeline()
+    {
+        await using var services = new ServiceCollection().AddSingleton(Options.Create(new DeliveryOptions { MaxBodyBytes = 40 })).BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Path = "/api/v1/source/events";
+        var calls = 0;
+        await new SourceRequestLimitsMiddleware(_ => { calls++; return Task.CompletedTask; }).InvokeAsync(context);
+        Assert.Equal(1, calls);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Null(context.Features.Get<IHttpMaxRequestBodySizeFeature>());
+    }
+
     [Theory]
     [InlineData("/api/v1/source/events", 41L, false, false, 999)]
     [InlineData("/api/v1/source/events", 40L, false, true, 40)]

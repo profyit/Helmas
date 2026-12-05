@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Tests.Integration;
 using Microsoft.AspNetCore.WebUtilities;
@@ -7,6 +8,18 @@ namespace FieldEventManagement.Backend.Tests;
 [Trait("TestType", "Unit")]
 public sealed class PushOptionsTests
 {
+    [Fact]
+    public void IndividuallyValidButMismatchedVapidKeysCannotBeConfigured()
+    {
+        var options = PushTestData.Options();
+        using var unrelated = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        options.PrivateKey = WebEncoders.Base64UrlEncode(unrelated.ExportParameters(true).D!);
+        var result = new PushOptionsValidator().Validate(null, options);
+        Assert.True(result.Failed);
+        var error = Assert.Single(result.Failures);
+        Assert.DoesNotContain(options.PrivateKey, error, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("subject-relative")]
     [InlineData("subject-http")]

@@ -11,6 +11,26 @@ namespace FieldEventManagement.Backend.Tests;
 public sealed class BackendRequestLimitsTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChunkedRequestsContinueWhenTheHostCannotChangeItsBodyLimit(bool missingFeature)
+    {
+        await using var services = new ServiceCollection()
+            .AddSingleton(Options.Create(new IngestionOptions { MaxBodyBytes = 128 }))
+            .AddSingleton(Options.Create(new FieldEventManagement.Backend.Authentication.AuthenticationOptions { MaxRequestBodyBytes = 64 }))
+            .BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Path = "/api/v1/ingestion/events";
+        var feature = new BodySizeFeature { IsReadOnly = true, MaxRequestBodySize = 999 };
+        if (!missingFeature) context.Features.Set<IHttpMaxRequestBodySizeFeature>(feature);
+        var calls = 0;
+        await new BackendRequestLimitsMiddleware(_ => { calls++; return Task.CompletedTask; }).InvokeAsync(context);
+        Assert.Equal(1, calls);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Equal(999, feature.MaxRequestBodySize);
+    }
+
+    [Theory]
     [InlineData("/api/v1/ingestion/events", 128)]
     [InlineData("/api/v1/events/id/commands", 128)]
     [InlineData("/connect/token", 64)]
@@ -43,7 +63,7 @@ public sealed class BackendRequestLimitsTests
 
     private sealed class BodySizeFeature : IHttpMaxRequestBodySizeFeature
     {
-        public bool IsReadOnly => false;
+        public bool IsReadOnly { get; init; }
         public long? MaxRequestBodySize { get; set; }
     }
 }

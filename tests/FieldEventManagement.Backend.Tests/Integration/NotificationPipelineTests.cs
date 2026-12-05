@@ -6,6 +6,7 @@ using FieldEventManagement.Backend.Features.Push;
 using FieldEventManagement.Backend.Features.Realtime;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenIddict.Abstractions;
@@ -20,6 +21,77 @@ public sealed class NotificationPipelineTests : IAsyncLifetime
     private readonly NotificationFixture fixture = new();
     public Task InitializeAsync() => fixture.InitializeAsync();
     public Task DisposeAsync() => fixture.DisposeAsync();
+
+    [Theory]
+    [InlineData("endpoint")]
+    [InlineData("device-empty")]
+    [InlineData("device-long")]
+    [InlineData("public-key")]
+    [InlineData("auth-secret")]
+    [InlineData("disabled")]
+    public async Task InvalidOrDisabledEnrollmentCannotCreateSubscriptionsOrBindings(string fault)
+    {
+        var principal = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var session = await scope.ServiceProvider.GetRequiredService<HumanSessions>().FindEligibleAsync(principal, CancellationToken.None);
+        Assert.NotNull(session);
+        var input = PushTestData.Enrollment(Guid.NewGuid().ToString("N"));
+        input = fault switch
+        {
+            "endpoint" => input with { Endpoint = " " },
+            "device-empty" => input with { DeviceId = " " },
+            "device-long" => input with { DeviceId = new string('x', StorageLimits.DeviceId + 1) },
+            "public-key" => input with { P256dh = " " },
+            "auth-secret" => input with { Auth = " " },
+            _ => input
+        };
+        if (fault == "disabled") fixture.Push.Enabled = false;
+        var result = await scope.ServiceProvider.GetRequiredService<PushSubscriptions>().EnrollAsync(session, input, CancellationToken.None);
+        Assert.Equal(fault == "disabled" ? EnrollmentOutcome.Disabled : EnrollmentOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Subscription);
+        await using var database = fixture.Database.CreateContext();
+        Assert.False(await database.PushSubscriptions.AnyAsync(CancellationToken.None));
+        Assert.False(await database.PushSessionBindings.AnyAsync(CancellationToken.None));
+        Assert.NotNull(await scope.ServiceProvider.GetRequiredService<HumanSessions>().FindEligibleAsync(principal, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IncompletePrincipalsCannotResolveOrRevokeARealSession(bool missingSubject)
+    {
+        var original = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
+        var subscription = await fixture.SubscriptionAsync(original, Guid.NewGuid().ToString("N"));
+        var incomplete = new ClaimsPrincipal(original.Identities.Select(identity => identity.Clone()));
+        if (missingSubject) incomplete.SetClaim(OpenIddictConstants.Claims.Subject, (string?)null);
+        else incomplete.SetAuthorizationId(null);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var sessions = scope.ServiceProvider.GetRequiredService<HumanSessions>();
+        Assert.Null(await sessions.FindEligibleAsync(incomplete, CancellationToken.None));
+        await sessions.RevokeAsync(incomplete, CancellationToken.None);
+        Assert.NotNull(await sessions.FindEligibleAsync(original, CancellationToken.None));
+        await using var database = fixture.Database.CreateContext();
+        Assert.Null((await database.PushSessionBindings.SingleAsync(value => value.SubscriptionId == subscription.Id, CancellationToken.None)).RevokedAtUtc);
+        Assert.Equal(OpenIddictConstants.Statuses.Valid, (await database.Set<OpenIddictEntityFrameworkCoreAuthorization>()
+            .SingleAsync(value => value.Id == original.GetAuthorizationId(), CancellationToken.None)).Status);
+    }
+
+    [Fact]
+    public async Task HumanAuthorizationSupportsNonHttpResourcesAndStillRejectsExpiredSessions()
+    {
+        var principal = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
+        principal.SetScopes(AuthPolicies.HumanScope);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var handler = new HumanSessionHandler(scope.ServiceProvider.GetRequiredService<HumanSessions>());
+        var requirement = new HumanSessionRequirement();
+        var eligible = new AuthorizationHandlerContext([requirement], principal, new object());
+        await handler.HandleAsync(eligible);
+        Assert.True(eligible.HasSucceeded);
+        fixture.Clock.Advance(TimeSpan.FromDays(8));
+        var expired = new AuthorizationHandlerContext([requirement], principal, new object());
+        await handler.HandleAsync(expired);
+        Assert.False(expired.HasSucceeded);
+    }
 
     [Fact]
     public async Task RevocationCannotRevokeAnotherSubjectsAuthorizationOrPushBinding()
