@@ -26,8 +26,7 @@ public sealed class AccountEndpoints : ICarterModule
     {
         try { await antiforgery.ValidateRequestAsync(context); }
         catch (AntiforgeryValidationException) { return Results.BadRequest(); }
-        if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > MaximumEmailCharacters || !new EmailAddressAttribute().IsValid(request.Email)
-            || string.IsNullOrEmpty(request.Password) || request.Password.Length > MaximumPasswordCharacters) return Results.BadRequest();
+        if (!ValidCredentials(request)) return Results.BadRequest();
         var user = await users.FindByEmailAsync(request.Email);
         if (user is not { IsEnabled: true } || !(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
             return Results.Unauthorized();
@@ -45,6 +44,10 @@ public sealed class AccountEndpoints : ICarterModule
         });
         return Results.NoContent();
     }
+
+    private static bool ValidCredentials(LoginRequest request) =>
+        !string.IsNullOrWhiteSpace(request.Email) && request.Email.Length <= MaximumEmailCharacters && new EmailAddressAttribute().IsValid(request.Email)
+        && !string.IsNullOrEmpty(request.Password) && request.Password.Length <= MaximumPasswordCharacters;
 }
 
 public sealed record LoginRequest(string Email, string Password);

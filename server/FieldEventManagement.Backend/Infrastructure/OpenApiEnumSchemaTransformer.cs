@@ -16,6 +16,12 @@ public sealed class OpenApiEnumSchemaTransformer : IOpenApiSchemaTransformer
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
         if (!type.IsEnum || schema.Enum is { Count: > 0 } || schema.OneOf is { Count: > 0 }) return Task.CompletedTask;
+        PopulateEnum(schema, type);
+        return Task.CompletedTask;
+    }
+
+    private static void PopulateEnum(OpenApiSchema schema, Type type)
+    {
         var values = new List<JsonNode>();
         var names = new JsonArray();
         foreach (var value in Enum.GetValues(type))
@@ -26,6 +32,5 @@ public sealed class OpenApiEnumSchemaTransformer : IOpenApiSchemaTransformer
         schema.Enum = values;
         schema.Extensions ??= new Dictionary<string, IOpenApiExtension>();
         schema.Extensions["x-enum-varnames"] = new JsonNodeExtension(names);
-        return Task.CompletedTask;
     }
 }

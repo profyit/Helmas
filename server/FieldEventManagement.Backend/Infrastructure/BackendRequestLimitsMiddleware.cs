@@ -14,13 +14,8 @@ public sealed class BackendRequestLimitsMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var path = context.Request.Path;
-        var limited = path.StartsWithSegments(IngestionPath) || path.StartsWithSegments(EventsPath);
-        if (path.StartsWithSegments(ConnectPath) || path.StartsWithSegments(AccountPath) || limited || path.StartsWithSegments(PushPath))
+        if (MaximumBodyBytes(context) is { } maximum)
         {
-            var maximum = limited
-                ? context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes
-                : context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
             if (context.Request.ContentLength > maximum)
             {
                 context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
@@ -30,5 +25,15 @@ public sealed class BackendRequestLimitsMiddleware(RequestDelegate next)
             if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
         }
         await next(context);
+    }
+
+    private static long? MaximumBodyBytes(HttpContext context)
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments(IngestionPath) || path.StartsWithSegments(EventsPath))
+            return context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes;
+        if (path.StartsWithSegments(ConnectPath) || path.StartsWithSegments(AccountPath) || path.StartsWithSegments(PushPath))
+            return context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
+        return null;
     }
 }

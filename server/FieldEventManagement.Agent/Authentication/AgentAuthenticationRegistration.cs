@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using FieldEventManagement.Agent.Configuration;
+using FieldEventManagement.Agent.Operations;
 using FieldEventManagement.Contracts;
 using Grpc.Health.V1;
 using Microsoft.Extensions.Options;
@@ -19,7 +20,26 @@ public static class AgentAuthenticationRegistration
         AddBackendTransports(services);
         AddSourceAuthentication(builder);
         AddSourceAuthorization(services);
+        AddOperatorAuthentication(builder);
     }
+
+    private static void AddOperatorAuthentication(WebApplicationBuilder builder)
+    {
+        builder.Services.AddAuthentication().AddScheme<OperatorAuthenticationOptions, OperatorAuthentication>(OperatorAuthentication.SchemeName,
+            options => builder.Configuration.GetSection("OperatorAuthentication").Bind(options));
+        builder.Services.AddOptions<OperatorAuthenticationOptions>(OperatorAuthentication.SchemeName)
+            .Validate(value => value.ApiKeySha256.Length == 0 || ValidOperatorCredential(value),
+                "OperatorAuthentication:ApiKeySha256 requires an operator ID and SHA-256 digest, or an empty digest to disable access.")
+            .ValidateOnStart();
+        builder.Services.AddAuthorizationBuilder().AddPolicy(OperatorAuthentication.PolicyName, policy =>
+            policy.AddAuthenticationSchemes(OperatorAuthentication.SchemeName).RequireAuthenticatedUser());
+    }
+
+    private static bool ValidOperatorCredential(OperatorAuthenticationOptions value) =>
+        value.ApiKeySha256.Length == IngestionLimits.Hash && value.ApiKeySha256.All(char.IsAsciiHexDigit)
+        && !string.IsNullOrWhiteSpace(value.Id) && value.Id.Length <= MaximumOperatorIdCharacters;
+
+    private const int MaximumOperatorIdCharacters = 128;
 
     private static void AddMachineClient(IServiceCollection services)
     {

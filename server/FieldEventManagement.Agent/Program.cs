@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Carter;
 using FieldEventManagement.Agent.Authentication;
 using FieldEventManagement.Agent.Configuration;
@@ -6,20 +5,11 @@ using FieldEventManagement.Agent.Health;
 using FieldEventManagement.Agent.Infrastructure;
 using FieldEventManagement.Agent.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Logging.Configure(options => options.ActivityTrackingOptions = ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId | ActivityTrackingOptions.ParentId);
-builder.Services.AddHttpLogging(options =>
-{
-    options.LoggingFields = HttpLoggingFields.RequestMethod | HttpLoggingFields.ResponseStatusCode | HttpLoggingFields.Duration;
-    options.CombineLogs = true;
-});
-builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-    context.ProblemDetails.Extensions["correlationId"] = Activity.Current?.TraceId.ToString() ?? context.HttpContext.TraceIdentifier);
-builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
+builder.AddRequestDiagnostics();
 builder.Services.AddCarter();
 builder.Services.AddOptions<DeliveryOptions>().BindConfiguration(DeliveryOptions.SectionName)
     .ValidateOnStart();

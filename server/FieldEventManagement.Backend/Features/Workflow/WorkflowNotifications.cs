@@ -45,16 +45,20 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
     private static void AddActorRecipients(HashSet<(string User, NotificationKind Kind)> notices, CommandContext context, string[] dispatchers)
     {
         var command = context.Request.Command.Kind;
+        var kind = context.Request.Actor.Role switch
+        {
+            ActorRole.Technician => TechnicianNotification(command),
+            ActorRole.Dispatcher => DispatcherNotification(command),
+            _ => null
+        };
+        if (kind is not { } notificationKind) return;
         if (context.Request.Actor.Role == ActorRole.Technician)
         {
-            var kind = TechnicianNotification(command);
-            if (kind is { } notificationKind)
-                foreach (var dispatcher in dispatchers) notices.Add((dispatcher, notificationKind));
+            foreach (var dispatcher in dispatchers) notices.Add((dispatcher, notificationKind));
         }
-        else if (context.Request.Actor.Role == ActorRole.Dispatcher && context.Value.AssignedTechnicianId is { } technician)
+        else if (context.Value.AssignedTechnicianId is { } technician)
         {
-            var kind = DispatcherNotification(command);
-            if (kind is { } notificationKind) notices.Add((technician, notificationKind));
+            notices.Add((technician, notificationKind));
         }
     }
 

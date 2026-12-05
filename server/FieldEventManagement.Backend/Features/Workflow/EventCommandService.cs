@@ -101,12 +101,17 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         var value = context.Value;
         if (actor.Role == ActorRole.Dispatcher || value.AssignedTechnicianId == actor.UserId) return Task.FromResult(true);
         if (actor.Role != ActorRole.Technician) return Task.FromResult(false);
-        if (context.Request.Command.Kind == EventCommandKind.CreateRequest && value.Status == EventStatus.New && value.AssignedTechnicianId is null) return Task.FromResult(true);
-        if (context.Request.Command.Kind is EventCommandKind.CreateRequest or EventCommandKind.WithdrawRequest)
-            return database.AssignmentRequests.AnyAsync(request => request.Id == requestId && request.TechnicianId == actor.UserId
-                && request.EventId == value.Id, cancellationToken);
-        return Task.FromResult(false);
+        return context.Request.Command.Kind switch
+        {
+            EventCommandKind.CreateRequest when value.Status == EventStatus.New && value.AssignedTechnicianId is null => Task.FromResult(true),
+            EventCommandKind.CreateRequest or EventCommandKind.WithdrawRequest => OwnsRequestAsync(database, context, requestId, cancellationToken),
+            _ => Task.FromResult(false)
+        };
     }
+
+    private static Task<bool> OwnsRequestAsync(AppDbContext database, CommandContext context, Guid? requestId, CancellationToken cancellationToken) =>
+        database.AssignmentRequests.AnyAsync(request => request.Id == requestId && request.TechnicianId == context.Request.Actor.UserId
+            && request.EventId == context.Value.Id, cancellationToken);
     private static CommandResult Completed(CommandReceipt receipt) => new(CommandDisposition.Completed, new(receipt.TargetId, receipt.ResultId, receipt.ResultCode));
     private const int DuplicateIndex = 2601;
     private const int DuplicateKey = 2627;

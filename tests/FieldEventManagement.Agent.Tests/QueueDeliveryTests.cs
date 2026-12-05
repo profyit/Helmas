@@ -32,6 +32,35 @@ public sealed class QueueDeliveryTests : IClassFixture<DurableQueueFixture>
         Assert.True(await CompleteAsync(recovered.MessageId, "second", DeliveryResult.Success));
     }
 
+    [Theory]
+    [InlineData(DeliveryDisposition.Delivered, QueueStatus.Delivered, QueueAuditAction.Delivered)]
+    [InlineData(DeliveryDisposition.Retry, QueueStatus.DeadLetter, QueueAuditAction.DeadLettered)]
+    [InlineData(DeliveryDisposition.DeadLetter, QueueStatus.DeadLetter, QueueAuditAction.DeadLettered)]
+    public async Task CompletionAtAttemptLimitPreservesSuccessAndAuditsTheOutcome(DeliveryDisposition disposition, QueueStatus expected, QueueAuditAction action)
+    {
+        var originalLimit = fixture.Options.MaxAttempts;
+        fixture.Options.MaxAttempts = 1;
+        try
+        {
+            await SeedAsync();
+            var claimed = Assert.Single(await ClaimAsync("completion-owner"));
+            Assert.True(await CompleteAsync(claimed.MessageId, "completion-owner", new(disposition, "completion-code")));
+            await using var scope = fixture.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
+            var row = await database.QueuedEvents.AsNoTracking().SingleAsync(CancellationToken.None);
+            Assert.Equal(expected, row.Status);
+            Assert.Equal("completion-code", row.LastErrorCode);
+            Assert.Null(row.LeaseOwner);
+            Assert.Null(row.LeaseExpiresAtUtc);
+            Assert.Equal(disposition == DeliveryDisposition.Delivered ? fixture.Clock.GetUtcNow() : (DateTimeOffset?)null, row.DeliveredAtUtc);
+            var audit = Assert.Single(await database.QueueAudits.Where(value => value.MessageId == row.MessageId && value.Action == action).ToListAsync(CancellationToken.None));
+            Assert.Equal("completion-owner", audit.Actor);
+            Assert.Equal(1, audit.Attempt);
+            Assert.Equal("completion-code", audit.ErrorCode);
+        }
+        finally { fixture.Options.MaxAttempts = originalLimit; }
+    }
+
     [Fact]
     public async Task RetryAfterExhaustionAndReplayPreservePayloadIdentityAndAuditHistory()
     {

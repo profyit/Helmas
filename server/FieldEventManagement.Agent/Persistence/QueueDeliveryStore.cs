@@ -48,14 +48,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
         var row = await database.QueuedEvents.SingleOrDefaultAsync(value => value.MessageId == id
             && value.Status == QueueStatus.Processing && value.LeaseOwner == owner && value.LeaseExpiresAtUtc > now, cancellationToken);
         if (row is null) return false;
-        row.Status = result.Disposition == DeliveryDisposition.Delivered ? QueueStatus.Delivered
-            : result.Disposition == DeliveryDisposition.DeadLetter || row.Attempts >= options.Value.MaxAttempts
-                ? QueueStatus.DeadLetter : QueueStatus.Pending;
-        row.LastErrorCode = result.ErrorCode;
-        row.LeaseOwner = null;
-        row.LeaseExpiresAtUtc = null;
-        if (row.Status == QueueStatus.Delivered) row.DeliveredAtUtc = now;
-        if (row.Status == QueueStatus.Pending) row.NextAttemptAtUtc = now + retry.Delay(row.Attempts, result.RetryAfter);
+        ApplyResult(row, result, now);
         Audit(row, row.Status switch
         {
             QueueStatus.Delivered => QueueAuditAction.Delivered,
@@ -65,6 +58,18 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    private void ApplyResult(QueuedEvent row, DeliveryResult result, DateTimeOffset now)
+    {
+        row.Status = result.Disposition == DeliveryDisposition.Delivered ? QueueStatus.Delivered
+            : result.Disposition == DeliveryDisposition.DeadLetter || row.Attempts >= options.Value.MaxAttempts
+                ? QueueStatus.DeadLetter : QueueStatus.Pending;
+        row.LastErrorCode = result.ErrorCode;
+        row.LeaseOwner = null;
+        row.LeaseExpiresAtUtc = null;
+        if (row.Status == QueueStatus.Delivered) row.DeliveredAtUtc = now;
+        if (row.Status == QueueStatus.Pending) row.NextAttemptAtUtc = now + retry.Delay(row.Attempts, result.RetryAfter);
     }
 
     private void Audit(QueuedEvent row, QueueAuditAction action, string actor, DateTimeOffset now) => database.QueueAudits.Add(new()

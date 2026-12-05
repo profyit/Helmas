@@ -775,3 +775,106 @@ Pinned ReportGenerator produced HTML, SVG badges/history, Markdown and JSON sepa
 All 189 generated SVG files parse. Headless Edge rendered the unit hotspot table and its screenshot
 was visually inspected. Markdown formatting and `git diff --check` pass. No changes were committed
 or staged.
+
+## Second remaining-hotspot pass — 5 December 2026
+
+The follow-up request authorized further application refactoring after the first pass. The tree was
+clean at the start of this pass. Its baseline is the prior
+`complexity-improvements-20261205/Unit` Debug measurement; new evidence lives under
+`tests/TestResults/coverage/complexity-followup-20261205/`.
+
+### Complexity outcome and responsibility changes
+
+The full included-application collector scan found 15 methods with complexity at least 15, including
+six methods outside the visible leading risk rows. The new matching Debug scan finds **zero** such
+methods and a maximum complexity of **14**, including extracted helpers. Report thresholds,
+source exclusions, compiler analysis and test classification are unchanged.
+
+| Production method                               | Previous complexity | Current complexity |
+| ----------------------------------------------- | ------------------: | -----------------: |
+| Agent host entry point                          |                  20 |                 14 |
+| Backend host entry point                        |                  20 |                 14 |
+| `IdentityEndpoints.AddRoutes`                   |                  20 |                  1 |
+| `BackendOptionsValidator.ValidateOrigins`       |                  20 |                 10 |
+| `EventCommandService.CanCommandAsync`           |                  18 |                 14 |
+| `BackendOptionsValidator.ValidateSqlConnection` |                  18 |                  8 |
+| `DurableQueueRegistration.AddDurableQueue`      |                  16 |                 12 |
+| `QueueDeliveryStore.CompleteAsync`              |                  16 |                  6 |
+| `AccountEndpoints.LoginAsync`                   |                  16 |                  8 |
+| `WorkflowNotifications.AddActorRecipients`      |                  16 |                 14 |
+| `OpenApiEnumSchemaTransformer.TransformAsync`   |                  16 |                 12 |
+| `DeliveryOptionsValidator.ValidateBackend`      |                  16 |                  4 |
+| `EventQueries.ValidText`                        |                  16 |                  4 |
+| `FieldEvent.AllowedActions`                     |                  16 |                  8 |
+| `BackendRequestLimitsMiddleware.InvokeAsync`    |                  16 |                 10 |
+
+Host diagnostics now have a focused registration owner in each existing host; pipeline ordering
+is unchanged. Identity route registration groups protocol endpoints, human sessions and authorization
+probes while preserving their routes, policies, rate limits and timeouts. Operator authentication
+registration now belongs to Agent authentication rather than queue transport registration; the
+disabled-access behavior, SHA-256 requirement and operator-ID bounds remain unchanged.
+
+Configuration checks separate SQL transport security from authentication completeness and origin
+list diagnostics from URI validation. Both validators preserve their different trailing-slash rules.
+Query text limits share a null-aware length check. Domain action construction separates lifecycle
+transitions from editing actions, preserving action order and terminal/actor restrictions. Request
+limits separate route/budget selection from body rejection and server-feature enforcement.
+
+### Durable invariants and regression scope
+
+Queue completion still loads only the current unexpired owner lease in the original serializable
+transaction. It applies the result, writes its audit and commits together. Delivered outcomes still
+win over exhausted attempt budgets; retry hints and dead-letter semantics remain unchanged.
+`ApplyResult` measures 10 and does not perform I/O or own a transaction.
+
+Command access still allows dispatchers/current assignees first, rejects other roles, permits a
+technician's initial request for a New unassigned event and checks ownership of an existing request
+for create/withdraw replay. `OwnsRequestAsync` retains all three request/event/technician predicates
+and the original cancellation token. Both initial execution and receipt replay still use the same
+access owner; transaction scope, version recheck, stable IDs and receipt reconciliation are unchanged.
+Notification routing now chooses its kind once before selecting recipients, retaining actor exclusion,
+assignment-change handling and transaction-owned notification/outbox intent.
+
+Added 16 cases: three real SQLite completion outcomes at the final attempt with exact persisted
+status/timestamp, cleared lease and audit actor/attempt/error assertions; seven request-limit route
+cases exercising equal/oversized lengths and segment boundaries; and six actual Agent authentication
+registration cases for disabled access, valid credentials, ID bounds, digest length and nonhex input.
+Existing domain/configuration tests and host OpenAPI snapshot/correlation checks remain in the selected
+suites. No new test hooks, custom runners, schema migrations or SDK regeneration were introduced.
+
+SQL Integration remains unexecuted under the previously recorded trusted-connection limitation.
+Consequently, SQL-backed workflow/replay/notification behavior is source-reviewed and compiled in
+this pass, not newly provider-verified. Pure extraction and unchanged predicates do not establish
+SQL concurrency acceptance. Browser QA and external delivery were not run.
+
+### Executed verification and remaining red risk scores
+
+| Debug suite                          | Passed | Failed / skipped | Application lines / branches |
+| ------------------------------------ | -----: | ---------------- | ---------------------------- |
+| Unit                                 |    287 | 0 / 0            | 29.0% / 31.8%                |
+| Component                            |    161 | 0 / 0            | 38.4% / 40.0%                |
+| Persistence                          |     19 | 0 / 0            | 10.0% / 5.3%                 |
+| Combined local union of those suites |    467 | 0 / 0            | 59.0% / 60.8%                |
+
+All 467 selected tests pass. Debug and Release solution builds report zero warnings/errors;
+`dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` and `git diff --check`
+pass. Test execution uses the existing `TestType` selectors, `.runsettings`, native TRX logging and
+separate result directories. The host's generated OpenAPI paths/components still match the checked-in
+snapshot in the passing component suite.
+
+Pinned ReportGenerator produced HTML/SVG/JSON/Markdown reports under `Unit/report`,
+`Component/report`, `Persistence/report` and `Combined-local/report` in this pass's run directory.
+The combined report uses only explicit inputs from these three successful Debug groups; it excludes
+the preliminary `Probe` run and historical evidence. Its percentages represent their source-coverage
+union, not a sum or average and not a claim of full application acceptance.
+
+The unit report's highest displayed CRAP score fell from 420 to 210. All displayed complexity cells
+are green, and the full collector scan independently confirms no method at or above 15. The combined
+local report still has red CRAP scores up to 210 for unexecuted SQL-dependent request, enrollment,
+workflow and delivery-store methods. These scores correctly retain missing runtime coverage even
+after complexity is reduced. They require trusted SQL integration execution and any evidenced test
+gaps to be addressed; splitting already-cohesive methods solely to hide them is not acceptance.
+
+All 251 generated SVG files parse. Headless Edge rendered both the unit and combined local hotspot
+tables; the saved screenshots were visually inspected. Markdown formatting passes. No source was
+excluded from measurement, thresholds were not raised, and no changes were committed or staged.

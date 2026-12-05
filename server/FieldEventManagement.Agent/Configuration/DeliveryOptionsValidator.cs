@@ -20,13 +20,15 @@ public sealed class DeliveryOptionsValidator : IValidateOptions<DeliveryOptions>
 
     private static void ValidateBackend(DeliveryOptions options, List<string> failures)
     {
-        if (!Uri.TryCreate(options.BackendUrl, UriKind.Absolute, out var uri)
-            || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo)
-            || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)
-            || uri.AbsolutePath != "/" || uri.Host.Contains('*'))
+        if (!ValidBackendOrigin(options.BackendUrl))
             failures.Add("Delivery:BackendUrl must be an HTTPS origin without credentials, query or fragment.");
         if (!Enum.IsDefined(options.Transport)) failures.Add("Delivery:Transport must be Grpc or Rest.");
     }
+
+    private static bool ValidBackendOrigin(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo)
+        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)
+        && uri.AbsolutePath == "/" && !uri.Host.Contains('*');
 
     private static void ValidateDispatch(DeliveryOptions options, List<string> failures)
     {

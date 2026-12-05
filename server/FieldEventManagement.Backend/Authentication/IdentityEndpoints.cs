@@ -20,11 +20,26 @@ public sealed class IdentityEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
+        MapProtocolEndpoints(app);
+        MapSessionEndpoints(app);
+        MapAuthorizationProbes(app);
+    }
+
+    private static void MapProtocolEndpoints(IEndpointRouteBuilder app)
+    {
         app.MapMethods("/connect/authorize", ["GET", "POST"], AuthorizeAsync).AllowAnonymous();
         app.MapPost("/connect/token", ExchangeAsync).AllowAnonymous().RequireRateLimiting("token-exchange").WithRequestTimeout("token-exchange");
         app.MapPost("/connect/logout", LogoutAsync).AllowAnonymous();
+    }
+
+    private static void MapSessionEndpoints(IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/v1/auth/session", SessionAsync).RequireAuthorization(AuthPolicies.Human);
         app.MapPost("/api/v1/auth/logout", RevokeSessionAsync).RequireAuthorization(AuthPolicies.Human);
+    }
+
+    private static void MapAuthorizationProbes(IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/v1/auth/probes/dispatcher", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Dispatcher);
         app.MapGet("/api/v1/auth/probes/technician", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Technician);
         app.MapGet("/api/v1/auth/probes/machine", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Machine);

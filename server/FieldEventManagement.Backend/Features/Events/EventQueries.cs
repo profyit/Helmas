@@ -17,7 +17,9 @@ public static class EventQueries
         && (query.Priority is not { } priority || Enum.IsDefined(priority))
         && (query.Sort is not { } sort || Enum.IsDefined(sort));
 
-    private static bool ValidText(EventQuery query) => query.Type?.Length is not > IngestionLimits.Type && query.Search?.Length is not > IngestionLimits.Title && query.TechnicianId?.Length is not > EventLimits.UserId;
+    private static bool ValidText(EventQuery query) => WithinLimit(query.Type, IngestionLimits.Type)
+        && WithinLimit(query.Search, IngestionLimits.Title) && WithinLimit(query.TechnicianId, EventLimits.UserId);
+    private static bool WithinLimit(string? value, int maximum) => value is null || value.Length <= maximum;
     public static IQueryable<FieldEvent> Authorized(AppDbContext database, EventActor actor) => database.Events.AsNoTracking()
         .Where(value => actor.Role == ActorRole.Dispatcher || value.AssignedTechnicianId == actor.UserId);
     public static IQueryable<FieldEvent> Filter(IQueryable<FieldEvent> query, EventQuery filter)

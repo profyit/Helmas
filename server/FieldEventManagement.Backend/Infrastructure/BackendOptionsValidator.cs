@@ -25,15 +25,20 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
             if (string.IsNullOrWhiteSpace(connection.DataSource) || string.IsNullOrWhiteSpace(connection.InitialCatalog)
                 || connection.Encrypt == SqlConnectionEncryptOption.Optional || connection.TrustServerCertificate)
                 failures.Add("Backend:SqlConnectionString requires a server, database, encryption and certificate validation.");
-            if (!connection.IntegratedSecurity
-                && connection.Authentication is SqlAuthenticationMethod.NotSpecified or SqlAuthenticationMethod.SqlPassword
-                && (string.IsNullOrWhiteSpace(connection.UserID) || string.IsNullOrWhiteSpace(connection.Password)))
-                failures.Add("Backend:SqlConnectionString requires SQL credentials or an explicit supported authentication mode.");
+            ValidateSqlIdentity(connection, failures);
         }
         catch (ArgumentException)
         {
             failures.Add("Backend:SqlConnectionString must be a valid encrypted SQL connection string.");
         }
+    }
+
+    private static void ValidateSqlIdentity(SqlConnectionStringBuilder connection, List<string> failures)
+    {
+        if (!connection.IntegratedSecurity
+            && connection.Authentication is SqlAuthenticationMethod.NotSpecified or SqlAuthenticationMethod.SqlPassword
+            && (string.IsNullOrWhiteSpace(connection.UserID) || string.IsNullOrWhiteSpace(connection.Password)))
+            failures.Add("Backend:SqlConnectionString requires SQL credentials or an explicit supported authentication mode.");
     }
 
     private static void ValidateOrigins(string[] origins, List<string> failures)
@@ -42,10 +47,11 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
         for (var index = 0; index < origins.Length; index++)
         {
             var origin = origins[index];
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-                || uri.AbsolutePath != "/" || uri.Host.Contains('*') || !string.IsNullOrEmpty(uri.Query)
-                || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo) || origin.EndsWith('/'))
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || !ValidOrigin(uri) || origin.EndsWith('/'))
                 failures.Add($"Backend:AllowedOrigins:{index} must be an exact HTTPS origin without paths, credentials or wildcards.");
         }
     }
+
+    private static bool ValidOrigin(Uri uri) => uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath == "/"
+        && !uri.Host.Contains('*') && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && string.IsNullOrEmpty(uri.UserInfo);
 }

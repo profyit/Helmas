@@ -163,15 +163,18 @@ public sealed class FieldEvent
         var actions = EventStateMachine.Create(status).PermittedTriggers.Where(trigger => Authorized(actor, trigger, assignee))
             .Select(Action).ToList();
         if (status is not (EventStatus.Closed or EventStatus.Cancelled))
-        {
-            if (actor.Role == ActorRole.Dispatcher)
-            {
-                actions.Add(EventAction.ChangePriority);
-                if (status != EventStatus.New) actions.Add(EventAction.Reassign);
-            }
-            if (actor.Role == ActorRole.Dispatcher || assignee == actor.UserId) actions.Add(EventAction.AddComment);
-        }
+            AddEditingActions(actions, status, assignee, actor);
         return [.. actions];
+    }
+
+    private static void AddEditingActions(List<EventAction> actions, EventStatus status, string? assignee, EventActor actor)
+    {
+        if (actor.Role == ActorRole.Dispatcher)
+        {
+            actions.Add(EventAction.ChangePriority);
+            if (status != EventStatus.New) actions.Add(EventAction.Reassign);
+        }
+        if (actor.Role == ActorRole.Dispatcher || assignee == actor.UserId) actions.Add(EventAction.AddComment);
     }
 
     public static EventAction Action(EventTrigger trigger) => trigger switch
