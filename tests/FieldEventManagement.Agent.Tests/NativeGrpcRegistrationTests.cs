@@ -15,6 +15,31 @@ namespace FieldEventManagement.Agent.Tests;
 [Trait("TestType", "Component")]
 public sealed class NativeGrpcRegistrationTests
 {
+    [Fact]
+    public async Task NativeGrpcSuccessWithAnInvalidReceiptDoesNotAcknowledgeDelivery()
+    {
+        await using var factory = new AgentTestApplication();
+        using var host = factory.CreateClient();
+        var payload = CanonicalPayloadTests.Valid();
+        var envelope = new DeliveryEnvelope(Guid.CreateVersion7(), payload, CanonicalPayload.Hash(CanonicalPayload.Serialize(payload)));
+        var calls = 0;
+        factory.BackendResponse = (_, _) =>
+        {
+            calls++;
+            return Task.FromResult(Response(new EventReceipt
+            {
+                EventId = Guid.NewGuid().ToString(),
+                AcceptedMessageId = Guid.NewGuid().ToString(),
+                PersistedAtUtc = "2026-12-05T10:00:00.000Z",
+                Disposition = ReceiptDisposition.Created
+            }));
+        };
+        await using var scope = factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<GrpcEventTransport>().DeliverAsync(envelope, CancellationToken.None);
+        Assert.Equal(DeliveryDisposition.Retry, result.Disposition);
+        Assert.Equal("invalid-receipt", result.ErrorCode);
+        Assert.Equal(1, calls);
+    }
     [Theory]
     [InlineData(DeliveryTransport.Grpc)]
     [InlineData(DeliveryTransport.Rest)]

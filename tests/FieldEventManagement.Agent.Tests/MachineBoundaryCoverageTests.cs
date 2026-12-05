@@ -5,12 +5,36 @@ using FieldEventManagement.Agent.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
+using OpenIddict.Client;
 
 namespace FieldEventManagement.Agent.Tests;
 
 [Trait("TestType", "Component")]
 public sealed class MachineBoundaryCoverageTests
 {
+    [Theory]
+    [InlineData(10, 2, 6)]
+    [InlineData(600, 560, 20)]
+    public async Task RenewalUsesTheSmallerOfConfiguredSkewAndHalfTheTokenLifetime(int lifetime, int beforeRenewal, int untilRenewal)
+    {
+        await using var factory = new AgentTestApplication();
+        using var host = factory.CreateClient();
+        var clock = new RenewalClock();
+        factory.TokenResponse = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { access_token = "renewal-token-" + factory.TokenRequests, token_type = "Bearer", expires_in = factory.TokenRequests == 1 ? lifetime : 3600 })
+        });
+        using var cache = new MachineTokenCache(factory.Services.GetRequiredService<OpenIddictClientService>(),
+            Options.Create(new MachineAuthenticationOptions { RenewalSkew = TimeSpan.FromSeconds(30) }), clock);
+        Assert.Equal("renewal-token-1", await cache.GetAsync(CancellationToken.None));
+        clock.Advance(TimeSpan.FromSeconds(beforeRenewal));
+        Assert.Equal("renewal-token-1", await cache.GetAsync(CancellationToken.None));
+        Assert.Equal(1, factory.TokenRequests);
+        clock.Advance(TimeSpan.FromSeconds(untilRenewal));
+        Assert.Equal("renewal-token-2", await cache.GetAsync(CancellationToken.None));
+        Assert.Equal(2, factory.TokenRequests);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -78,5 +102,12 @@ public sealed class MachineBoundaryCoverageTests
             Calls++;
             throw new InvalidOperationException("Untrusted origins must be rejected before network access.");
         }
+    }
+
+    private sealed class RenewalClock : TimeProvider
+    {
+        private DateTimeOffset now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance(TimeSpan duration) => now += duration;
     }
 }

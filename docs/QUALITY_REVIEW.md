@@ -1184,3 +1184,68 @@ the fixed two-attempt loop; the token-cache rethrow follows a cancellation check
 when its catch filter is true. These are retained, not excluded or reached by weakening budgets,
 authorization, SSRF checks or TLS. Browser QA, deployed endpoints and real/manual push delivery remain
 unexecuted. No services or shared storage were reset, and no changes were staged or committed.
+
+## Missing branch coverage — 5 December 2026
+
+Added **78 cases** against partially covered decisions in the combined report: **30 Unit**, **23
+Component**, and **25 SQL Integration**. Some initial additions were committed by the user during an
+approval-review usage-limit interruption; execution resumed against that workspace. Concurrent client
+and error-memory edits were preserved. This work changes tests and evidence records, with no
+application behavior, collector filters, test classifications or risk thresholds changed.
+
+### Added behavior checks
+
+- Both compiled contract copies preserve absent, empty and populated protobuf text, reject missing
+  identifiers/coordinate precision, and reject invalid receipt identities or dispositions.
+- Domain tests prove rejected/no-op mutations leave revision, history, comments and state unchanged;
+  filters enforce each owned text limit and select actual search/technician matches.
+- Native authentication registration rejects individual issuer, credential, digest, uniqueness and
+  rate-limit failures. Native token acquisition/cache tests verify renewal with both configured skew
+  and a short token lifetime. Broker mapping rejects null/malformed bodies, and a successful native
+  gRPC response with the wrong receipt identity cannot acknowledge delivery.
+- Authenticated SQL HTTP tests exercise invalid pagination/search/status filters, each login input
+  boundary, missing users, and sign-in that revokes its previous session. Push-store tests persist
+  exhausted abandoned leases, terminal final-attempt retries and saturation of excessive provider
+  retry delays without overflow or acknowledgement.
+- Ingestion tests use native EF save interceptors to commit a real competing SQL winner after the
+  initial duplicate read. Both matching replay and conflicting content resolve through a clean
+  context, with one event/history and the original outbox work. A real unrelated outbox primary-key
+  collision must roll back the new event and propagate the provider failure instead of returning an
+  accepted receipt. Null payloads and invalid message identities also cannot write an event.
+
+### Verified results and artifacts
+
+| Debug suite                |  Passed | Failed / skipped | Lines / branches  |
+| -------------------------- | ------: | ---------------- | ----------------- |
+| Unit                       |     403 | 0 / 0            | 33.6% / 37.8%     |
+| Component                  |     181 | 0 / 0            | 39.9% / 40.0%     |
+| Persistence                |      35 | 0 / 0            | 12.6% / 6.2%      |
+| Compatibility              |      14 | 0 / 0            | 0.0% / 0.0%       |
+| In-process SQL Integration |     176 | 0 / 0            | 93.0% / 76.4%     |
+| Combined union             | **809** | **0 / 0**        | **99.3% / 94.7%** |
+
+Covered branches rise from **1693/1856 to 1759/1856**, leaving **97** uncovered. Line coverage is
+**4133/4160**, with **27** uncovered lines. Inspection of all **657** method metric rows confirms
+maximum complexity **9**, maximum CRAP **10**, and **"No risk hotspots found."** The first complete
+measurement exposed inconsistent execution of the duplicate-resolution catch by an existing parallel
+race test; the new controlled-commit tests now prove both resolution and rethrow paths deterministically.
+Percentages were not averaged, and prior-run coverage was not merged into the final union.
+
+Debug/Release builds complete with zero warnings/errors. Native `dotnet format
+FieldEventManagement.slnx --verify-no-changes --no-restore`, changed Markdown formatting and
+`git diff --check` pass. The native test runs use `.runsettings`, separate `TestType` selectors, TRX
+and the unchanged provider selector `TestType=Integration&FullyQualifiedName!~DeploymentTests`.
+Docker SQL remains at `127.0.0.1:14333`, with process-only credentials, validated TLS and isolated
+fixture databases. No services, shared data, certificates or retry policies were changed.
+
+Artifacts are under `tests/TestResults/coverage/branch-gaps-20261205/`. The final explicit union
+uses only `Unit`, `Component`, `Persistence`, `Compatibility` and `Integration-final`; focused,
+failed and superseded results are retained separately. Pinned ReportGenerator produces the final
+`Combined/report/index.html` and separate type reports. All **378** SVGs in the six final reports
+parse, and headless Edge renders the final summary for visual inspection.
+
+Remaining uncovered branches include validation/middleware-protected fallbacks, absent HTTP feature
+and principal variants, provider contention/failure paths, public push socket connections, and the
+fixed retry loops' unreachable fall-through guards. This is **not 100% branch coverage**. Deployed
+endpoint/browser/manual push execution is outside this run. No changes were staged or committed
+by the agent.

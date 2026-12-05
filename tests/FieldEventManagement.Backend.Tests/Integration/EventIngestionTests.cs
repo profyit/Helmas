@@ -12,6 +12,96 @@ namespace FieldEventManagement.Backend.Tests.Integration;
 [Trait("TestType", "Integration")]
 public sealed class EventIngestionTests(SqlDatabaseFixture fixture) : IClassFixture<SqlDatabaseFixture>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WinnerCommittedAfterDuplicateReadIsResolvedFromACleanContext(bool conflicting)
+    {
+        var envelope = Envelope();
+        IngestionResult? winner = null;
+        var barrier = new BeforeIngestionSave(async (_, token) =>
+        {
+            var payload = conflicting ? envelope.Payload with { Title = "Winner content differs" } : envelope.Payload;
+            var input = envelope with { Payload = payload, PayloadHash = CanonicalPayload.Hash(CanonicalPayload.Serialize(payload)) };
+            winner = await Service().HandleAsync(input, fixture.Demo.AgentClientId, token);
+        });
+        var services = new ServiceCollection().AddDbContext<AppDbContext>(options => options
+            .UseSqlServer(fixture.ConnectionString).UseOpenIddict().AddInterceptors(barrier));
+        await using var provider = services.BuildServiceProvider();
+        var result = await new EventIngestionService(provider.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System)
+            .HandleAsync(envelope, fixture.Demo.AgentClientId, CancellationToken.None);
+        Assert.Equal(1, barrier.Calls);
+        Assert.NotNull(winner);
+        Assert.Equal(IngestionOutcome.Created, winner.Outcome);
+        Assert.Equal(conflicting ? IngestionOutcome.Conflict : IngestionOutcome.AlreadyAccepted, result.Outcome);
+        if (!conflicting) Assert.Equal(winner.Receipt!.EventId, result.Receipt!.EventId);
+        else Assert.Null(result.Receipt);
+        await using var database = fixture.CreateContext();
+        var persisted = Assert.Single(await database.Events.Where(value => value.MessageId == envelope.MessageId).ToArrayAsync(CancellationToken.None));
+        Assert.Equal(conflicting ? "Winner content differs" : envelope.Payload.Title, persisted.Title);
+        Assert.Single(await database.EventHistory.Where(value => value.EventId == persisted.Id).ToArrayAsync(CancellationToken.None));
+        Assert.Equal(3, await database.OutboxMessages.CountAsync(value => value.OperationId == envelope.MessageId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UnrelatedUniqueFailureCannotBeMistakenForAnAcceptedEnvelope()
+    {
+        var seed = Envelope();
+        Assert.Equal(IngestionOutcome.Created, (await Service().HandleAsync(seed, fixture.Demo.AgentClientId, CancellationToken.None)).Outcome);
+        await using var database = fixture.CreateContext();
+        var collision = await database.OutboxMessages.Where(value => value.OperationId == seed.MessageId).Select(value => value.Id).FirstAsync(CancellationToken.None);
+        var envelope = Envelope();
+        var barrier = new BeforeIngestionSave((context, _) =>
+        {
+            var work = context.ChangeTracker.Entries<OutboxMessage>().First(value => value.State == EntityState.Added);
+            work.Property(value => value.Id).CurrentValue = collision;
+            return Task.CompletedTask;
+        });
+        var services = new ServiceCollection().AddDbContext<AppDbContext>(options => options
+            .UseSqlServer(fixture.ConnectionString).UseOpenIddict().AddInterceptors(barrier));
+        await using var provider = services.BuildServiceProvider();
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => new EventIngestionService(provider.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System)
+            .HandleAsync(envelope, fixture.Demo.AgentClientId, CancellationToken.None));
+        Assert.True(Assert.IsType<Microsoft.Data.SqlClient.SqlException>(error.InnerException).Number is 2601 or 2627);
+        Assert.Equal(1, barrier.Calls);
+        Assert.False(await database.Events.AnyAsync(value => value.MessageId == envelope.MessageId, CancellationToken.None));
+        Assert.False(await database.UserNotifications.AnyAsync(value => value.OperationId == envelope.MessageId, CancellationToken.None));
+        Assert.False(await database.OutboxMessages.AnyAsync(value => value.OperationId == envelope.MessageId, CancellationToken.None));
+        Assert.Equal(3, await database.OutboxMessages.CountAsync(value => value.OperationId == seed.MessageId, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("null-payload")]
+    [InlineData("empty-message")]
+    [InlineData("version-four-message")]
+    public async Task InvalidEnvelopeIdentityCannotWriteAnEvent(string fault)
+    {
+        var envelope = Envelope();
+        var invalid = fault switch
+        {
+            "null-payload" => envelope with { Payload = null! },
+            "empty-message" => envelope with { MessageId = Guid.Empty },
+            _ => envelope with { MessageId = Guid.NewGuid() }
+        };
+        var result = await Service().HandleAsync(invalid, fixture.Demo.AgentClientId, CancellationToken.None);
+        Assert.Equal(IngestionOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Receipt);
+        await using var database = fixture.CreateContext();
+        Assert.False(await database.Events.AnyAsync(value => value.ExternalEventId == envelope.Payload.ExternalEventId, CancellationToken.None));
+    }
+
+    private sealed class BeforeIngestionSave(Func<AppDbContext, CancellationToken, Task> action) : SaveChangesInterceptor
+    {
+        public int Calls;
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context is AppDbContext context && context.ChangeTracker.Entries<Domain.Events.FieldEvent>().Any(value => value.State == EntityState.Added)
+                && Interlocked.CompareExchange(ref Calls, 1, 0) == 0) await action(context, cancellationToken);
+            return result;
+        }
+    }
+
     [Fact]
     public async Task ConcurrentDuplicatesCommitOneEventHistoryInboxAndBothOutboxKinds()
     {

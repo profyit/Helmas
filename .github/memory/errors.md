@@ -106,6 +106,21 @@ Historical advice does not authorize validation or security bypasses.
 - Evidence: real DOM/form regression submits A, edits B, resolves A successfully and retains B;
   ordinary success and rejection behavior remain covered.
 
+### Clearing a field after success must also clear its touched state - 2026-12-05
+
+- Subjects: Angular Signal Forms, comments, validation display; path:
+  `client/src/app/events/event-actions`.
+- Cause/impact: an accepted comment emptied the bound model, so `required` failed again while the
+  control stayed `touched` from the submit click. The `invalid() && touched()` guard then rendered a
+  red "Enter a comment." after a 200, which read as a failed save even though the row was stored and
+  both roles saw it.
+- Prevention: when a successful handler clears a field, call `FieldState.reset()` so touched/dirty
+  drop with the value; keep the value untouched when a newer draft arrived during the request, and
+  keep guarding display on `touched` so an untouched empty field stays quiet.
+- Evidence: unit regressions assert an accepted submit leaves no alert and refetches the comment
+  list; Playwright acceptance creates and assigns an event, submits as dispatcher and asserts an
+  empty field, no `role="alert"` and the note visible to the technician.
+
 ### Idempotent replay must be re-checked when the version fence rejects a retry - 2026-11-29
 
 - Subjects: command receipts, optimistic concurrency, idempotency; path:

@@ -159,14 +159,18 @@ export class EventActions {
   private async addComment(): Promise<void> {
     const submitted = this.commentModel().comment;
     if (
-      await this.commands.execute(this.detail().event.id, {
+      !(await this.commands.execute(this.detail().event.id, {
         expectedVersion: this.detail().event.version,
         kind: EventCommandKind.AddComment,
         text: submitted,
-      })
+      })) ||
+      // A draft typed while the command was in flight stays and keeps its own validation state.
+      this.commentModel().comment !== submitted
     )
-      this.commentModel.update((value) =>
-        value.comment === submitted ? { ...value, comment: '' } : value,
-      );
+      return;
+    this.commentModel.update((value) => ({ ...value, comment: '' }));
+    // The accepted comment empties the field, which would otherwise keep satisfying
+    // `invalid() && touched()` and show a red "Enter a comment." error after success.
+    this.commentForm.comment().reset();
   }
 }

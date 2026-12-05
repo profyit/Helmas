@@ -126,6 +126,35 @@ describe('event action form', () => {
     await fixture.whenStable();
     expect(textarea.value).toBe('New unsent draft');
   });
+  it('clears the field and shows no validation error after an accepted comment', async () => {
+    const execute = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+      imports: [EventActions],
+      providers: [
+        {
+          provide: EventCommands,
+          useValue: { execute, busy: signal(false), hasPending: signal(false) },
+        },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventActions);
+    fixture.componentRef.setInput('detail', detail(EventAction.AddComment));
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const textarea = root.querySelector('textarea');
+    const form = root.querySelector('form');
+    if (!textarea || !form) throw new Error('Comment form is missing');
+    textarea.value = 'Dispatcher note for technician';
+    textarea.dispatchEvent(new Event('input'));
+    textarea.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    expect(execute).toHaveBeenCalled();
+    expect(textarea.value).toBe('');
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
   it('submits an immutable comment through the real Angular form and keeps a conflicted draft', async () => {
     const execute = vi.fn().mockResolvedValue(false);
     TestBed.configureTestingModule({

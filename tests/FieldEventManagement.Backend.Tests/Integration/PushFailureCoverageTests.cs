@@ -22,6 +22,68 @@ public sealed class PushFailureCoverageTests : IAsyncLifetime
     public Task InitializeAsync() => fixture.InitializeAsync();
     public Task DisposeAsync() => fixture.DisposeAsync();
 
+    [Fact]
+    public async Task AbandonedFinalPushAttemptFailsWithoutReclaimingOrLosingItsPayload()
+    {
+        var row = await SeedDeliveryAsync();
+        await using (var database = fixture.Database.CreateContext())
+            await database.NotificationDeliveries.Where(value => value.Id == row.Id).ExecuteUpdateAsync(setters => setters
+                .SetProperty(value => value.Stage, NotificationDeliveryStage.Processing)
+                .SetProperty(value => value.Attempts, fixture.Outbox.MaxAttempts)
+                .SetProperty(value => value.LeaseOwner, "abandoned-owner")
+                .SetProperty(value => value.LeaseExpiresAtUtc, fixture.Clock.GetUtcNow().AddSeconds(-1)), CancellationToken.None);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<PushDeliveryStore>().ClaimAsync(CancellationToken.None));
+        await using var verification = fixture.Database.CreateContext();
+        var failed = await verification.NotificationDeliveries.SingleAsync(value => value.Id == row.Id, CancellationToken.None);
+        Assert.Equal(NotificationDeliveryStage.Failed, failed.Stage);
+        Assert.Equal(fixture.Outbox.MaxAttempts, failed.Attempts);
+        Assert.Equal("attempts-exhausted", failed.LastErrorCode);
+        Assert.Null(failed.LeaseOwner);
+        Assert.Null(failed.LeaseExpiresAtUtc);
+        Assert.Equal(row.NotificationId, failed.NotificationId);
+        Assert.True(await verification.UserNotifications.AnyAsync(value => value.Id == row.NotificationId, CancellationToken.None));
+        Assert.Empty(fixture.Sender.Calls);
+    }
+
+    [Fact]
+    public async Task TransientPushFailureAtTheFinalAttemptIsTerminal()
+    {
+        var row = await SeedDeliveryAsync();
+        fixture.Outbox.MaxAttempts = 1;
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<PushDeliveryStore>();
+        var claimed = await store.ClaimAsync(CancellationToken.None);
+        Assert.NotNull(claimed);
+        Assert.True(await store.CompleteAsync(claimed, new PushSendResult(PushOutcome.Retry, "provider-unavailable"), CancellationToken.None));
+        Assert.Null(await store.ClaimAsync(CancellationToken.None));
+        await using var database = fixture.Database.CreateContext();
+        var failed = await database.NotificationDeliveries.SingleAsync(value => value.Id == row.Id, CancellationToken.None);
+        Assert.Equal(NotificationDeliveryStage.Failed, failed.Stage);
+        Assert.Equal("provider-unavailable", failed.LastErrorCode);
+        Assert.Equal(1, failed.Attempts);
+        Assert.Null(failed.LeaseOwner);
+        Assert.Null(failed.ProviderAcceptedAtUtc);
+    }
+
+    [Fact]
+    public async Task ExcessiveProviderRetryDelaySaturatesWithoutOverflowingOrAcknowledging()
+    {
+        var row = await SeedDeliveryAsync();
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<PushDeliveryStore>();
+        var claimed = await store.ClaimAsync(CancellationToken.None);
+        Assert.NotNull(claimed);
+        Assert.True(await store.CompleteAsync(claimed, new PushSendResult(PushOutcome.Retry, "provider-rate-limit", TimeSpan.MaxValue), CancellationToken.None));
+        await using var database = fixture.Database.CreateContext();
+        var deferred = await database.NotificationDeliveries.SingleAsync(value => value.Id == row.Id, CancellationToken.None);
+        Assert.Equal(DateTimeOffset.MaxValue, deferred.NextAttemptAtUtc);
+        Assert.Equal(NotificationDeliveryStage.Pending, deferred.Stage);
+        Assert.Null(deferred.LeaseOwner);
+        Assert.Null(deferred.ProviderAcceptedAtUtc);
+        Assert.Null(await store.ClaimAsync(CancellationToken.None));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("unsupported-audience")]

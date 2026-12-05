@@ -11,6 +11,12 @@ namespace FieldEventManagement.Agent.Tests;
 [Trait("TestType", "Component")]
 public sealed class BrokerSkeletonTests
 {
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{")]
+    public void BrokerMappingRejectsMissingAndMalformedPayloads(string body) =>
+        Assert.Throws<System.Text.Json.JsonException>(() => BrokerMessageMapping.Map(Encoding.UTF8.GetBytes(body), "acl-source"));
+
     [Fact]
     public void MappingUsesAuthenticatedAclIdentityAndSharedValidation()
     {
