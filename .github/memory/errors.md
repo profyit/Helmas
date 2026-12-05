@@ -23,6 +23,21 @@ Historical advice does not authorize validation or security bypasses.
 
 ## Confirmed repository lessons
 
+### Resolve database providers after final host configuration — 2026-12-05
+
+- Subjects: EF Core, WebApplicationFactory, database provider selection; path:
+  `server/FieldEventManagement.Backend/Persistence/BackendStorage.cs`.
+- Cause/impact: reading provider configuration during service registration preceded test-host
+  overrides. An intended isolated SQLite test selected the native SQL database and seeded test
+  bootstrap identities there before failing.
+- Prevention: choose the scoped context from final validated `IOptions<BackendOptions>`, retain
+  independent provider migrations and explicitly clear unused SQL configuration in SQLite tests.
+  Never infer isolation from a test's plan or a connection used only by its assertion context.
+- Evidence: real SQLite host tests verify migrations, users, ingestion, workflow and restart
+  against their own durable file. See the standalone verification record in
+  [quality review](../../docs/QUALITY_REVIEW.md#standalone-sqlite-poc-verification--5-december-2026)
+  for the original incident and pending cleanup authorization.
+
 ### SignalR module mocks can depend on Angular spec import order — 2026-12-04
 
 - Subjects: Angular CLI unit-test bundling, Vitest module mocks, SignalR; paths:

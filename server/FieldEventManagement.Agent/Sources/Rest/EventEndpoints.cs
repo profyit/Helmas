@@ -1,8 +1,8 @@
 using Carter;
 using FieldEventManagement.Agent.Authentication;
 using FieldEventManagement.Agent.Ingestion;
+using FieldEventManagement.Agent.Persistence;
 using FieldEventManagement.Contracts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Agent.Sources.Rest;
@@ -43,7 +43,7 @@ public sealed class EventEndpoints : ICarterModule
                     title: "Durable admission is unavailable.", extensions: new Dictionary<string, object?> { ["reason"] = result.Reason })
             };
         }
-        catch (Exception exception) when (exception is SqliteException or DbUpdateException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (AgentStorage.IsUnavailable(exception) || exception is UnauthorizedAccessException)
         {
             return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Durable storage is unavailable.");
         }

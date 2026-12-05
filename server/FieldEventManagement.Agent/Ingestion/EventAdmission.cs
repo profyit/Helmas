@@ -15,9 +15,8 @@ public sealed class EventAdmission(AgentDbContext database, QueueCapacity capaci
     {
         var json = CanonicalPayload.Serialize(payload);
         var hash = CanonicalPayload.Hash(json);
-        // EF uses SQLite's non-deferred serializable transaction (BEGIN IMMEDIATE).
-        // Lock before reading count/bytes; never upgrade a read transaction after checking capacity.
-        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        // Serialize writers before reading receipts/capacity on either provider.
+        await using var transaction = await AgentStorage.BeginWriteAsync(database, cancellationToken);
         var receipt = await database.IngestionReceipts.AsNoTracking().SingleOrDefaultAsync(value =>
             value.SourceId == payload.SourceId && value.ExternalEventId == payload.ExternalEventId, cancellationToken);
         if (receipt is not null)

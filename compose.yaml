@@ -111,6 +111,8 @@ services:
     environment:
       <<: *dotnet-environment
       ASPNETCORE_URLS: https://+:5002
+      AgentDatabase__Provider: "1"
+      ConnectionStrings__AgentDatabase: Server=sql-server;Database=FieldEventsAgent;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
       Delivery__BackendUrl: https://backend:5001
       Delivery__Transport: ${AGENT_DELIVERY_TRANSPORT:-Grpc}
       OperatorAuthentication__Id: ${AGENT_OPERATOR_ID:-}
@@ -128,6 +130,7 @@ services:
       - ./certs/ca.crt:/https/ca.crt:ro
       - agent-data:/app/data
     depends_on:
+      sql-server: { condition: service_healthy }
       volume-permissions: { condition: service_completed_successfully }
 
   client:

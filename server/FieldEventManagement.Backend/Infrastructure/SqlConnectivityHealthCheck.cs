@@ -1,5 +1,6 @@
 using FieldEventManagement.Backend.Persistence;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -18,7 +19,7 @@ public sealed partial class SqlConnectivityHealthCheck(IServiceScopeFactory scop
             if (!await database.Database.CanConnectAsync(cancellationToken)
                 || (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
                 return HealthCheckResult.Unhealthy("SQL schema unavailable or migrations pending.");
-            return HealthCheckResult.Healthy("SQL connectivity and migration schema verified.");
+            return HealthCheckResult.Healthy(database.Database.IsSqlite() ? "SQLite connectivity and migration schema verified." : "SQL connectivity and migration schema verified.");
         }
         catch (SqlException exception)
         {
@@ -29,6 +30,7 @@ public sealed partial class SqlConnectivityHealthCheck(IServiceScopeFactory scop
         {
             return HealthCheckResult.Unhealthy("SQL connection could not be initialized.");
         }
+        catch (SqliteException) { return HealthCheckResult.Unhealthy("SQLite database unavailable."); }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SQL readiness connection failed with error {SqlErrorNumber}")]

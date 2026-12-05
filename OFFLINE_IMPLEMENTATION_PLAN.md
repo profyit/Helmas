@@ -53,7 +53,7 @@ flowchart TB
         Auth[AuthService and angular-oauth2-oidc: memory tokens]
         API[ASP.NET Core / Carter / FluentValidation / Stateless / OpenIddict]
         SQL[EF Core SQL Server: business data and command receipts]
-        Agent[Separate ingestion Agent and SQLite source queue]
+        Agent[Separate ingestion Agent and durable source queue]
     end
     subgraph Proposed[Proposed offline additions]
         Local[Native IndexedDB snapshots and pending operations]
@@ -102,7 +102,7 @@ not a claim that the architecture or current code already supports them.
 | Replay                           | Foreground browser coordination                         | Durable handoff to a Windows companion for synchronization while every browser process is closed         |
 | Credentials                      | Browser tokens stay in memory                           | Separate reviewed offline-unlock mechanism and OS-protected companion delegation; no browser token cache |
 
-The browser talks directly to Backend for reads and commands. The Agent and its SQLite queue remain
+The browser talks directly to Backend for reads and commands. The Agent and its SQL queue (SQLite in the POC) remain
 the owners of external source ingestion; they are not reused as a technician command queue.
 `ngsw-config.json` keeps private API/identity responses out of service-worker `dataGroups`.
 

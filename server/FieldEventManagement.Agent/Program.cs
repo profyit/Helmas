@@ -9,13 +9,12 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddRequestDiagnostics();
+builder.AddTelemetry();
 builder.Services.AddCarter();
 builder.Services.AddOptions<DeliveryOptions>().BindConfiguration(DeliveryOptions.SectionName)
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<DeliveryOptions>, DeliveryOptionsValidator>();
-builder.Services.AddDbContext<AgentDbContext>(options => options.UseSqlite(
-    builder.Configuration.GetConnectionString("AgentDatabase")
-        ?? throw new InvalidOperationException("ConnectionStrings:AgentDatabase is required.")));
+builder.Services.AddAgentStorage();
 builder.Services.AddHostedService<AgentDatabaseInitializer>();
 builder.AddAgentAuthentication();
 builder.AddDurableQueue();

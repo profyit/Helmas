@@ -73,7 +73,7 @@ public sealed class EventCommandValidator : AbstractValidator<EventCommand>
 
     private static bool IsRequestDecision(EventCommand value) => value.Kind is EventCommandKind.ApproveRequest or EventCommandKind.RejectRequest or EventCommandKind.WithdrawRequest;
     private static bool ValidVersion(string? value) => value is not null && Convert.TryFromBase64String(value, new byte[RowVersionBytes], out var size) && size == RowVersionBytes;
-    private const int RowVersionBytes = 8;
+    private const int RowVersionBytes = EventLimits.RowVersionBytes;
     private static bool OnlyRelevantFields(EventCommand value) => ValidAssignmentFields(value) && ValidMutationFields(value);
 
     private static bool ValidAssignmentFields(EventCommand value) =>

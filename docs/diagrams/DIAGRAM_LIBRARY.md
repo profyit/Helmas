@@ -21,6 +21,10 @@ Update a diagram and its owner together.
 
 ## Reading the illustrations
 
+Queue DB labels refer to the Agent's separate SQL Server database in regular native/Docker runs.
+The standalone POC uses SQLite for both apps. Agent field cards labelled SQLite POC describe that
+retained provider representation; the [database guide](../DATABASE.md) also links the SQL schema.
+
 Test-owned [layer and coverage-flow diagrams](../../tests/TESTING_GUIDE.md) live with the test
 project, alongside its visual-report procedure. They are separate from the application SVG groups
 counted above; generated coverage badges/charts belong in ignored test results.

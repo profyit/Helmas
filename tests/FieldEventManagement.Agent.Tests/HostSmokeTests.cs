@@ -75,6 +75,7 @@ public sealed class HostSmokeTests
                     ["MachineAuthentication:Issuer"] = "https://identity.tests.localhost/",
                     ["MachineAuthentication:ClientId"] = "test-agent",
                     ["MachineAuthentication:ClientSecret"] = "test-only-client-secret",
+                    ["AgentDatabase:Provider"] = "2",
                     ["ConnectionStrings:AgentDatabase"] = $"Data Source={databasePath};Pooling=False",
                     ["Database:ApplyMigrationsOnStartup"] = "true"
                 }));

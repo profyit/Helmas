@@ -11,12 +11,12 @@ Design: [architecture](ARCHITECTURE.md). Execution and acceptance:
   decisions and lifecycle control.
 - **Technician:** assigned work, start/wait/resume, comments, available summaries and assignment
   requests.
-- **Reliable intake:** authenticated sources, durable SQLite acceptance, selected REST/gRPC
+- **Reliable intake:** authenticated sources, durable Agent database acceptance, selected REST/gRPC
   forwarding and idempotent SQL persistence.
 - **Notifications:** persistent inbox, authenticated presence, live updates and session-bound Web
   Push fallback.
 
-SQL Server owns business and identity data; the Agent owns its separate SQLite queue. Both use
+SQL Server owns Backend business/identity data and the separate Agent queue database. Both use
 checked-in EF migrations. The bootstrap connection screen is available independently. MQTT/AMQP
 listeners are skeletons; offline business synchronization is design-only. See
 [architecture](ARCHITECTURE.md) for boundaries.
@@ -32,6 +32,14 @@ particular event in the role's workspace after sign-in
 and a current authorization check. Notifications without an event retain the inbox fallback.
 
 ## Find the right instructions
+
+For a Windows x64 presentation, build a self-contained ZIP with
+`powershell.exe -ExecutionPolicy RemoteSigned -File scripts/Build-Standalone.ps1`.
+Send the ZIP from `artifacts/standalone/Helmas-POC-yyyy-MM-dd`, extract it and run `Start.cmd`.
+Each ZIP includes a `Source` folder with current project source, tests, migrations and build scripts.
+See the [short standalone instructions](scripts/windows-standalone/WINDOWS_START.md).
+Only this POC profile uses SQLite for both Backend and Agent; ordinary native and Docker setups
+use SQL Server for both apps. The recipient needs no SDK, Node, SQL Server or Docker.
 
 | Goal                                 | Guide                                                                                                         |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -55,7 +63,7 @@ and a current authorization check. Notifications without an event retain the inb
 - Node 24.21.0 with npm 11, and PowerShell 7.4 or later.
 - For Compose: Docker Desktop with Linux containers for SQL Server Developer and the application.
 - For Windows without Docker/WSL: follow the [native installation](docs/WINDOWS_NATIVE.md), using
-  SQL Server Express/Developer as a Windows service and the SDK HTTPS certificate tools.
+  the SQL Server instance already installed on the computer and the SDK HTTPS certificate tools.
 - For Compose certificates: OpenSSL 3 (Git for Windows includes it in
   `C:\Program Files\Git\usr\bin`; add that directory to this terminal's PATH if `openssl version` is
   unavailable).
@@ -64,8 +72,9 @@ and a current authorization check. Notifications without an event retain the inb
 ## Run the stack
 
 This section starts the Docker Compose stack. If Docker is unavailable, use the independent
-[native Windows procedure](docs/WINDOWS_NATIVE.md); it includes SQL, HTTPS, credentials, migrations,
-startup and optional local service-worker/push configuration without Docker or WSL.
+[native Windows procedure](docs/WINDOWS_NATIVE.md); it covers selecting an existing SQL instance,
+HTTPS, credentials, migrations, startup and optional local service-worker/push configuration without
+Docker or WSL.
 
 [![Start the local stack](docs/diagrams/operations/start-stack.svg)](docs/diagrams/operations/start-stack.svg)
 
@@ -166,6 +175,9 @@ health probe. These services preserve existing volume contents.
 
 ## Native development
 
+The Agent's Visual Studio / `dotnet run` **https** profile uses `https://localhost:5003`,
+so it can run beside the Docker Agent on 5002. Use 5003 when sending reports to the native Agent.
+
 For a machine with no Docker or WSL, start with the complete
 [native Windows installation](docs/WINDOWS_NATIVE.md). The commands below also support debugging
 native .NET processes against an existing Compose SQL instance.
@@ -174,6 +186,17 @@ Restore the pinned EF tool with `dotnet tool restore`. Configure Backend through
 environment variables: `Backend:SqlConnectionString` must name a database with
 `Encrypt=True;TrustServerCertificate=False`, and `Backend:AllowedOrigins:0` must be the exact client
 HTTPS origin. Configure `Delivery:BackendUrl` for Agent. Missing/insecure settings fail startup.
+
+Regular Agent runs default to `AgentDatabase:Provider=1` (SQL Server). Set
+`ConnectionStrings:AgentDatabase` to the same trusted instance with its own catalog, such as
+`FieldEventsAgent`, retaining `Encrypt=True;TrustServerCertificate=False`. The SQL login needs
+database access and `VIEW SERVER PERFORMANCE STATE` on SQL Server 2022 for the server-volume
+capacity probe ([Microsoft permissions](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-objects/sys-dm-os-volume-stats-transact-sql?view=sql-server-ver17)).
+Missing probe permission fails readiness/admission rather than reporting fictitious free space.
+Compose configures the separate Agent catalog automatically. Existing SQLite files/volumes are
+preserved; this switch creates a fresh SQL queue and does not transfer an existing backlog.
+Drain the old queue before switching, or keep it intact until a deliberate data-transfer procedure
+is agreed. The standalone POC sets provider `2` and retains its SQLite migration history.
 
 For the local Compose SQL instance, use `Server=tcp:127.0.0.1,14333` and the existing `.env` SQL
 password in that native configuration. Keep encryption and certificate validation enabled and target
@@ -185,8 +208,8 @@ Migrations default to disabled in both hosts. For local development set
 EF tool (after supplying the relevant connection settings):
 
 ```powershell
-dotnet ef database update --project server/FieldEventManagement.Backend
-dotnet ef database update --project server/FieldEventManagement.Agent
+dotnet ef database update --context AppDbContext --project server/FieldEventManagement.Backend
+dotnet ef database update --context SqlServerAgentDbContext --project server/FieldEventManagement.Agent
 ```
 
 Backend database timing is configured with `Backend:SqlRetryCount` (default 3, zero disables
@@ -328,7 +351,7 @@ Type/title are required; identifiers reject edge whitespace and compare case-sen
 preserves Unicode and whitespace. See shared [limits](server/contracts/IngestionLimits.cs) and
 [canonical vectors](server/contracts/canonical-v1-vectors.json).
 
-HTTP **202** contains `messageId` (UUIDv7) and `acceptedAtUtc` only after the SQLite receipt and
+HTTP **202** contains `messageId` (UUIDv7) and `acceptedAtUtc` only after the Agent database receipt and
 payload commit together. Identical external identity/payload returns the original receipt, even
 while admission is full. Changed input under the same identity returns **409**; validation errors
 return **400**; capacity, watermark, write or commit failure returns **503**, never an
@@ -347,9 +370,9 @@ operations endpoint.
 
 The worker scans at startup, coalesces post-commit channel wakeups and polls at the configured
 fallback interval for missed wakeups and due retries. Each lane claims only one item and owns an
-isolated context. SQLite WAL and non-deferred serializable transactions enforce admission/claim
-atomicity. Microsoft.Data.Sqlite uses synchronous I/O even through its async APIs; short
-transactions and the connection's bounded busy timeout limit contention. No network call occurs in a
+isolated context. SQL Server transactions acquire a database-scoped exclusive `sp_getapplock`
+before receipt/capacity reads or queue writes. The POC uses SQLite WAL and non-deferred serializable
+transactions. Both serialize short queue writes and keep network calls outside a
 transaction. Deadlines fit inside leases, expired leases are reclaimable, and completion requires
 the current unexpired owner. Shutdown leaves in-flight items recoverable. Parallelism does not
 guarantee source ordering or exactly-once delivery.
@@ -374,8 +397,9 @@ $operatorDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashDat
 Cleanup removes at most 1,000 eligible Delivered payloads per configured interval;
 Pending/Processing/DeadLetter payloads are never removed. Receipts and append-only
 claim/outcome/replay audit rows survive for the demo lifetime. Logical count/byte checks and insert
-share one SQLite write transaction. Main DB/WAL/SHM sizes and free space on the queue's filesystem
-are additional admission watermarks, not a byte-exact storage quota. Deletion does not imply
+share one database write transaction. SQL storage measures allocated data/log file bytes and the
+minimum free space across their server volumes; the SQLite POC measures its DB/WAL/SHM files and
+local free space. These are admission watermarks, not a byte-exact storage quota. Deletion does not imply
 filesystem shrinkage. Retained receipts/audit can eventually fill storage: provision headroom and
 review manual backup/archival policy; do not delete outstanding work or reset the database.
 
@@ -456,7 +480,7 @@ are not acceptance of live broker integration; the profile is reserved for futur
 development.
 
 Future MQTT: QoS 1 or 2, persistent sessions and bounded in-flight delivery; use a client with
-manual inbound acknowledgment and ACK only after SQLite commit. Broker retransmission is
+manual inbound acknowledgment and ACK only after Agent database commit. Broker retransmission is
 deduplicated by SourceId/external ID. QoS alone does not prove application durability. Future AMQP:
 durable queue/exchange, persistent publisher messages/confirms, bounded prefetch and manual consumer
 ACK after the same commit. On temporary admission failure pause/requeue without acknowledging;
@@ -657,12 +681,14 @@ formatting. There are no separate PowerShell/MJS lint runners.
 | Backend `/health/live`       | Process liveness, independent of SQL                                                                               |
 | Backend `/health/ready`      | Encrypted SQL connectivity and applied application migrations                                                      |
 | Agent `/health/live`         | Process liveness, independent of Backend                                                                           |
-| Agent `/health/ready`        | Durable SQLite schema, logical capacity and physical storage headroom; Backend reachability is excluded            |
+| Agent `/health/ready`        | Durable Agent database schema, logical capacity and physical storage headroom; Backend reachability is excluded    |
 | Agent `/health/dependencies` | Development-only Backend HTTPS probe; 200/503 reflects connectivity                                                |
 | Agent `/health/diagnostics`  | Development-only admission state, real outstanding rows/bytes, storage/free-space measurements and selected limits |
 
-Both hosts use standard JSON console logging, W3C `Activity` trace propagation and correlated
-ProblemDetails. HTTP logging records method, status and duration with framework scopes; it excludes
+Both hosts default to Warning-level JSON console logging: warnings, errors and critical failures
+are shown; routine request, SQL and worker information is suppressed. W3C `Activity` trace
+propagation and correlated ProblemDetails remain enabled. If explicitly enabled at Information,
+HTTP logging records method, status and duration with framework scopes; it excludes
 query strings, bodies and credential headers. Unexpected-error logs record exception type and trace
 ID rather than private exception messages. Detailed Agent probes are absent in Production.
 
@@ -869,7 +895,7 @@ fault scenarios, since those scenarios interrupt shared SQL.
    inbox without reloading. Reuse the same fixture path/ID to get the original receipt; changed data
    under that ID returns 409.
 2. Stop only the local Backend (`docker compose stop backend`). Submit another source event: 202
-   acknowledges SQLite durability. Start Backend, then observe queue recovery and exactly one
+   acknowledges Agent database durability. Start Backend, then observe queue recovery and exactly one
    persisted event, with no volume reset.
 3. Set `AGENT_DELIVERY_TRANSPORT` to the other supported value (`Grpc` or `Rest`) in `.env`,
    recreate only Agent, and resend the saved identical source fixture. The original receipt/event

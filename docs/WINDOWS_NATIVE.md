@@ -1,61 +1,86 @@
 # Native Windows installation — without Docker or WSL
 
-Run Backend and Agent as ordinary .NET processes, Angular through its CLI, and SQL Server as a
-Windows service. Docker Desktop, WSL, Linux images, OpenSSL and Compose are not required for this
-path. This is a local development/demo installation under your Windows account.
+Run locally using the SQL Server already installed on this computer. Docker and WSL are unnecessary.
+Use regular PowerShell from the repository root unless stated otherwise.
 
-| Component                  | Native host                               | Local address / storage                                |
-| -------------------------- | ----------------------------------------- | ------------------------------------------------------ |
-| Backend and Identity       | .NET HTTPS launch profile                 | `https://localhost:5001`                               |
-| Durable ingestion Agent    | .NET HTTPS launch profile                 | `https://localhost:5002`                               |
-| Angular                    | Angular CLI HTTPS server                  | `https://localhost:4200`                               |
-| Business and identity data | SQL Server Windows service                | `tcp:localhost,14334`, database `FieldEventsNative`    |
-| Agent queue                | Embedded SQLite; no separate installation | `%LOCALAPPDATA%\Helmas\agent\field-events-agent.db`    |
-| Development settings       | .NET user secrets                         | Separate existing Backend/Agent `UserSecretsId` stores |
+| Component          | Address / storage                                 |
+| ------------------ | ------------------------------------------------- |
+| Backend / Identity | `https://localhost:5001`                          |
+| Agent              | `https://localhost:5003`                          |
+| Angular            | `https://localhost:4200`                          |
+| SQL database       | `FieldEventsNative` on your existing instance     |
+| Agent queue        | `FieldEventsAgentNative` on the same SQL instance |
 
-External reports still enter through Agent. Browser reads, authentication, commands and SignalR
-use Backend, following the [existing routing boundaries](../ARCHITECTURE.md#when-requests-use-the-agent-or-call-backend-directly).
-MQTT/AMQP listeners remain skeletons; offline business synchronization remains a future design.
+## 1. Check prerequisites
 
-## Install prerequisites
+- PowerShell 7.4+, Git and a browser.
+- [.NET SDK 10.0.404](../global.json), Node 24.21.0 and npm 11.
+- Existing SQL Server 2022 Database Engine with TCP enabled and a trusted server certificate.
+- A Windows or SQL login allowed to create/migrate `FieldEventsNative`, or a pre-provisioned database.
 
-- Windows with PowerShell 7.4 or later and Git.
-- .NET SDK **10.0.404**, as pinned by [global.json](../global.json).
-- Node **24.21.0**, with npm 11, as required by the repository.
-- **SQL Server 2022 Express (Database Engine, not LocalDB)** or SQL Server 2022 Developer for local
-  development. Use Microsoft's [SQL Server Windows installation guide](https://learn.microsoft.com/en-us/sql/database-engine/install-windows/install-sql-server).
-  Install Database Engine Services, choose Windows authentication and add your Windows account as
-  a SQL administrator for this local demo. Choose a dedicated instance such as `HELMAS`; an existing
-  instance can also be used if its owner permits the network/certificate configuration below.
-- SQL Server Configuration Manager and the Windows Certificates MMC snap-in for SQL TLS setup.
-  SSMS is useful for checking the database but is not required by the application.
-- Edge or another browser with trusted localhost HTTPS support.
+SQL connections require `Encrypt=True;TrustServerCertificate=False`.
+Agent's SQL login also needs `VIEW SERVER PERFORMANCE STATE` for its server-volume capacity check.
+Regular runs create a fresh SQL Agent queue; preserve/drain an existing SQLite queue before switching.
 
-Installing SQL Server and configuring its service/certificate requires Windows administrator
-rights. Run the application terminals as your regular Windows user. No repository command installs
-software, changes SQL services or modifies trust automatically.
+## 2. Select the existing SQL instance
 
-The connection validator requires `Encrypt=True;TrustServerCertificate=False`. Default LocalDB or
-an automatically generated, untrusted SQL certificate does not satisfy this installation procedure.
-Keep the current validation enabled; configure a verifiable SQL endpoint instead.
+List installed SQL services:
 
-## Configure native SQL Server once
+```powershell
+Get-Service -Name 'MSSQLSERVER', 'MSSQL$*' -ErrorAction SilentlyContinue |
+  Select-Object Name, DisplayName, Status
+```
 
-Use a certificate issued by your organization's trusted CA when available. It must cover the SQL
-machine name and `localhost`, allow Server Authentication, and give the SQL service access to its
-private key. Follow Microsoft's [SQL certificate requirements](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/certificate-requirements?view=sql-server-ver16)
-and [certificate configuration procedure](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption).
+1. Choose the running instance: `MSSQLSERVER` is default; `MSSQL$SQLEXPRESS` is named.
+2. Find its port in **SQL Server Configuration Manager → Protocols for your instance → TCP/IP →
+   IP Addresses → IPAll**. Keep the existing port.
+3. Enter the SQL hostname covered by its certificate and that port. Keep this terminal open for step 4.
 
-For a dedicated local demo instance, you can create an explicitly trusted self-signed certificate.
-Run this block once in **administrator PowerShell**, from the checkout root. It creates a separate
-SQL certificate; it does not replace existing application/Compose certificates.
+```powershell
+$sqlHost = Read-Host 'SQL hostname covered by its certificate (for example localhost or this computer DNS name)'
+$sqlPortText = Read-Host 'Existing SQL TCP port'
+$sqlPort = 0
+if ([string]::IsNullOrWhiteSpace($sqlHost) -or
+    ![int]::TryParse($sqlPortText, [ref]$sqlPort) -or $sqlPort -lt 1 -or $sqlPort -gt 65535) {
+  throw 'Supply the existing SQL hostname and a valid TCP port.'
+}
+Test-NetConnection -ComputerName $sqlHost -Port $sqlPort
+$nativeSqlConnection = [System.Data.Common.DbConnectionStringBuilder]::new()
+$nativeSqlConnection['Server'] = "tcp:$sqlHost,$sqlPort"
+$nativeSqlConnection['Database'] = 'FieldEventsNative'
+$nativeSqlConnection['Integrated Security'] = $true
+$nativeSqlConnection['Encrypt'] = $true
+$nativeSqlConnection['TrustServerCertificate'] = $false
+$nativeSqlConnection['Connect Timeout'] = 5
+```
+
+Confirm `TcpTestSucceeded: True`. Backend startup checks SQL authentication, TLS and schema.
+For an existing Helmas installation, retain its database and credentials.
+
+**SQL login alternative:** run this only when using SQL authentication instead of Windows authentication:
+
+```powershell
+$nativeSqlConnection.Remove('Integrated Security') | Out-Null
+$nativeSqlConnection['User ID'] = Read-Host 'Existing application SQL login'
+$nativeSqlConnection['Password'] = Read-Host 'SQL login password' -MaskInput
+```
+
+Keep the connection builder private and in this terminal until step 4 saves it.
+
+<details>
+<summary>Optional: SQL certificate setup when the existing certificate is untrusted</summary>
+
+For a shared instance, ask its administrator to configure TLS. For your own local demo instance,
+run this once in a separate **administrator PowerShell** at the repository root:
 
 ```powershell
 $sqlDnsName = [System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName
+$sqlCertificateHost = Read-Host 'SQL hostname chosen for the native connection'
+$sqlCertificateNames = @($sqlDnsName, $sqlCertificateHost, 'localhost') | Select-Object -Unique
 $sqlCertificate = New-SelfSignedCertificate `
   -Type SSLServerAuthentication `
   -Subject "CN=$sqlDnsName" `
-  -DnsName @($sqlDnsName, 'localhost') `
+  -DnsName $sqlCertificateNames `
   -CertStoreLocation Cert:\LocalMachine\My `
   -Provider 'Microsoft RSA SChannel Cryptographic Provider' `
   -KeySpec KeyExchange -KeyAlgorithm RSA -KeyLength 2048 `
@@ -67,40 +92,27 @@ Export-Certificate -Cert $sqlCertificate -FilePath certs/windows/sql-server.cer 
 $sqlCertificate | Select-Object Subject, Thumbprint, NotAfter
 ```
 
-Preserve the thumbprint for selecting the certificate. Do not create another certificate on routine
-startup. If DNS lookup fails, obtain the machine's correct DNS name from Windows/your administrator
-before creating it. SQL Server needs a legacy key-exchange provider; the default certificate
-provider is not a substitute for the explicit provider above.
-
-1. In `certlm.msc`, open **Personal → Certificates**, locate this certificate, then **All Tasks →
-   Manage Private Keys**. Grant **Read** to the SQL service account shown in SQL Server
-   Configuration Manager, such as `NT SERVICE\MSSQL$HELMAS` for the example named instance.
-2. In SQL Server Configuration Manager, open **SQL Server Network Configuration → Protocols for
-   HELMAS**. Enable **TCP/IP**. In TCP/IP properties, **IP Addresses → IPAll**, clear **TCP Dynamic
-   Ports** and set **TCP Port** to `14334`. This guide uses a fixed port, so SQL Browser is unnecessary.
-3. In the protocol properties, select the certificate on the **Certificate** tab and set **Force
-   Encryption** to **Yes**. Restart **only that SQL instance** to apply the changes. Do not change an
-   existing shared instance without its owner's agreement.
-4. Return to a regular PowerShell terminal as the Windows user who will run Backend. Trust the
-   public certificate for that user:
+1. In `certlm.msc` → **Personal → Certificates → Manage Private Keys**, grant **Read** to the
+   actual SQL service account, such as `NT SERVICE\MSSQLSERVER`.
+2. In SQL Server Configuration Manager, bind this certificate to your existing instance. Keep its
+   port and encryption policy. Restart only that instance to apply the certificate.
+3. Return to the regular terminal from step 2 and trust the public certificate:
 
 ```powershell
 Import-Certificate -FilePath certs/windows/sql-server.cer `
   -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
-Test-NetConnection localhost -Port 14334
+Test-NetConnection -ComputerName $sqlHost -Port $sqlPort
 ```
 
-For a CA-issued certificate, trust its issuing CA chain instead of importing the server leaf as a
-root. Certificate trust and Windows SQL permissions must apply to the actual account running
-Backend. Restrict SQL network access to the local machine; this demo needs no inbound firewall
-opening for other computers. If TCP is reachable but startup reports a certificate error, check the
-selected thumbprint, private-key permission, expiry and SAN before proceeding.
+Keep this certificate and its explicit key provider on later runs. For CA-issued certificates,
+trust the CA chain instead. See Microsoft's [SQL TLS setup](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption)
+and [certificate requirements](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/certificate-requirements?view=sql-server-ver16).
 
-## Prepare application HTTPS
+</details>
 
-Run the remaining commands from the repository root as your **regular Windows user**. Create/trust
-the SDK's localhost certificate, then export a separate PEM pair for Angular using the supported
-[dotnet dev-certs commands](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-dev-certs).
+## 3. Restore packages and prepare HTTPS
+
+Run in the regular terminal. Accept the SDK certificate trust dialog:
 
 ```powershell
 dotnet --version
@@ -121,22 +133,13 @@ if (!(Test-Path certs/windows/https.pem) -or !(Test-Path certs/windows/https.key
 }
 ```
 
-Accept the Windows trust dialog. The PEM private key is unencrypted for Angular CLI use; the
-directory is Git-ignored and restricted to your user and SYSTEM. Preserve it between runs. Rotate
-expired certificates explicitly and re-export the pair together after checking existing files.
-The native SQL certificate and the ASP.NET HTTPS certificate have different requirements and roles.
+Keep the restricted `certs/windows` folder and PEM pair for later runs.
 
-## Configure the demo once with user secrets
+## 4. Save local settings once
 
-Both .NET projects already declare `UserSecretsId`; do not run `user-secrets init`. The following
-uses the framework's [JSON input support](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-10.0#json-structure-flattening-in-visual-studio)
-to store settings outside the checkout. User secrets are local development storage, not an encrypted
-production vault. Native processes do **not** load Compose's `.env` automatically.
-
-Use this block for a **new native demo installation**. On an existing installation, preserve the
-stored account passwords and Agent secret; seeding does not rotate them. Prompted values do not
-become literal command-history entries. Use distinct strong account passwords satisfying Identity's
-password policy (at least six characters with upper/lowercase, a digit and a symbol).
+Run in the same regular terminal as step 2. Use distinct strong passwords and save the source key
+in your password manager before entering it. Existing installations should preserve their credentials.
+Both projects already have user-secret stores; native runs do not load Compose's `.env`.
 
 ```powershell
 $dispatcherPassword = Read-Host 'Dispatcher password' -MaskInput
@@ -147,12 +150,12 @@ $sourceApiKey = Read-Host 'Source API key (long random value)' -MaskInput
 $sourceKeyHash = [Convert]::ToHexString(
   [System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($sourceApiKey))
 ).ToLowerInvariant()
-$agentDirectory = Join-Path $env:LOCALAPPDATA 'Helmas/agent'
-New-Item -ItemType Directory -Path $agentDirectory -Force | Out-Null
-$agentDatabase = Join-Path $agentDirectory 'field-events-agent.db'
+$agentSqlConnection = [System.Data.Common.DbConnectionStringBuilder]::new()
+$agentSqlConnection.set_ConnectionString($nativeSqlConnection.ConnectionString)
+$agentSqlConnection['Database'] = 'FieldEventsAgentNative'
 
 $backendSettings = @{
-  'Backend:SqlConnectionString' = 'Server=tcp:localhost,14334;Database=FieldEventsNative;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;Connect Timeout=5'
+  'Backend:SqlConnectionString' = $nativeSqlConnection.ConnectionString
   'Backend:AllowedOrigins:0' = 'https://localhost:4200'
   'Database:ApplyMigrationsOnStartup' = 'true'
   'Authentication:Issuer' = 'https://localhost:5001/'
@@ -178,7 +181,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Backend user-secrets configuration failed.' }
 
 $agentSettings = @{
   'Database:ApplyMigrationsOnStartup' = 'true'
-  'ConnectionStrings:AgentDatabase' = "Data Source=$agentDatabase;Pooling=False;Default Timeout=5"
+  'AgentDatabase:Provider' = '1'
+  'ConnectionStrings:AgentDatabase' = $agentSqlConnection.ConnectionString
   'Delivery:BackendUrl' = 'https://localhost:5001'
   'Delivery:Transport' = 'Grpc'
   'MachineAuthentication:Issuer' = 'https://localhost:5001/'
@@ -190,26 +194,15 @@ $agentSettings = @{
 $agentSettings | ConvertTo-Json | dotnet user-secrets set --project server/FieldEventManagement.Agent
 if ($LASTEXITCODE -ne 0) { throw 'Agent user-secrets configuration failed.' }
 Remove-Variable backendSettings, agentSettings, dispatcherPassword, technicianPassword,
-  secondTechnicianPassword, agentClientSecret, sourceApiKey, sourceKeyHash
+  secondTechnicianPassword, agentClientSecret, sourceApiKey, sourceKeyHash, nativeSqlConnection
 ```
 
-Save the original source key in your password manager; Agent stores only its SHA-256 digest.
-The raw source key is supplied to the source-event caller when needed. No `sa` login or SQL password
-is needed with Windows authentication. Backend applies the checked-in migrations and creates the
-dedicated database on first start, so this local development account needs database creation rights.
-For an existing restricted SQL account, have an administrator provision/migrate the database first.
+Backend creates/migrates the dedicated database on first start. Agent stores only the source-key hash.
+Environment variables override these settings; clear conflicting container settings from your terminals.
 
-Environment variables override user secrets. In particular, inherited Compose/container Kestrel
-paths, `Backend__SqlConnectionString`, authentication settings or Agent credentials can override this
-configuration. Use clean terminals and remove conflicting overrides deliberately. These project
-user-secret stores are shared with other native runs under your Windows account; they are not a
-new isolated profile or a replacement for production deployment secrets.
+## 5. Start the application
 
-## Start and verify
-
-Keep the native SQL service running. Open three regular PowerShell terminals in the checkout.
-The checked-in `https` launch profiles select Development and the ports below; Kestrel discovers
-the trusted SDK development certificate automatically.
+Keep SQL running. Open three regular terminals at the repository root:
 
 **Terminal 1 — Backend / Identity:**
 
@@ -217,8 +210,7 @@ the trusted SDK development certificate automatically.
 dotnet run --project server/FieldEventManagement.Backend --launch-profile https
 ```
 
-Wait for startup, migrations and demo seeding to finish. Backend startup fails if SQL, schema,
-certificate validation or required seed configuration is unavailable.
+Wait for migrations and demo seeding to finish.
 
 **Terminal 2 — Agent:**
 
@@ -234,36 +226,43 @@ npm exec -- ng serve --host localhost --port 4200 --ssl `
   --ssl-cert ../certs/windows/https.pem --ssl-key ../certs/windows/https.key
 ```
 
-Open **https://localhost:4200** and sign in with one of the configured demo accounts. Use localhost
-consistently for same-site cookies, CORS and OIDC redirects. Check readiness from another terminal:
+## 6. Verify and sign in
+
+Check health from another terminal:
 
 ```powershell
 Invoke-RestMethod https://localhost:5001/health/ready
-Invoke-RestMethod https://localhost:5002/health/ready
-Invoke-RestMethod https://localhost:5002/health/dependencies
+Invoke-RestMethod https://localhost:5003/health/ready
+Invoke-RestMethod https://localhost:5003/health/dependencies
 ```
 
-Agent readiness means durable intake is available; its separate dependency check verifies Backend
-connectivity. To exercise report admission and subsequent forwarding, run this from repository root:
+Open **https://localhost:4200** and sign in with a configured demo account. Keep `localhost` in all
+browser URLs. Agent readiness checks intake; `/health/dependencies` checks Backend connectivity.
+
+<details>
+<summary>Optional: submit a test event</summary>
+
+Run from the repository root:
 
 ```powershell
 $env:DEMO_SOURCE_API_KEY = Read-Host 'Original source API key' -MaskInput
 New-Item -ItemType Directory -Path artifacts/native-windows -Force | Out-Null
 $externalEventId = 'native-' + [Guid]::NewGuid().ToString('N')
 $payloadPath = Join-Path 'artifacts/native-windows' ($externalEventId + '.json')
-./scripts/Send-SourceEvent.ps1 -AgentUrl https://localhost:5002 `
+./scripts/Send-SourceEvent.ps1 -AgentUrl https://localhost:5003 `
   -ExternalEventId $externalEventId -PayloadPath $payloadPath
 Remove-Item Env:DEMO_SOURCE_API_KEY
 ```
 
-The source receipt confirms Agent admission. Confirm the new event appears for the dispatcher to
-verify Backend persistence and delivery. Reuse both the external ID and the saved payload when
-demonstrating duplicate submission; changing payload values tests a conflict instead.
+Confirm the event appears for the dispatcher. For a duplicate test, reuse its external ID and saved
+payload unchanged.
 
-## Service worker and Web Push
+</details>
 
-The development client above deliberately disables the service worker. To use its production
-configuration locally, stop only Angular and run:
+<details>
+<summary>Optional: service worker and Web Push</summary>
+
+Stop Angular, then serve its production configuration:
 
 ```powershell
 cd client
@@ -271,34 +270,37 @@ npm exec -- ng serve --configuration production --host localhost --port 4200 --s
   --ssl-cert ../certs/windows/https.pem --ssl-key ../certs/windows/https.key
 ```
 
-Angular documents [production-configuration serving for local service-worker checks](https://angular.dev/ecosystem/service-workers/getting-started#service-worker-in-action-a-tour).
-This still uses the CLI development server; it is not a Windows production hosting/service setup.
-Configure Backend's existing `Push:Enabled`, `Push:Subject`, `Push:PublicKey` and `Push:PrivateKey`
-through user secrets, using the persistent VAPID keys and procedure in the
-[push guide](../APPLICATION_SETUP.md#browser-push-and-presence). Restart Backend after changing its settings.
-Grant notification permission using the application's enable button. Internet access to the browser's
-push provider and Windows/browser notification settings still apply. Closing every browser process
-does not become a verified delivery scenario by selecting this installation mode.
+Set Backend's `Push:Enabled`, `Push:Subject`, `Push:PublicKey` and `Push:PrivateKey` using the
+[push guide](../APPLICATION_SETUP.md#browser-push-and-presence), then restart Backend and enable
+notifications in the browser. Internet access to its push provider is required. Delivery with every
+browser process closed remains unverified. This CLI server is for local checks, not production hosting.
+
+</details>
 
 ## Stop, restart and troubleshoot
 
-- Press **Ctrl+C** in Angular, Agent and Backend terminals. Restart them with the same commands;
-  leave SQL running unless you intend to stop the dedicated SQL instance in Configuration Manager.
-- Retain the SQL database, SQLite database/WAL files, user secrets, certificates, Data Protection
-  keys and development identity certificates. Do not delete storage or regenerate keys to handle
-  a startup failure. Container volumes and the native database/queue are separate stores; this
-  procedure does not migrate data between them.
-- If a port is occupied, identify its existing owner before starting another service. Changing the
-  Angular port requires matching Backend CORS, Authentication SPA origin, and Demo redirect/logout
-  URLs. Changing Backend's port also requires matching both Angular environments and Agent issuer/
-  delivery settings; follow the [native configuration guide](../APPLICATION_SETUP.md#native-development).
-- For SQL certificate failures, fix SQL certificate selection/trust/name/permissions. For HTTPS
-  failures, check `dotnet dev-certs https --check --trust` and the exported PEM pair. Do not disable
-  certificate validation or use `TrustServerCertificate=True` as a workaround.
-- An Agent authentication failure after SQL recreation usually means missing seed records or a
-  mismatch between the seeded Agent secret and `MachineAuthentication:ClientSecret`. Preserve
-  existing credentials and inspect the reported startup error.
-- API regeneration currently uses Docker via `compose.openapi.yaml`; the checked-in generated SDK
-  is sufficient to build/run this native installation. MQTT/AMQP brokers are not required. Automated
-  Windows service/IIS installation and unattended production deployment are outside this local run
-  procedure.
+- **Stop/restart:** Ctrl+C in the three application terminals; reuse step 5. Leave SQL running.
+- **Keep data:** preserve both SQL databases, any old SQLite/WAL files, credentials, certificates and identity/Data
+  Protection keys. Container data is separate; this procedure does not migrate it.
+- **SQL/TLS error:** check the selected certificate, hostname, expiry and service-key access. Keep
+  `TrustServerCertificate=False`.
+- **HTTPS error:** run `dotnet dev-certs https --check --trust`; check the PEM/key pair.
+- **Agent authentication error:** match the seeded client ID/secret to `MachineAuthentication`.
+- **Port conflict:** use the [native configuration guide](../APPLICATION_SETUP.md#native-development)
+  to update matching origins, issuer, redirects and client URLs together.
+
+## Standalone POC alternative
+
+For a presentation without SQL Server, use the [standalone ZIP instructions](../scripts/windows-standalone/WINDOWS_START.md).
+Build it with `powershell.exe -ExecutionPolicy RemoteSigned -File scripts/Build-Standalone.ps1`.
+Extract the ZIP and run `Start.cmd`. Backend and Agent create separate SQLite databases in `data`.
+This POC uses ports 5501/5502; the SQL Server setup above and Docker defaults stay unchanged.
+
+## Runtime limits
+
+- The native development setup above uses SQL Server.
+- Identity is included. MQTT/AMQP and cache servers are unnecessary.
+- The checked-in Angular SDK builds without Docker; regenerating it currently uses Docker.
+- [.NET self-contained publishing](https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview)
+  can bundle the runtime. Node is needed to build Angular, not to serve its built files.
+- The standalone ZIP bundles .NET and Angular, hosted by Backend. Windows service registration is not included.

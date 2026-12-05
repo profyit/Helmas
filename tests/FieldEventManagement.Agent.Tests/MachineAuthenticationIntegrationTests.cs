@@ -118,6 +118,7 @@ public sealed class MachineAuthenticationIntegrationTests
                 ["MachineAuthentication:Issuer"] = Required("MachineAuthentication__Issuer"),
                 ["MachineAuthentication:ClientId"] = Required("MachineAuthentication__ClientId"),
                 ["MachineAuthentication:ClientSecret"] = invalidSecret ? "incorrect-integration-secret" : Required("MachineAuthentication__ClientSecret"),
+                ["AgentDatabase:Provider"] = "2",
                 ["ConnectionStrings:AgentDatabase"] = $"Data Source={databasePath};Pooling=False",
                 ["Database:ApplyMigrationsOnStartup"] = "true"
             }));

@@ -1,27 +1,30 @@
+using System.Diagnostics;
 using FieldEventManagement.Backend.Domain.Events;
+using FieldEventManagement.Backend.Infrastructure;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace FieldEventManagement.Backend.Features.Workflow;
 
-public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvider clock)
+public sealed partial class EventCommandService(IServiceScopeFactory scopes, TimeProvider clock, ILogger<EventCommandService> logger)
 {
     /// <summary>Executes or replays an actor-scoped operation, preserving generated identities across SQL retries.</summary>
     public async Task<CommandResult> ExecuteAsync(CommandRequest request, CancellationToken cancellationToken)
     {
+        using var activity = TelemetryRegistration.Activities.StartActivity("workflow.command");
+        activity?.SetTag("workflow.command_kind", request.Command.Kind.ToString());
         var validation = await new EventCommandValidator().ValidateAsync(request.Command, cancellationToken);
-        if (!validation.IsValid) return new(CommandDisposition.Invalid, Error: "Invalid command fields or concurrency token.");
+        if (!validation.IsValid) return Record(request, new(CommandDisposition.Invalid, Error: "Invalid command fields or concurrency token."), activity);
         await using var initial = scopes.CreateAsyncScope();
         var database = initial.ServiceProvider.GetRequiredService<AppDbContext>();
         var ids = new CommandIdentifiers(clock);
         var strategy = database.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        var result = await strategy.ExecuteAsync(async () =>
         {
             try { return await AttemptAsync(request, ids, cancellationToken); }
             catch (Exception exception) when (exception is DbUpdateConcurrencyException
-                || exception is DbUpdateException { InnerException: SqlException { Number: DuplicateIndex or DuplicateKey } })
+                || exception is DbUpdateException update && BackendStorage.IsUniqueViolation(update))
             {
                 await using var resolution = scopes.CreateAsyncScope();
                 var clean = resolution.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -32,7 +35,21 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
             catch (WorkflowConflictException)
             { return new(CommandDisposition.Conflict, Error: "The action is not valid for the current event or request. Refresh before retrying."); }
         });
+        return Record(request, result, activity);
     }
+
+    private CommandResult Record(CommandRequest request, CommandResult result, Activity? activity)
+    {
+        activity?.SetTag("workflow.disposition", result.Disposition.ToString());
+        TelemetryRegistration.WorkflowCommands.Add(1,
+            new("command_kind", request.Command.Kind.ToString()), new("disposition", result.Disposition.ToString()));
+        if (result.Disposition == CommandDisposition.Conflict)
+            LogCommandConflict(logger, request.Command.Kind, request.EventId, result.Error);
+        return result;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Workflow command {CommandKind} conflicted for event {EventId}: {Error}")]
+    private static partial void LogCommandConflict(ILogger logger, EventCommandKind commandKind, Guid eventId, string? error);
 
     /// <summary>Commits domain changes, history, notifications, outbox work and the replay receipt in one transaction.</summary>
     private async Task<CommandResult> AttemptAsync(CommandRequest request, CommandIdentifiers ids, CancellationToken cancellationToken)
@@ -126,6 +143,4 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         database.AssignmentRequests.AnyAsync(request => request.Id == requestId && request.TechnicianId == context.Request.Actor.UserId
             && request.EventId == context.Value.Id, cancellationToken);
     private static CommandResult Completed(CommandReceipt receipt) => new(CommandDisposition.Completed, new(receipt.TargetId, receipt.ResultId, receipt.ResultCode));
-    private const int DuplicateIndex = 2601;
-    private const int DuplicateKey = 2627;
 }

@@ -1,4 +1,5 @@
 using FieldEventManagement.Backend.Infrastructure;
+using FieldEventManagement.Backend.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -19,17 +20,23 @@ public sealed partial class PushDeliveryWorker(IServiceScopeFactory scopes, IOpt
                 var store = scope.ServiceProvider.GetRequiredService<PushDeliveryStore>();
                 var row = await store.ClaimAsync(stoppingToken);
                 if (row is null) { await Task.Delay(options.Value.ScanInterval, clock, stoppingToken); continue; }
+                using var activity = TelemetryRegistration.Activities.StartActivity("push.delivery");
+                var started = clock.GetTimestamp();
                 PushSendResult result;
                 try { result = await scope.ServiceProvider.GetRequiredService<PushDelivery>().SendAsync(row, stoppingToken); }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
                 catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException)
                 { result = new(PushOutcome.Retry, "transport-failed"); }
                 catch (System.Security.Cryptography.CryptographicException) { result = new(PushOutcome.Rejected, "invalid-protected-subscription"); }
+                var outcomeTag = new KeyValuePair<string, object?>("outcome", result.Outcome.ToString());
+                TelemetryRegistration.PushDeliveries.Add(1, outcomeTag);
+                TelemetryRegistration.PushDeliveryDuration.Record(clock.GetElapsedTime(started).TotalSeconds, outcomeTag);
+                activity?.SetTag("push.outcome", result.Outcome.ToString());
                 var recorded = await store.CompleteAsync(row, result, stoppingToken);
                 LogResult(logger, row.Id, result.Outcome, recorded);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception exception) when (exception is SqlException or DbUpdateException or RetryLimitExceededException)
+            catch (Exception exception) when (BackendStorage.IsUnavailable(exception))
             { LogStoreFailure(logger, exception.GetType().Name); await Task.Delay(options.Value.ScanInterval, clock, stoppingToken); }
         }
     }

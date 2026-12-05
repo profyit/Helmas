@@ -74,7 +74,7 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
                 return new EnrollmentResult(EnrollmentOutcome.Enrolled, new(row.Id, row.DeviceId, row.EndpointHash, true));
             });
         }
-        catch (DbUpdateException exception) when (exception.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (BackendStorage.IsUniqueViolation(exception))
         { return new(EnrollmentOutcome.Conflict); }
     }
 

@@ -69,7 +69,7 @@
 <text x="70" y="1519" font-size="21" fill="#334155" font-weight="400">Live hints refresh authorized snapshots; they do not confirm an uncertain command.</text>
 <rect x="48" y="1590" width="1104" height="230" rx="16" fill="#f8fafc" stroke="#dbe3ee"/>
 <text x="70" y="1626" font-size="21" fill="#0f172a" font-weight="700">BOUNDARIES AND VERIFICATION</text>
-<text x="70" y="1662" font-size="21" fill="#334155" font-weight="400">Agent: .NET + EF Core SQLite 10.0.15; external-report ingestion only.</text>
+<text x="70" y="1662" font-size="21" fill="#334155" font-weight="400">Agent: .NET + EF Core queue 10.0.15; external-report ingestion only.</text>
 <text x="70" y="1691" font-size="21" fill="#334155" font-weight="400">Technician commands and offline replay go directly to Backend, never through Agent.</text>
 <text x="70" y="1720" font-size="21" fill="#334155" font-weight="400">No Dexie / idb dependency is installed; no offline coordination package is selected.</text>
 <text x="70" y="1749" font-size="21" fill="#334155" font-weight="400">Vitest 5.1.2 / Playwright 1.65.1 / xUnit 2.9.3 are existing test tools.</text>

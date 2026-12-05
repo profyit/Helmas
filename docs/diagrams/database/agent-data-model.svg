@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="820" height="1262" viewBox="0 0 820 1262" role="img" aria-labelledby="title description">
 <title id="title">Agent queue and receipt schema</title>
-<desc id="description">SQLITE OWNERSHIP. A durable receipt preserves source identity even when a delivered payload is cleaned up. SourceId and ExternalEventId define admission identity. Queued work carries the payload, retry schedule, lease and concurrency token. SQL Server business entities are intentionally outside this local database.</desc>
+<desc id="description">QUEUE DB OWNERSHIP. A durable receipt preserves source identity even when a delivered payload is cleaned up. SourceId and ExternalEventId define admission identity. Queued work carries the payload, retry schedule, lease and concurrency token. SQL Server business entities are intentionally outside this local database.</desc>
 <g font-family="Segoe UI, Arial, sans-serif">
 <rect width="820" height="1262" rx="24" fill="#f1f5f9"/>
 <rect x="16" y="16" width="788" height="1230" rx="20" fill="#ffffff" stroke="#dbe3ee"/>
 <path d="M40 18 H780" stroke="#0f766e" stroke-width="4"/>
 <text x="48" y="53" fill="#0f766e" font-size="13" font-weight="700" letter-spacing="1.8">FIELD EVENT MANAGEMENT / 14</text>
-<text x="772" y="53" text-anchor="end" fill="#64748b" font-size="12" font-weight="700" letter-spacing="0.6">SQLITE OWNERSHIP</text>
+<text x="772" y="53" text-anchor="end" fill="#64748b" font-size="12" font-weight="700" letter-spacing="0.6">QUEUE DB OWNERSHIP</text>
 <text x="48" y="104" fill="#0f172a" font-size="32" font-weight="650"><tspan x="48" dy="0">Agent queue and receipt schema</tspan></text>
 <text x="48" y="140" fill="#475569" font-size="18" font-weight="400"><tspan x="48" dy="0">A durable receipt preserves source identity even when a delivered payload is</tspan><tspan x="48" dy="28">cleaned up.</tspan></text>
 <rect x="32" y="208" width="756" height="840" rx="16" fill="#f8fafc" stroke="#e2e8f0"/>

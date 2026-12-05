@@ -1,5 +1,6 @@
 using FieldEventManagement.Agent.Configuration;
 using FieldEventManagement.Agent.Delivery;
+using FieldEventManagement.Agent.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -11,7 +12,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
     public async Task<List<QueuedEvent>> ClaimAsync(string owner, int count, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await AgentStorage.BeginWriteAsync(database, cancellationToken);
         var rows = await database.QueuedEvents.Where(value =>
             value.Status == QueueStatus.Pending && value.NextAttemptAtUtc <= now
             || value.Status == QueueStatus.Processing && value.LeaseExpiresAtUtc <= now)
@@ -26,6 +27,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
                 row.LeaseExpiresAtUtc = null;
                 row.LastErrorCode = "attempts-exhausted";
                 Audit(row, QueueAuditAction.DeadLettered, owner, now);
+                TelemetryRegistration.QueueDeadLetters.Add(1);
                 continue;
             }
             row.Status = QueueStatus.Processing;
@@ -44,7 +46,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
     public async Task<bool> CompleteAsync(Guid id, string owner, DeliveryResult result, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await AgentStorage.BeginWriteAsync(database, cancellationToken);
         var row = await database.QueuedEvents.SingleOrDefaultAsync(value => value.MessageId == id
             && value.Status == QueueStatus.Processing && value.LeaseOwner == owner && value.LeaseExpiresAtUtc > now, cancellationToken);
         if (row is null) return false;
@@ -63,6 +65,7 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
     private void ApplyResult(QueuedEvent row, DeliveryResult result, DateTimeOffset now)
     {
         row.Status = CompletionStatus(result.Disposition, row.Attempts);
+        if (row.Status == QueueStatus.DeadLetter) TelemetryRegistration.QueueDeadLetters.Add(1);
         row.LastErrorCode = result.ErrorCode;
         row.LeaseOwner = null;
         row.LeaseExpiresAtUtc = null;

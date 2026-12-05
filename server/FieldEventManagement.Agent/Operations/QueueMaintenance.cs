@@ -12,7 +12,7 @@ public sealed class QueueMaintenance(AgentDbContext database, QueueWakeup wakeup
 
     public async Task<bool> ReplayAsync(Guid id, string actor, CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await AgentStorage.BeginWriteAsync(database, cancellationToken);
         var row = await database.QueuedEvents.SingleOrDefaultAsync(value => value.MessageId == id && value.Status == QueueStatus.DeadLetter, cancellationToken);
         if (row is null) return false;
         database.QueueAudits.Add(new()
@@ -38,8 +38,11 @@ public sealed class QueueMaintenance(AgentDbContext database, QueueWakeup wakeup
     {
         var threshold = clock.GetUtcNow() - options.Value.DeliveredPayloadRetention;
         // Receipts and audit history are independent of payload rows and survive cleanup.
-        return await database.QueuedEvents.Where(value => value.Status == QueueStatus.Delivered && value.DeliveredAtUtc < threshold)
+        await using var transaction = await AgentStorage.BeginWriteAsync(database, cancellationToken);
+        var deleted = await database.QueuedEvents.Where(value => value.Status == QueueStatus.Delivered && value.DeliveredAtUtc < threshold)
             .OrderBy(value => value.DeliveredAtUtc).ThenBy(value => value.MessageId).Take(CleanupBatchSize)
             .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return deleted;
     }
 }

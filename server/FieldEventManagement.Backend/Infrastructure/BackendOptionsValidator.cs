@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Backend.Infrastructure;
@@ -12,9 +13,22 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
             failures.Add("Backend:SqlRetryCount cannot be negative.");
         if (options.InitializationTimeout <= TimeSpan.Zero || options.InitializationTimeout.TotalMilliseconds > uint.MaxValue - 1)
             failures.Add("Backend:InitializationTimeout must be positive and fit the cancellation timer range.");
-        ValidateSqlConnection(options.SqlConnectionString, failures);
+        if (!Enum.IsDefined(options.DatabaseProvider)) failures.Add("Backend:DatabaseProvider is invalid.");
+        else if (options.DatabaseProvider == BackendDatabaseProvider.SqlServer) ValidateSqlConnection(options.SqlConnectionString, failures);
+        else ValidateSqliteConnection(options.SqliteConnectionString, failures);
         ValidateOrigins(options.AllowedOrigins, failures);
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateSqliteConnection(string value, List<string> failures)
+    {
+        try
+        {
+            var connection = new SqliteConnectionStringBuilder(value);
+            if (string.IsNullOrWhiteSpace(connection.DataSource) || connection.DataSource == ":memory:" || connection.Mode == SqliteOpenMode.Memory)
+                failures.Add("Backend:SqliteConnectionString must target a durable SQLite file.");
+        }
+        catch (ArgumentException) { failures.Add("Backend:SqliteConnectionString is invalid."); }
     }
 
     private static void ValidateSqlConnection(string connectionString, List<string> failures)

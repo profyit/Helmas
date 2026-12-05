@@ -35,7 +35,7 @@ marks server components, and violet marks version pins and tooling.
   ESLint, Prettier, Vitest, Playwright).
 - **ASP.NET Core server — Backend and Agent** (bottom). Carter modules and FluentValidation guard
   the admission boundaries; OpenIddict plus Identity issue and validate tokens for both human
-  sign-in and the Agent's machine credentials; EF Core owns SQL Server truth and the Agent's SQLite
+  sign-in and the Agent's machine credentials; EF Core owns SQL Server truth and the Agent's SQL Server
   queue; Stateless defines the event lifecycle; and the transport box covers gRPC ingestion, the
   SignalR hub and the Web Push sender. The violet box is the server test stack (xUnit,
   Mvc.Testing, ReportGenerator).
@@ -76,7 +76,7 @@ flowchart TB
     subgraph server["ASP.NET Core server — Backend and Agent"]
         sendpoints["Carter modules,<br/>FluentValidation boundaries"]
         sauth["OpenIddict and Identity:<br/>human and machine"]
-        spersist["EF Core: SQL Server truth,<br/>SQLite queue"]
+        spersist["EF Core: SQL Server truth,<br/>Agent queue"]
         sflow["Stateless event lifecycle"]
         stransport["gRPC ingestion, SignalR hub,<br/>Web Push sender"]
         stest["xUnit, Mvc.Testing,<br/>ReportGenerator"]
@@ -139,11 +139,11 @@ the solutions below are grouped by the responsibility they serve.
 
 ### Persistence
 
-| Solution                          | How it is used here                                                                                                                                                 | Why it is used                                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Entity Framework Core (SqlServer) | [AppDbContext.cs](../server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), migrations applied on startup, SQL Server as the system of record            | Migrations, concurrency and query mapping for the relational domain model without hand-written SQL                                     |
-| Entity Framework Core (Sqlite)    | The Agent's durable intake queue ([DurableQueueRegistration.cs](../server/FieldEventManagement.Agent/Configuration/DurableQueueRegistration.cs)) and test databases | Gives the Agent a file-based durable store with no server dependency, so intake keeps working independently of SQL Server availability |
-| Entity Framework Core (Design)    | Migration scaffolding only (`PrivateAssets="all"`)                                                                                                                  | Developer-time tooling that must not become a runtime dependency of the published applications                                         |
+| Solution                          | How it is used here                                                                                                                                               | Why it is used                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Entity Framework Core (SqlServer) | [AppDbContext.cs](../server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), migrations applied on startup, SQL Server as the system of record          | Migrations, concurrency and query mapping for the relational domain model without hand-written SQL |
+| Entity Framework Core (Sqlite)    | The standalone POC Agent queue ([DurableQueueRegistration.cs](../server/FieldEventManagement.Agent/Configuration/DurableQueueRegistration.cs)) and test databases | Gives the standalone POC a file-based queue with no SQL Server dependency                          |
+| Entity Framework Core (Design)    | Migration scaffolding only (`PrivateAssets="all"`)                                                                                                                | Developer-time tooling that must not become a runtime dependency of the published applications     |
 
 ### Workflow
 

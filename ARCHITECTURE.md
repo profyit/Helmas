@@ -12,16 +12,23 @@ belong to the [application setup guide](APPLICATION_SETUP.md).
 
 | Component                 | Responsibility                                                  | Durable state                                          |
 | ------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| **Agent — .NET 10**       | Authenticate sources; accept and deliver reports reliably       | SQLite queue and acceptance receipts                   |
+| **Agent — .NET 10**       | Authenticate sources; accept and deliver reports reliably       | Agent database queue and acceptance receipts           |
 | **Backend — .NET 10**     | Identity, authorization, workflows and notifications            | SQL Server business, identity and delivery records     |
 | **Angular 22 client**     | Role workspaces, account screens, inbox and browser integration | Non-sensitive theme preference and versioned app shell |
 | **Nginx static host**     | Serve the independent Angular build over HTTPS                  | Static build artifacts                                 |
 | **Browser push provider** | Carry encrypted Web Push messages                               | Provider-managed infrastructure                        |
 
 The Backend is a single-instance modular monolith organized by vertical slices. The independently
-deployable Agent continues durable intake during Backend outages. SQL Server is business truth;
-SQLite is the local intake/delivery ledger. Angular holds authorized snapshots without a local
+deployable Agent continues durable intake during Backend process outages while its SQL database is
+available. SQL Server is business truth; a separate Agent database is the intake/delivery ledger.
+Angular holds authorized snapshots without a local
 authoritative business store.
+
+The Windows standalone presentation package is an isolated POC alternative: Backend uses
+`SqliteAppDbContext` and separate SQLite migrations, and serves the compiled Angular client.
+Agent also selects its own SQLite queue in this POC. Files live in the extracted package's `data` directory;
+SQL Server remains the default for native development and Docker. The diagrams below describe
+that default deployment. See [standalone instructions](scripts/windows-standalone/WINDOWS_START.md).
 
 Diagrams below use [standalone SVG illustrations](docs/diagrams/DIAGRAM_LIBRARY.md) with titles
 and reading guides. Open an illustration for its full-size view; expand **View editable Mermaid
@@ -60,7 +67,7 @@ source** to inspect or edit the underlying diagram.
 flowchart LR
     Source[External system or report]
     Agent[Agent: authenticated intake]
-    Queue[(SQLite queue)]
+    Queue[(Agent database queue)]
     Backend[Backend: business and identity API]
     SQL[(SQL Server)]
     Browser[Angular in browser]
@@ -104,7 +111,7 @@ authentication, business queries, workflow commands and live updates.
 | Assign/reassign, change status, add comments or request assignment | Angular → **Backend**                          |
 | Receive live updates                                               | **Backend** → Angular through SignalR          |
 
-The Agent owns source authentication, durable intake and reliable forwarding. Its SQLite queue
+The Agent owns source authentication, durable intake and reliable forwarding. Its Agent database queue
 allows external reporting to continue during a Backend outage, within local storage and capacity
 limits. Source acceptance confirms that local commit; subsequent delivery to Backend is separate.
 
@@ -123,7 +130,7 @@ does not have.
 
 | Acknowledgement           | Guarantee                                                | Boundary                                  |
 | ------------------------- | -------------------------------------------------------- | ----------------------------------------- |
-| Agent `202 Accepted`      | Payload and receipt committed to SQLite                  | Does not mean Backend ingestion           |
+| Agent `202 Accepted`      | Payload and receipt committed to Agent database          | Does not mean Backend ingestion           |
 | Backend ingestion receipt | Event, audit, inbox and outbox committed to SQL Server   | Does not mean browser receipt             |
 | Notification ACK          | An authenticated client merged the notice into its inbox | Does not mean human reading or OS display |
 
@@ -151,7 +158,7 @@ flowchart TB
         API[Backend service: backend:5001]
         Gateway[Agent service]
         DB[(SQL Server)]
-        Local[(Persistent SQLite)]
+        Local[(Persistent Agent database)]
     end
     Client -->|Static assets| Browser
     Browser -->|Direct REST, OIDC and SignalR| PublicAPI
@@ -229,7 +236,7 @@ versions belong to package metadata, lock files and the
 | Resource               | Purpose                                               | Persistence requirement                  |
 | ---------------------- | ----------------------------------------------------- | ---------------------------------------- |
 | SQL Server data        | Business, identity, receipts, inbox and delivery work | Preserve authoritative state             |
-| Agent SQLite           | Accepted work and replay protection                   | Preserve payloads and receipt tombstones |
+| Agent SQL database     | Accepted work and replay protection                   | Preserve payloads and receipt tombstones |
 | OpenIddict credentials | Token signing and protocol encryption                 | Preserve identity continuity             |
 | Data Protection keys   | Cookie and stored push-capability protection          | Keep protected values readable           |
 | VAPID key pair         | Application identity for push                         | Preserve subscription compatibility      |
@@ -373,7 +380,7 @@ conceptual comparisons, without prototype or benchmark claims.
 
 | Architecture                                                                                           | Durable acceptance boundary      | Retry owner                       | Decision                                                 |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------- | --------------------------------- | -------------------------------------------------------- |
-| [A. Store and forward](#alternative-a-independent-agent-with-local-durable-queue)                      | Agent's local SQLite commit      | Agent worker                      | Selected and implemented                                 |
+| [A. Store and forward](#alternative-a-independent-agent-with-local-durable-queue)                      | Agent database commit            | Agent worker                      | Selected and implemented                                 |
 | [B. Synchronous relay](#alternative-b-synchronous-agent-without-local-storage)                         | Backend SQL commit               | External source during outages    | Rejected for outage intake                               |
 | [C. Broker and separate consumers](#alternative-c-stateless-ingress-with-durable-broker-and-consumers) | Confirmed durable broker publish | Broker/consumer delivery pipeline | Deferred until broker or scaling requirements justify it |
 
@@ -388,7 +395,7 @@ operation.
 #### Alternative A Independent Agent with local durable queue
 
 **Selected architecture — implemented.** One independent Agent deployment owns HTTP intake, its
-SQLite queue and the hosted forwarding worker. The source's request completes after local commit;
+SQL Server queue and the hosted forwarding worker. The source's request completes after local commit;
 delivery to the Backend happens separately.
 
 [![Agent A / Store and forward](docs/diagrams/ingestion/agent-store-and-forward.svg)](docs/diagrams/ingestion/agent-store-and-forward.svg)
@@ -402,7 +409,7 @@ flowchart TB
     subgraph Agent["Agent deployment · independent of Backend"]
         direction LR
         Intake["HTTPS intake<br/>Authenticate and validate"]
-        Queue[("SQLite<br/>Payload and receipt")]
+        Queue[("Agent database<br/>Payload and receipt")]
         Worker["Hosted worker<br/>Lease, retry and recover"]
         Intake -->|Atomic local commit| Queue
         Queue -->|Claim due work| Worker
@@ -414,7 +421,7 @@ flowchart TB
         Backend -->|Business commit| SQL
     end
     Source -->|HTTPS and source key| Intake
-    Intake -.->|202 after SQLite commit| Source
+    Intake -.->|202 after Agent database commit| Source
     Worker -->|HTTPS REST or gRPC and machine token| Backend
     Backend -.->|Receipt after SQL commit| Worker
     classDef app fill:#dbeafe,stroke:#2563eb,color:#172554
@@ -436,7 +443,7 @@ Backend's durable receipt. The Backend owns business state, source grants, autho
 notifications; the Agent never writes directly to the business SQL database.
 
 **Failure behavior.** If Backend or SQL is unavailable, the Agent continues accepting within its
-local capacity and retries delivery. An Agent restart recovers committed work from SQLite. A lost
+local capacity and retries delivery. An Agent restart recovers committed work from Agent database. A lost
 Backend response can cause redelivery, so stable identities and Backend duplicate checks remain
 necessary. Permanent or exhausted failures remain inspectable dead letters; finite retries do not
 promise unbounded automatic delivery. Loss of the Agent's disk can lose undelivered data.
@@ -609,10 +616,10 @@ contract mapping. Neither is selected on a measured performance advantage: these
 and correctness/recovery matter more than wire-size optimization. One transport is configured at a
 time so failures follow one retry policy instead of triggering an implicit second delivery path.
 
-SQLite was chosen over an in-memory queue so an acknowledged report survives a process restart, and
-over a mandatory external broker so intake durability needs no additional network service. Its cost
-is local disk ownership, finite capacity, write contention and no protection against physical disk
-loss. The bounded in-memory Channel is only a wakeup signal; SQLite receipts, leases and scans own
+The Agent uses a separate SQL Server database for durable receipts and work, rather than an
+in-memory queue or a mandatory message broker. Intake depends on Agent SQL availability, while
+Backend downtime leaves Agent intake available. The standalone presentation POC uses a local SQLite
+file instead. Both require capacity planning, retained storage and backups. The bounded in-memory Channel is only a wakeup signal; Agent database receipts, leases and scans own
 recovery. Delivery is at least once: if Backend commit succeeds but its response is lost, the Agent
 retries the same identity and the Backend resolves the duplicate. Exhausted or permanent failures
 remain available for operator inspection/replay.
@@ -637,7 +644,7 @@ protect admission. `POST /api/v1/source/auth` probes authentication without acce
 sequenceDiagram
     participant Source
     participant Agent
-    participant Queue as SQLite
+    participant Queue as Agent database
     participant Worker as Delivery worker
     participant Backend
     participant SQL as SQL Server
@@ -724,10 +731,10 @@ stateDiagram-v2
 
 </details>
 
-SQLite is authoritative; a bounded Channel only wakes workers. Scanning recovers missed
+Agent database is authoritative; a bounded Channel only wakes workers. Scanning recovers missed
 wakeups/expired leases. Owner, expiry and concurrency fences reject stale completion. Short database
-work and bounded parallelism account for SQLite's synchronous execution of its asynchronous provider
-APIs.
+work is serialized with a transaction-owned SQL application lock; the SQLite POC uses immediate
+transactions and WAL. Network delivery runs outside those transactions.
 
 One selected transport sends outside transactions, without dual send/implicit fallback. The
 single-flight machine-token cache renews before expiry and permits one renewal attempt after `401`.
@@ -747,7 +754,7 @@ respecting `Retry-After`. Permanent/exhausted failures remain dead letters.
 [Agent settings](server/FieldEventManagement.Agent/appsettings.json) own these values. Capacity
 checks share admission's transaction. Cleanup preserves receipt tombstones for the demo lifetime.
 Operator endpoints under `/api/v1/operations/queue` expose `/summary`, `/dead-letters` and
-`/{id}/replay`, retaining original IDs and validation. SQLite and SQL Server do not share a
+`/{id}/replay`, retaining original IDs and validation. Agent database and SQL Server do not share a
 distributed transaction.
 
 ---
@@ -839,7 +846,7 @@ overwrite ownership.
 
 ## 6. Data model and persistence
 
-The [database guide](docs/DATABASE.md) explains each SQL Server/SQLite table's role, keys,
+The [database guide](docs/DATABASE.md) explains each SQL Server/Agent database table's role, keys,
 relationships, constraints, retention and physical columns. This section keeps the logical
 relationship overview; the guide includes the Identity/OpenIddict and classification tables.
 
@@ -939,8 +946,9 @@ erDiagram
 
 A composite FK binds payload and receipt identity. Queue status and audit action are seeded type
 tables referenced by restricted foreign keys, so operational queries join `Code`/`DisplayName` for
-text while queue rows keep the numeric value. SQLite uses WAL, binary identity comparison, UTC-tick
-conversion and an application-managed GUID concurrency token. Delivered payload cleanup leaves
+text while queue rows keep the numeric value. The SQL Agent uses binary identity comparison, UTC
+ticks in bigint columns and an application-managed GUID concurrency token. The SQLite POC retains
+its WAL store and independent migration history. Delivered payload cleanup leaves
 receipts intact.
 
 ### Migrations and initialization
@@ -1641,8 +1649,8 @@ flowchart TD
 | Worker and hosting            | `@angular/service-worker` **22.3.0**, Node build image **24.21.0**, Nginx **1.28.0**; [worker configuration](client/ngsw-config.json), [client Dockerfile](client/Dockerfile)                                                                                                                                                                                                       | Keep app-shell updates separate from IndexedDB schema/data migration. `dataGroups` remains empty today; no private response cache or background replay is implemented.                                                    |
 | Verification                  | Vitest **5.1.2**, Playwright **1.65.1**, xUnit **2.9.3**                                                                                                                                                                                                                                                                                                                            | Future tests must cover durable browser transactions and crashes in addition to existing server command replay tests. Installed test tools do not establish offline acceptance.                                           |
 
-The .NET/SQLite Agent remains the independent **external-report ingestion** process. Its existing
-EF Core SQLite queue is not browser storage and cannot retain actions on a disconnected technician's
+The .NET ingestion Agent remains the independent **external-report ingestion** process. Its existing
+EF Core Agent queue is not browser storage and cannot retain actions on a disconnected technician's
 device. Human reads, workflow commands and replay use Backend directly over the existing HTTPS API.
 
 [![Offline command replay through existing code](docs/diagrams/offline/offline-command-replay.svg)](docs/diagrams/offline/offline-command-replay.svg)
@@ -1705,7 +1713,7 @@ transaction are independent: neither HTTP nor a local snapshot provides a cross-
 | 06 Migrations     | EF; opt-in demo startup                        | Simple demo; separate production DDL deployment                                                |
 | 07 Intake         | Independent .NET Agent                         | [Runtime/topology alternatives and ownership](#agent-implementation-alternatives-and-decision) |
 | 08 Transport      | External REST, selected internal REST/gRPC     | [Contract, interoperability and deployment trade-offs](#transport-and-durability-rationale)    |
-| 09 Durability     | SQLite, leases and receipts                    | [Local durability, duplicate delivery and scaling limits](#transport-and-durability-rationale) |
+| 09 Durability     | Agent database, leases and receipts            | [Local durability, duplicate delivery and scaling limits](#transport-and-durability-rationale) |
 | 10 Lifecycle      | Pure Stateless model                           | Explicit graph without I/O callbacks                                                           |
 | 11 Identity       | Identity and OpenIddict                        | Standard OIDC/JWT rather than custom tokens                                                    |
 | 12 Notifications  | Inbox/outbox, SignalR and ACK fallback         | Durable intent; at-least-once external delivery                                                |

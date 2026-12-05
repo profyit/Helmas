@@ -35,6 +35,7 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
     public bool FailCommit { get; set; }
     public bool UseRegisteredQueueTransport { get; set; }
     public DeliveryTransport Transport { get; set; } = DeliveryTransport.Rest;
+    public string? SqlConnectionString { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -46,7 +47,8 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
             ["MachineAuthentication:Issuer"] = "https://backend.tests.localhost/",
             ["MachineAuthentication:ClientId"] = "fixture-agent",
             ["MachineAuthentication:ClientSecret"] = "test-only-secret",
-            ["ConnectionStrings:AgentDatabase"] = $"Data Source={DatabasePath};Pooling=False;Default Timeout=2",
+            ["AgentDatabase:Provider"] = SqlConnectionString is null ? "2" : "1",
+            ["ConnectionStrings:AgentDatabase"] = SqlConnectionString ?? $"Data Source={DatabasePath};Pooling=False;Default Timeout=2",
             ["Database:ApplyMigrationsOnStartup"] = "true",
             ["SourceAuthentication:Sources:0:SourceId"] = "fixture-source",
             ["SourceAuthentication:Sources:0:ApiKeySha256"] = Digest(SourceKey),

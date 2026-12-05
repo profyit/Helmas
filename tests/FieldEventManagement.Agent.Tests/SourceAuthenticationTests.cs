@@ -68,6 +68,7 @@ public sealed class SourceAuthenticationTests
                     ["MachineAuthentication:Issuer"] = "https://backend.tests.localhost/",
                     ["MachineAuthentication:ClientId"] = "test-agent",
                     ["MachineAuthentication:ClientSecret"] = "test-only-secret",
+                    ["AgentDatabase:Provider"] = "2",
                     ["ConnectionStrings:AgentDatabase"] = $"Data Source={databasePath};Pooling=False",
                     ["Database:ApplyMigrationsOnStartup"] = "true",
                     ["SourceAuthentication:Sources:0:SourceId"] = "authenticated-source",

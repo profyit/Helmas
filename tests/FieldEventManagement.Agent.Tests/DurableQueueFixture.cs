@@ -78,5 +78,5 @@ public sealed class TestQueueStorage : IQueueStorageProbe
     public long Bytes { get; set; }
     public long FreeBytes { get; set; } = long.MaxValue;
     public bool Throw { get; set; }
-    public StorageMeasurement Measure() => Throw ? throw new IOException("Injected disk failure") : new(Bytes, FreeBytes);
+    public Task<StorageMeasurement> MeasureAsync(CancellationToken cancellationToken) => Throw ? throw new IOException("Injected disk failure") : Task.FromResult(new StorageMeasurement(Bytes, FreeBytes));
 }

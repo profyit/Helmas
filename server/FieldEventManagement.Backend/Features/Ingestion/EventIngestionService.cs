@@ -2,7 +2,6 @@ using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using FieldEventManagement.Contracts;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using DomainPriority = FieldEventManagement.Backend.Domain.Events.EventPriority;
 
@@ -43,7 +42,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
             context.Events.Add(value);
             await AddNotificationsAsync(context, value, cancellationToken);
             try { await context.SaveChangesAsync(cancellationToken); }
-            catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+            catch (DbUpdateException exception) when (BackendStorage.IsUniqueViolation(exception))
             {
                 await using var resolution = scopes.CreateAsyncScope();
                 var clean = resolution.ServiceProvider.GetRequiredService<AppDbContext>();

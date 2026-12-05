@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace FieldEventManagement.Agent.Persistence;
 
-public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : DbContext(options)
+public class AgentDbContext(DbContextOptions options) : DbContext(options)
 {
     public DbSet<QueueAudit> QueueAudits => Set<QueueAudit>();
     public DbSet<QueuedEvent> QueuedEvents => Set<QueuedEvent>();

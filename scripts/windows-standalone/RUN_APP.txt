@@ -1,0 +1,15 @@
+HELMAS POC - HOW TO RUN
+
+Windows 64-bit with a browser. No Docker, SQL Server, Node or .NET installation needed.
+
+1. Right-click the ZIP > Properties > Unblock (if shown), then extract all files.
+2. Open the extracted folder and double-click Start.cmd.
+3. On first run, type y or yes (any case) to trust the local HTTPS certificate. Wait for startup.
+4. Open data\ACCOUNTS.txt for your login email and password.
+5. Open https://localhost:5501 and sign in as the dispatcher.
+6. Optional: double-click DemoEvent.cmd to add a sample event.
+7. When finished, double-click Stop.cmd. Use Start.cmd to run again.
+
+Both SQLite databases are created automatically. Keep the data folder for later runs.
+If startup fails, check data\Backend.err.log and data\Agent.err.log.
+More details: WINDOWS_START.md. Project source: Source folder.

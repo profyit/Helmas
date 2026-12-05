@@ -9,6 +9,10 @@ to run a scoped measurement and refresh the visual reports.
 
 ## Test types and their boundaries
 
+Agent SQL Server integration tests use `TestType=Integration` and the same trusted
+`Backend__SqlConnectionString` test-instance setting; each owns only a uniquely named database.
+Agent SQLite POC tests remain `Persistence` or `Component` and require no SQL instance.
+
 Every .NET test class has a native xUnit `TestType` trait. Existing `Category=Integration` selectors
 remain supported. Trait strings are framework metadata, not application enums or a custom runner.
 

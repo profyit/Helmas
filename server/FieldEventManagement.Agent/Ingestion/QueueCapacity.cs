@@ -15,7 +15,7 @@ public sealed class QueueCapacity(AgentDbContext database, IQueueStorageProbe st
         var outstanding = database.QueuedEvents.Where(value => value.Status != QueueStatus.Delivered);
         var count = await outstanding.LongCountAsync(cancellationToken);
         var bytes = await outstanding.SumAsync(value => value.PayloadBytes, cancellationToken);
-        var disk = storage.Measure();
+        var disk = await storage.MeasureAsync(cancellationToken);
         var limits = options.Value;
         var reason = OutstandingRejection(count, bytes, additionalBytes, limits)
             ?? (disk.StorageBytes >= limits.MaxStorageBytes ? "storage-watermark"

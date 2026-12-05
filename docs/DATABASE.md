@@ -1,12 +1,20 @@
 # Database guide
 
 The system uses two independent databases. **SQL Server is the authoritative store for business
-events, user identity, workflow history and notifications. SQLite is the Agent's durable intake and
-delivery ledger.** They do not share transactions, entity models or direct cross-database access.
+events, user identity, workflow history and notifications. A separate SQL Server database is the
+Agent's durable intake and delivery ledger.** They do not share transactions, entity models or direct cross-database access.
 Stable event identities, receipts and retries connect their responsibilities.
 
+The Windows standalone presentation POC uses separate Backend and Agent SQLite files; the diagrams and SQL table dictionary below describe the default native/Docker setup.
+`SqliteAppDbContext` reuses the logical Backend model with its own migrations in
+`Persistence/SqliteMigrations`. It stores UTC timestamps as ticks, uses binary text comparison
+and eight-byte random concurrency tokens. Tracked writes refresh tokens; triggers also refresh
+outbox/delivery tokens on bulk lease updates. Both POC databases enable WAL and migrate on startup.
+They remain independent files, `data/backend.db` and `data/agent.db`, beside the extracted apps.
+Existing SQL Server databases and migrations retain their provider and schema.
+
 This guide documents the checked-in EF models and migration snapshots, not a live database
-inspection. They define **34 SQL Server tables and 5 SQLite tables**, plus the EF migration-history
+inspection. They define **34 Backend tables and 5 Agent tables**, plus the EF migration-history
 table created separately in each database. The [architecture](../ARCHITECTURE.md) owns application
 boundaries and flow decisions; this guide owns the detailed database dictionary. The
 [setup guide](../APPLICATION_SETUP.md#native-development) owns connection and migration commands.
@@ -23,7 +31,7 @@ expandable physical reference below; open any illustration for its full-size vie
 - [SQL Server notification and delivery tables](#sql-server-notification-and-delivery-tables)
 - [Identity, permissions and OAuth tables](#identity-permissions-and-oauth-tables)
 - [Numeric classification tables](#numeric-classification-tables)
-- [Agent SQLite tables](#agent-sqlite-tables)
+- [Agent queue tables](#agent-queue-tables)
 - [Integrity, concurrency and retention](#integrity-concurrency-and-retention)
 - [Migrations and operational boundaries](#migrations-and-operational-boundaries)
 - [Safe read-only examples](#safe-read-only-examples)
@@ -42,7 +50,7 @@ expandable physical reference below; open any illustration for its full-size vie
 ```mermaid
 flowchart TB
     Source[External source] -->|Authenticated report| Agent[Agent service]
-    Agent -->|Local acceptance transaction| SQLite[(SQLite queue and receipts)]
+    Agent -->|Local acceptance transaction| SQLite[(Agent SQL queue and receipts)]
     Agent -->|REST or gRPC with machine identity| Backend[Backend service]
     Browser[Angular user interface] -->|User APIs and SignalR| Backend
     Backend -->|Scoped EF persistence| SQL[(SQL Server business and identity)]
@@ -52,12 +60,12 @@ flowchart TB
 
 </details>
 
-| Database                                                          | Owner                  | Role                                                                                                          | Access boundary                                                                                                        |
-| ----------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| SQL Server, `FieldEvents` in the default Compose profile          | Backend `AppDbContext` | Authoritative events, assignments, comments, audit, identity, command replay and notification intent/delivery | Backend reads/writes through EF Core; Angular uses authenticated APIs, and the Agent uses authenticated ingestion APIs |
-| SQLite durable file, `/app/data/field-events-agent.db` in Compose | Agent `AgentDbContext` | Local acceptance, retry backlog, lease ownership, receipts and queue audit                                    | Only the Agent opens this store; sources submit through its authenticated HTTP endpoint                                |
+| Database                                                 | Owner                           | Role                                                                                                          | Access boundary                                                                                                        |
+| -------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| SQL Server, `FieldEvents` in the default Compose profile | Backend `AppDbContext`          | Authoritative events, assignments, comments, audit, identity, command replay and notification intent/delivery | Backend reads/writes through EF Core; Angular uses authenticated APIs, and the Agent uses authenticated ingestion APIs |
+| SQL Server, `FieldEventsAgent` in Compose                | Agent `SqlServerAgentDbContext` | Local acceptance, retry backlog, lease ownership, receipts and queue audit                                    | Only the Agent opens this store; sources submit through its authenticated HTTP endpoint                                |
 
-The Agent does not write directly to SQL Server. The browser opens neither database. Database
+The Agent never writes directly to Backend's SQL database. The browser opens neither database. Database
 constraints protect persisted relationships; Backend authorization still decides which user can read
 or mutate a particular event. There is no database row-level security policy implementing the
 Dispatcher/Technician boundary in this model.
@@ -88,7 +96,7 @@ simplified diagrams.
 sequenceDiagram
     participant Source
     participant Agent
-    participant SQLite
+    participant SQLite as Agent database
     participant Backend
     participant SQL as SQL Server
     Source->>Agent: Submit stable external report
@@ -105,12 +113,13 @@ sequenceDiagram
 
 1. A source authenticates to the Agent. The Agent supplies the trusted `SourceId`; a submitted body
    cannot choose another source's identity.
-2. One SQLite transaction creates `IngestionReceipts` and `QueuedEvents`. Only a successful commit
+2. One Agent database transaction creates `IngestionReceipts` and `QueuedEvents`. Only a successful commit
    permits HTTP `202`. A matching retry returns the original receipt; changed content under the same
    source/external identity conflicts.
 3. The forwarding worker claims queued work, records queue audit and sends the original identity
-   through the selected REST or gRPC transport. SQL Server availability is not required for the
-   earlier local acceptance, subject to Agent capacity and storage limits.
+   through the selected REST or gRPC transport. Backend process availability is not required for
+   earlier acceptance, but regular Agent intake requires its SQL database. A shared SQL instance
+   outage affects both apps. Only the SQLite POC accepts without a SQL Server dependency.
 4. Backend validates the machine principal and `AgentSourceGrants`, then creates `Events`, its
    initial `EventHistory`, dispatcher `UserNotifications` and `OutboxMessages` in one SQL commit.
    Unique identities resolve duplicate deliveries without a second business event.
@@ -121,7 +130,7 @@ sequenceDiagram
    deliver that committed intent.
 
 The [durable admission illustration](diagrams/ingestion/durable-admission.svg) shows both commit
-boundaries. SQLite acceptance, SQL persistence, an inbox ACK, a provider acceptance and a human
+boundaries. Agent acceptance, Backend persistence, an inbox ACK, a provider acceptance and a human
 reading a notification are distinct outcomes.
 
 ---
@@ -471,7 +480,7 @@ Do not add a row without the corresponding code enum and reviewed migration.
 | `OutboxStages`               | Pending, Processing, AwaitingAcknowledgement, PushPending, Completed, DeadLetter; outbox scheduling/delivery stage                                     |
 | `NotificationDeliveryStages` | Pending, Processing, Sent, Disabled, Failed; per-subscription push work                                                                                |
 
-### SQLite lookups
+### Agent lookups
 
 | Table               | Meaning and referring fields                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------- |
@@ -483,7 +492,7 @@ each imply a table or a stored event status. Active is a query predicate excludi
 
 ---
 
-## Agent SQLite tables
+## Agent queue tables
 
 [![Agent receipts, queue and audit ledger](diagrams/database/agent-queue-relationships.svg)](diagrams/database/agent-queue-relationships.svg)
 
@@ -542,19 +551,19 @@ decision. The `(MessageId, AtUtc, Id)` index supports a stable history. Because 
 `IngestionReceipts`, audit survives removal of a delivered queue payload. EF rejects tracked audit
 updates/deletes; this is an operational ledger, distinct from SQL business `EventHistory`.
 
-The two remaining SQLite tables, `QueueStatuses` and `QueueAuditActions`, are described in the
+The two remaining Agent tables, `QueueStatuses` and `QueueAuditActions`, are described in the
 [classification dictionary](#sqlite-lookups).
 
 ---
 
 ## Integrity, concurrency and retention
 
-| Concern                      | SQL Server                                                                                                        | Agent SQLite                                                                                                                               |
+| Concern                      | SQL Server                                                                                                        | Agent database                                                                                                                             |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Source duplicate protection  | Unique message and source/external identity in `Events`; canonical hash comparison in ingestion policy            | Unique source/external identity in `IngestionReceipts`, with atomic payload/receipt acceptance                                             |
 | Command duplicate protection | Actor/operation receipt key and request hash; current authorization rechecked                                     | No human business-command queue                                                                                                            |
 | Concurrent changes           | SQL-generated `RowVersion` on Events, AssignmentRequests, OutboxMessages and NotificationDeliveries               | Application GUID `Version` on queued work plus lease/owner predicates                                                                      |
-| Time representation          | Application `DateTimeOffset` conventions use precision 7; framework OpenIddict timestamps have their own mappings | Application offset timestamps convert to UTC ticks in INTEGER columns                                                                      |
+| Time representation          | Application `DateTimeOffset` conventions use precision 7; framework OpenIddict timestamps have their own mappings | UTC ticks in bigint columns (INTEGER in the SQLite POC)                                                                                    |
 | Audit protection             | Restricted business FKs and EF append-only history/comment guards                                                 | Receipt/audit guards and restricted receipt references                                                                                     |
 | Cleanup                      | No generic business-event/inbox/receipt purge is implemented by these mappings                                    | Cleanup deletes only sufficiently old Delivered payloads, in bounded batches; receipts, queue audits, pending work and dead letters remain |
 
@@ -563,9 +572,9 @@ Identity/OpenIddict relationships retain their own conventions. Foreign keys pre
 but do not replace authorization, lifecycle rules or a complete archival policy. Append-only EF
 guards apply to tracked context writes, not arbitrary bulk/direct SQL operations.
 
-There is no transaction spanning SQLite and SQL Server. At-least-once network delivery plus
-idempotent ingestion handles the gap; it does not create distributed exactly-once delivery. SQLite
-WAL supports the configured local store, but does not provide replication, backups or disk loss
+There is no transaction spanning Agent and Backend databases. At-least-once network delivery plus
+idempotent ingestion handles the gap; it does not create distributed exactly-once delivery. The POC SQLite
+WAL supports its local store, but does not provide replication, backups or disk loss
 recovery. SQL execution retries are bounded. Outbox, push-delivery and presence workers handle
 classified storage failures, including exhausted EF retries, retain durable work and resume polling.
 See the [hosted storage recovery flow](../ARCHITECTURE.md#hosted-storage-recovery) for the boundary
@@ -583,8 +592,11 @@ particular running database has applied every migration.
 The migrations introduce the initial schemas, receipt-scoped notification uniqueness, ACK/protected
 push persistence, numeric command receipts and enum lookup tables. Application startup migration is
 opt-in; the demo Compose profile enables it. Initializers verify connectivity/schema readiness and
-preserve existing data on failure. Agent startup rejects an in-memory SQLite database and enables
-WAL after schema checks.
+preserve existing data on failure. Agent defaults to SQL Server with its own migration set. The
+SQLite POC rejects in-memory storage and enables WAL after schema checks. SQL queue writes acquire
+a transaction-owned exclusive application lock before reads, matching SQLite's single-writer
+admission/claim semantics. Agent operation failures are retried by source callers or worker polling;
+implicit EF execution retries are disabled around these explicit transactions.
 
 Use the [root migration instructions](../APPLICATION_SETUP.md#native-development) and standard EF commands;
 check both contexts for pending model changes when the model changes. Do not edit applied migrations
@@ -625,7 +637,7 @@ GROUP BY s.Code
 ORDER BY s.Code;
 ```
 
-SQLite outstanding queue counts, using its own classification table:
+Agent outstanding queue counts, using its own classification table:
 
 ```sql
 SELECT s.Code, COUNT(*) AS ItemCount, SUM(q.PayloadBytes) AS PayloadBytes
@@ -643,7 +655,7 @@ ORDER BY s.Code;
 The following reference transcribes every mapped property from the checked-in EF snapshots. Provider
 types and required/nullability describe storage; field meanings and relationship rules are explained
 above. **PK** marks membership in the primary key, not every alternate key/index. **Concurrency**
-marks the EF concurrency token. SQL Server `rowversion` is database-generated; SQLite GUID versions
+marks the EF concurrency token. SQL Server `rowversion` is database-generated; Agent GUID versions
 and framework concurrency stamps have different owners. Framework optional columns do not imply
 their corresponding feature is enabled. `__EFMigrationsHistory` is described separately because EF
 creates it outside the mapped model.
@@ -1291,7 +1303,15 @@ Primary key: `Id`.
 
 </details>
 
-### SQLite physical tables
+### Agent SQL Server and SQLite POC physical tables
+
+Regular Agent SQL schema is owned by
+[SqlServerAgentDbContext](../server/FieldEventManagement.Agent/Persistence/SqlServerAgentDbContext.cs)
+and its [SQL migrations](../server/FieldEventManagement.Agent/Persistence/SqlServerMigrations).
+The same five tables use SQL `uniqueidentifier` IDs/version tokens, `bigint` UTC ticks and byte
+counts, `nvarchar` text and an identity `bigint` audit ID. Source/external identifiers use
+`Latin1_General_100_BIN2`; payload size checks measure UTF-8 bytes with a UTF-8 collation.
+The field cards below document the retained SQLite POC representation and migration history.
 
 <details>
 <summary>IngestionReceipts · 5 columns</summary>
@@ -1396,7 +1416,8 @@ Primary key: `Id`.
 | Backend physical model snapshot and migrations                | [SQL snapshot](../server/FieldEventManagement.Backend/Persistence/Migrations/AppDbContextModelSnapshot.cs), [migrations](../server/FieldEventManagement.Backend/Persistence/Migrations)  |
 | Agent model, UTC-tick conversion and concurrency/audit guards | [AgentDbContext](../server/FieldEventManagement.Agent/Persistence/AgentDbContext.cs)                                                                                                     |
 | Agent columns, constraints and FKs                            | [Configurations](../server/FieldEventManagement.Agent/Persistence/Configurations)                                                                                                        |
-| Agent physical snapshot and migrations                        | [SQLite snapshot](../server/FieldEventManagement.Agent/Persistence/Migrations/AgentDbContextModelSnapshot.cs), [migrations](../server/FieldEventManagement.Agent/Persistence/Migrations) |
+| Agent SQLite POC snapshot and migrations                      | [SQLite snapshot](../server/FieldEventManagement.Agent/Persistence/Migrations/AgentDbContextModelSnapshot.cs), [migrations](../server/FieldEventManagement.Agent/Persistence/Migrations) |
+| Agent SQL model and migrations                                | [SQL model](../server/FieldEventManagement.Agent/Persistence/SqlServerAgentDbContext.cs), [SQL migrations](../server/FieldEventManagement.Agent/Persistence/SqlServerMigrations)         |
 | Backend idempotent ingestion                                  | [EventIngestionService](../server/FieldEventManagement.Backend/Features/Ingestion/EventIngestionService.cs)                                                                              |
 | Human workflow and receipt transaction                        | [EventCommandService](../server/FieldEventManagement.Backend/Features/Workflow/EventCommandService.cs)                                                                                   |
 | Session eligibility and revocation                            | [HumanSessions](../server/FieldEventManagement.Backend/Authentication/HumanSessions.cs)                                                                                                  |

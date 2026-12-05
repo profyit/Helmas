@@ -15,15 +15,15 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddRequestDiagnostics();
+builder.AddTelemetry();
+if (builder.Configuration.GetValue<bool>("Standalone:ServeClient")) builder.AddStandaloneProtection();
 builder.Services.AddCarter();
 builder.Services.AddApiContracts();
 builder.Services.AddOptions<BackendOptions>()
     .BindConfiguration(BackendOptions.SectionName)
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<BackendOptions>, BackendOptionsValidator>();
-builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseSqlServer(
-    services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlConnectionString,
-    sql => sql.EnableRetryOnFailure(services.GetRequiredService<IOptions<BackendOptions>>().Value.SqlRetryCount)).UseOpenIddict());
+builder.Services.AddBackendStorage();
 builder.AddApplicationAuthentication();
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.AddScoped<DemoDataSeeder>();
@@ -39,6 +39,8 @@ builder.AddBrowserAccess();
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
 var app = builder.Build();
+var serveClient = builder.Configuration.GetValue<bool>("Standalone:ServeClient");
+if (serveClient) app.UseStandaloneClientFiles();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpLogging();
@@ -60,7 +62,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
 }
-app.MapFallback(() => Results.NotFound()).AllowAnonymous();
+if (serveClient) app.MapStandaloneClient();
+else app.MapFallback(() => Results.NotFound()).AllowAnonymous();
 app.Run();
 
 public partial class Program;

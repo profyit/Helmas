@@ -33,6 +33,7 @@ public sealed record EventChange(EventAction Action, EventStatus? OldStatus, str
 
 public static class EventLimits
 {
+    public const int RowVersionBytes = 8;
     public const int UserId = 128;
     public const int Comment = 2000;
     public const int Reason = 500;

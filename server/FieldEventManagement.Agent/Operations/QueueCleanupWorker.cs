@@ -1,5 +1,5 @@
 using FieldEventManagement.Agent.Configuration;
-using Microsoft.Data.Sqlite;
+using FieldEventManagement.Agent.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +18,7 @@ public sealed partial class QueueCleanupWorker(IServiceScopeFactory scopes, IOpt
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<QueueMaintenance>().CleanupAsync(stoppingToken);
             }
-            catch (Exception exception) when (exception is SqliteException or DbUpdateException or IOException)
+            catch (Exception exception) when (AgentStorage.IsUnavailable(exception))
             { LogCleanupFailure(logger, exception.GetType().Name); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }

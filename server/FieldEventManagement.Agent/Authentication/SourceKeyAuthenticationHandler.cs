@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace FieldEventManagement.Agent.Authentication;
 
-public sealed class SourceKeyAuthenticationHandler(IOptionsMonitor<SourceAuthenticationOptions> options,
+public sealed partial class SourceKeyAuthenticationHandler(IOptionsMonitor<SourceAuthenticationOptions> options,
     ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<SourceAuthenticationOptions>(options, logger, encoder)
 {
     public const string SchemeName = "SourceApiKey";
@@ -19,10 +19,17 @@ public sealed class SourceKeyAuthenticationHandler(IOptionsMonitor<SourceAuthent
         if (key is null) return Task.FromResult(AuthenticateResult.NoResult());
         var fingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(key));
         var match = FindCredential(fingerprint);
-        if (match is null) return Task.FromResult(AuthenticateResult.Fail("Source credentials are invalid."));
+        if (match is null)
+        {
+            LogRejectedSourceKey(Logger);
+            return Task.FromResult(AuthenticateResult.Fail("Source credentials are invalid."));
+        }
         var identity = new ClaimsIdentity([new Claim(SourceClaim, match.SourceId)], SchemeName);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Source API key rejected: no enabled credential matched the fingerprint.")]
+    private static partial void LogRejectedSourceKey(ILogger logger);
 
     private SourceCredential? FindCredential(byte[] fingerprint)
     {

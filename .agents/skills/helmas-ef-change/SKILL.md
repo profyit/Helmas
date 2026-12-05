@@ -1,6 +1,6 @@
 ---
 name: helmas-ef-change
-description: Plan and implement Helmas EF Core model, migration, index, lookup or persistence-concurrency changes for SQL Server or Agent SQLite. Use when schema or stored representation changes; not merely because a feature reads the database.
+description: Plan and implement Helmas EF Core model, migration, index, lookup or persistence-concurrency changes for SQL Server, standalone Backend SQLite or Agent SQLite. Use when schema or stored representation changes; not merely because a feature reads the database.
 ---
 
 # Helmas EF model change
@@ -13,7 +13,9 @@ the [database guide](../../../docs/DATABASE.md). Follow the
 
 ## Select the actual persistence owner
 
-SQL Server belongs to Backend `AppDbContext`; the Agent owns independent SQLite `AgentDbContext`.
+SQL Server belongs to Backend `AppDbContext` and independent Agent `SqlServerAgentDbContext`.
+The Agent POC uses SQLite `AgentDbContext` and its existing `Persistence/Migrations` history.
+The standalone POC Backend owns `SqliteAppDbContext` and separate `Persistence/SqliteMigrations`.
 Inspect that context, entity/configuration, design-time factory, snapshot, existing migrations and
 callers. Read provider/tool pins from the checked-in project files and
 [tool manifest](../../../.config/dotnet-tools.json). Do not generate cross-store foreign keys or
@@ -34,11 +36,13 @@ Do not edit applied migrations or reset a database to make startup succeed.
 For each changed context, run the native model check against the current build:
 
 ```powershell
-dotnet ef migrations has-pending-model-changes --project server/FieldEventManagement.Backend
-dotnet ef migrations has-pending-model-changes --project server/FieldEventManagement.Agent
+dotnet ef migrations has-pending-model-changes --context AppDbContext --project server/FieldEventManagement.Backend
+dotnet ef migrations has-pending-model-changes --context SqliteAppDbContext --project server/FieldEventManagement.Backend
+dotnet ef migrations has-pending-model-changes --context SqlServerAgentDbContext --project server/FieldEventManagement.Agent
+dotnet ef migrations has-pending-model-changes --context AgentDbContext --project server/FieldEventManagement.Agent
 ```
 
-Run only the command for the affected context unless both models are in scope. Supply design-time
+Run only the commands for affected contexts. Supply design-time
 settings through the existing factory/configuration mechanism, without printing credentials. Do
 not introduce a fake connection string or disable encryption/trust checks to bypass initialization.
 

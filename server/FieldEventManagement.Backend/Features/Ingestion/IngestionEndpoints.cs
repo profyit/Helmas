@@ -6,15 +6,19 @@ using OpenIddict.Abstractions;
 
 namespace FieldEventManagement.Backend.Features.Ingestion;
 
-public sealed class IngestionEndpoints : ICarterModule
+public sealed partial class IngestionEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app) => app.MapPost("/api/v1/ingestion/events", SubmitAsync)
         .WithName("IngestEvent").WithTags("Ingestion").RequireAuthorization(AuthPolicies.Machine);
 
     private static async Task<Results<Ok<BackendReceipt>, Created<BackendReceipt>, ProblemHttpResult, ValidationProblem>> SubmitAsync(
-        DeliveryEnvelope envelope, HttpContext context, EventIngestionService handler, CancellationToken cancellationToken)
+        DeliveryEnvelope envelope, HttpContext context, EventIngestionService handler, ILogger<IngestionEndpoints> logger,
+        CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(envelope, context.User.GetClaim(OpenIddictConstants.Claims.Subject)!, cancellationToken);
+        var agent = context.User.GetClaim(OpenIddictConstants.Claims.Subject)!;
+        var result = await handler.HandleAsync(envelope, agent, cancellationToken);
+        if (result.Outcome is IngestionOutcome.Forbidden or IngestionOutcome.Conflict)
+            LogIngestionRefused(logger, result.Outcome, agent);
         return result.Outcome switch
         {
             IngestionOutcome.Created => TypedResults.Created((string?)null, result.Receipt!),
@@ -24,4 +28,7 @@ public sealed class IngestionEndpoints : ICarterModule
             _ => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "An ingestion identity has conflicting content.")
         };
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ingestion {Outcome} for agent {AgentId}.")]
+    private static partial void LogIngestionRefused(ILogger logger, IngestionOutcome outcome, string agentId);
 }

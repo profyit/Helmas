@@ -1,4 +1,5 @@
 using FieldEventManagement.Backend.Authentication;
+using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Contracts;
 using FieldEventManagement.Contracts.Grpc;
 using Grpc.Core;
@@ -8,7 +9,8 @@ using OpenIddict.Abstractions;
 namespace FieldEventManagement.Backend.Features.Ingestion;
 
 [Authorize(Policy = AuthPolicies.Machine)]
-public sealed class IngestionGrpcService(EventIngestionService handler) : Contracts.Grpc.Ingestion.IngestionBase
+public sealed partial class IngestionGrpcService(EventIngestionService handler, ILogger<IngestionGrpcService> logger)
+    : Contracts.Grpc.Ingestion.IngestionBase
 {
     public override async Task<EventReceipt> SubmitEvent(EventEnvelope request, ServerCallContext context)
     {
@@ -23,9 +25,11 @@ public sealed class IngestionGrpcService(EventIngestionService handler) : Contra
             result = await handler.HandleAsync(envelope,
                 context.GetHttpContext().User.GetClaim(OpenIddictConstants.Claims.Subject)!, context.CancellationToken);
         }
-        catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException
-            or Microsoft.EntityFrameworkCore.DbUpdateException or Microsoft.EntityFrameworkCore.Storage.RetryLimitExceededException)
+        catch (Exception exception) when (BackendStorage.IsUnavailable(exception))
         { throw new RpcException(new(StatusCode.Unavailable, "Persistence is temporarily unavailable.")); }
+        if (result.Outcome is IngestionOutcome.Forbidden or IngestionOutcome.Conflict)
+            LogIngestionRefused(logger, result.Outcome,
+                context.GetHttpContext().User.GetClaim(OpenIddictConstants.Claims.Subject)!);
         return ReceiptFor(result);
     }
 
@@ -40,4 +44,7 @@ public sealed class IngestionGrpcService(EventIngestionService handler) : Contra
             }, "Event ingestion was rejected."));
         return ProtobufEventMapping.ToProtobufReceipt(receipt);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "gRPC ingestion {Outcome} for agent {AgentId}.")]
+    private static partial void LogIngestionRefused(ILogger logger, IngestionOutcome outcome, string agentId);
 }

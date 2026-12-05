@@ -1,5 +1,58 @@
 # Quality review — findings and fix verification
 
+## Regular Agent SQL Server verification — 5 December 2026
+
+- Regular native/Docker Agent now selects `SqlServerAgentDbContext`, a separate SQL catalog and
+  native `Persistence/SqlServerMigrations` history. The POC explicitly selects SQLite provider 2,
+  retaining `AgentDbContext` and all previously applied SQLite migrations.
+- Release solution build passed with no warnings/errors. All 236 existing Agent tests passed in
+  `tests/TestResults/agent-sql-server-regression`; five real SQL tests passed in
+  `agent-sql-server-host`, including the authenticated HTTP host, repeat startup, concurrent
+  duplicate/capacity admission, competing leases, expired-owner fencing, retained receipts after
+  cleanup, case-sensitive identity, UTF-8 payload constraints and actual server-volume probing.
+  Two Backend SQLite POC regressions also passed in `agent-sql-backend-poc`.
+- Both Agent contexts passed native EF model checks. Native formatting verification and Compose
+  configuration validation passed. Updated owning Markdown/Mermaid and 18 SVGs; XML/path checks,
+  Edge rendering and text-bound checks passed. Preview: `artifacts/agent-storage-diagrams.png`.
+- Rebuilt/extracted the POC ZIP. Windows PowerShell 5.1 setup/start and demo intake passed; real
+  Edge sign-in, Agent-to-Backend delivery, reload SSO, API fallback and CSP checks passed with both
+  databases using SQLite. Smoke copies use existing trusted TLS files; recipient trust-dialog and
+  separate-machine execution limits from the preceding POC record still apply.
+- Fixed packaging's runtime-specific NuGet lock mutation using the supported `NuGetLockFilePath`
+  override and copies of the normal locks under ignored artifacts. Normal locked restore was
+  checked separately; regular source lock files retain their non-RID form.
+- Existing native processes, SQL data and SQLite queue files were not switched/reset. Native
+  user secrets still need the documented encrypted Agent SQL connection before a new regular run;
+  Compose supplies it automatically. No automatic SQLite-to-SQL backlog import is implemented.
+
+## Standalone SQLite POC verification — 5 December 2026
+
+- Added independent Backend SQLite migrations and a Windows x64 self-contained ZIP builder.
+  Ordinary SQL Server provider selection, migrations, native settings and Compose defaults remain.
+- `dotnet build FieldEventManagement.slnx -c Release` passed with no warnings/errors.
+  Native Release Unit/Component/Persistence runs passed 632 tests, including two real SQLite host
+  tests for authentication, ingestion deduplication, workflow replay/concurrency, lease takeover
+  and persistence across restart. SQL integration regression passed 185 tests; TRX evidence is in
+  `tests/TestResults/standalone-sql-regression` and `standalone-poc-verified`.
+- Both Backend contexts passed native EF `has-pending-model-changes` checks; SQL required its
+  existing configured connection supplied privately to the design-time factory.
+  `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` passed.
+- Built Angular with `production,standalone`, published both apps for `win-x64 --self-contained true`,
+  and extracted the generated ZIP into a fresh smoke directory. Windows PowerShell 5.1 setup and
+  launcher created/migrated both databases, started both processes, and submitted a demo report.
+  Edge verified real login, Agent delivery visible in the dispatcher UI, reload SSO, SPA routing,
+  API 404 and absence of browser/CSP errors. Stop/restart retained the event and repeated login.
+- Smoke setup used `-SkipCertificateTrust` and the existing trusted localhost certificate in the
+  extracted test copy only. The shipped ZIP contains no data, private certificates or credentials;
+  normal first setup generates certificates and asks to trust its own localhost certificate.
+  The recipient certificate-trust dialog and execution on a separate Windows machine were not tested.
+- During the initial new test, provider selection captured configuration before TestServer's late
+  overrides and seeded three test users, two clients and a source/grant into the existing SQL
+  database. Corrected selection now resolves final scoped options, and SQLite tests explicitly blank
+  the SQL connection. Read-only audit verified the test-owned records and no associated events or
+  sessions. Automatic approval rejected deletion from the existing database; cleanup is pending
+  explicit user authorization. No cleanup was executed; the audited business event count was 410.
+
 **Review date:** 28 November 2026  
 **Current status — 3 December 2026:** All four code corrections are implemented and focused
 regressions pass. QR-01 has injected retry-exhaustion/recovery coverage against real SQL; a sustained
