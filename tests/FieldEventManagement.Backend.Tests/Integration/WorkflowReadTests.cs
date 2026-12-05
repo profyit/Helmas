@@ -12,6 +12,51 @@ namespace FieldEventManagement.Backend.Tests.Integration;
 [Trait("TestType", "Integration")]
 public sealed class WorkflowReadTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
+    [Theory]
+    [InlineData("/api/v1/available-events?skip=-1", true)]
+    [InlineData("/api/v1/available-events?take=0", true)]
+    [InlineData("/api/v1/technicians?take=0", false)]
+    [InlineData("/api/v1/assignment-requests?skip=-1", false)]
+    [InlineData("/api/v1/assignment-requests?status=99", false)]
+    [InlineData("/api/v1/events/summary?take=0", false)]
+    [InlineData("/api/v1/notifications?skip=-1", false)]
+    public async Task ReadRoutesRejectInvalidPaginationAndUndefinedRequestStates(string path, bool technician)
+    {
+        using var client = await HumanAsync(technician);
+        using var response = await client.GetAsync(path, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AvailableSearchRejectsOversizedTextAndFiltersActualRows()
+    {
+        var marker = Guid.NewGuid().ToString("N");
+        Guid id;
+        await using (var database = fixture.Database.CreateContext())
+        {
+            var value = FieldEvent.Create(new(Guid.CreateVersion7(), fixture.Database.Demo.SourceId, marker, new string('a', 64), "agent"),
+                new("search-test", marker, null, null, null, null, EventPriority.Normal, DateTimeOffset.Parse("2026-12-05T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)), TimeProvider.System);
+            id = value.Id;
+            database.Events.Add(value);
+            await database.SaveChangesAsync(CancellationToken.None);
+        }
+        using var client = await HumanAsync(true);
+        var result = await client.GetFromJsonAsync<AvailablePage>($"/api/v1/available-events?search={marker}", CancellationToken.None);
+        Assert.Equal(id, Assert.Single(result!.Items).Id);
+        using var rejected = await client.GetAsync("/api/v1/available-events?search=" + new string('x', FieldEventManagement.Contracts.IngestionLimits.Title + 1), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task HistoryAndCommentRoutesRejectInvalidPagesBeforeReading()
+    {
+        using var client = await HumanAsync();
+        foreach (var path in new[] { $"/api/v1/events/{Guid.NewGuid()}/history?skip=-1", $"/api/v1/events/{Guid.NewGuid()}/comments?take=0" })
+        {
+            using var response = await client.GetAsync(path, CancellationToken.None);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
     [Fact]
     public async Task AggregatesCoverAllMatchingPagesAndRejectUnapprovedFilters()
     {

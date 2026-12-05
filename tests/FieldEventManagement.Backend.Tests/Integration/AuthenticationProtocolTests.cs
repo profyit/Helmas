@@ -25,6 +25,50 @@ public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticatio
         fixture.Clock.Reset();
     }
 
+    [Theory]
+    [InlineData("email-empty")]
+    [InlineData("email-long")]
+    [InlineData("email-format")]
+    [InlineData("password-empty")]
+    [InlineData("password-long")]
+    [InlineData("unknown-user")]
+    public async Task LoginRejectsEachInvalidCredentialBoundaryWithoutIssuingACookie(string fault)
+    {
+        using var browser = fixture.Browser();
+        var csrf = await SqlAuthenticationFixture.CsrfAsync(browser);
+        var email = fault switch
+        {
+            "email-empty" => " ",
+            "email-long" => new string('x', 257) + "@tests.localhost",
+            "email-format" => "invalid-address",
+            "unknown-user" => $"absent-{Guid.NewGuid():N}@tests.localhost",
+            _ => fixture.Database.Demo.DispatcherEmail
+        };
+        var password = fault == "password-empty" ? "" : fault == "password-long" ? new string('x', 1025) : "invalid-password";
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/account/login")
+        { Content = JsonContent.Create(new { email, password }) };
+        request.Headers.Add("X-CSRF-TOKEN", csrf);
+        using var response = await browser.SendAsync(request, CancellationToken.None);
+        Assert.Equal(fault == "unknown-user" ? HttpStatusCode.Unauthorized : HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(cookie => cookie.StartsWith("__Host-FieldEvents.Login=", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task SigningInAgainRevokesThePreviousCookieSession()
+    {
+        using var browser = fixture.Browser();
+        var previous = await fixture.HumanTokensAsync(browser);
+        await SqlAuthenticationFixture.LoginAsync(browser, fixture.Database.Demo.DispatcherEmail, fixture.Database.Demo.DispatcherPassword);
+        using var invalidated = await GetAsync(browser, "/api/v1/auth/session", previous);
+        Assert.NotEqual(HttpStatusCode.OK, invalidated.StatusCode);
+        var code = await fixture.CodeAsync(browser);
+        using var redeemed = await fixture.RedeemAsync(browser, code);
+        Assert.Equal(HttpStatusCode.OK, redeemed.StatusCode);
+        var renewed = await redeemed.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+        using var eligible = await GetAsync(browser, "/api/v1/auth/session", renewed);
+        Assert.Equal(HttpStatusCode.OK, eligible.StatusCode);
+    }
+
     [Fact]
     public async Task RealCodePkceLoginIssuesAudienceBoundJwtAndEligibleSession()
     {

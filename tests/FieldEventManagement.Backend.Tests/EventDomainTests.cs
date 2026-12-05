@@ -3,6 +3,7 @@ using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Features.Events;
 using FieldEventManagement.Backend.Persistence;
 using Microsoft.EntityFrameworkCore;
+using IngestionLimits = FieldEventManagement.Contracts.IngestionLimits;
 
 namespace FieldEventManagement.Backend.Tests;
 
@@ -12,6 +13,61 @@ public sealed partial class EventDomainTests
     private static readonly EventActor Dispatcher = new("dispatcher", ActorRole.Dispatcher, true);
     private static readonly EventActor Technician = new("technician", ActorRole.Technician, true);
     private static readonly TimeProvider Clock = new FixedClock();
+
+    [Fact]
+    public void RejectedAndUnchangedMutationsLeaveDomainStateAndAuditUntouched()
+    {
+        var value = Create();
+        var revision = value.Revision;
+        var history = value.History.Count;
+        value.ChangePriority(new(Dispatcher, Clock), value.Priority);
+        Assert.Throws<ArgumentOutOfRangeException>(() => value.ChangePriority(new(Dispatcher, Clock), (EventPriority)99));
+        Assert.Throws<InvalidOperationException>(() => value.Transition(new(Dispatcher, Clock), EventTrigger.Assign));
+        Assert.Throws<ArgumentException>(() => value.Transition(new(Dispatcher, Clock), EventTrigger.Cancel, new string('x', EventLimits.Reason + 1)));
+        Assert.Throws<UnauthorizedAccessException>(() => value.ChangePriority(new(Dispatcher with { UserId = "" }, Clock), EventPriority.High));
+        Assert.Throws<UnauthorizedAccessException>(() => value.AddComment(new(Technician, Clock), "Unassigned technician"));
+        Assert.Equal(EventStatus.New, value.Status);
+        Assert.Equal(EventPriority.Normal, value.Priority);
+        Assert.Equal(revision, value.Revision);
+        Assert.Equal(history, value.History.Count);
+        Assert.Empty(value.Comments);
+    }
+
+    [Fact]
+    public void CreationRequiresAMessageIdentity()
+    {
+        var error = Assert.Throws<ArgumentException>(() => FieldEvent.Create(
+            new EventOrigin(Guid.Empty, "source", "external", new string('a', 64), "agent"),
+            new EventDetails("alarm", "Event", null, null, null, null, EventPriority.Normal, Clock.GetUtcNow()), Clock));
+        Assert.Equal("origin", error.ParamName);
+    }
+
+    [Theory]
+    [InlineData("type")]
+    [InlineData("search")]
+    [InlineData("technician")]
+    public void EveryTextFilterEnforcesItsOwnedMaximum(string field)
+    {
+        var query = field switch
+        {
+            "type" => new EventQuery(Type: new string('x', IngestionLimits.Type + 1)),
+            "search" => new EventQuery(Search: new string('x', IngestionLimits.Title + 1)),
+            _ => new EventQuery(TechnicianId: new string('x', EventLimits.UserId + 1))
+        };
+        Assert.False(EventQueries.Valid(query));
+    }
+
+    [Fact]
+    public void SearchAndTechnicianFiltersSelectOnlyMatchingEvents()
+    {
+        var assigned = Create();
+        assigned.Assign(new(Dispatcher, Clock), Technician.UserId, true);
+        var values = new[] { Create(), assigned }.AsQueryable();
+        var filter = new EventQuery(Search: "title", TechnicianId: Technician.UserId);
+        Assert.Equal(assigned.Id, Assert.Single(EventQueries.Filter(values, filter)).Id);
+        Assert.Empty(EventQueries.Filter(values, filter with { Search = "absent" }));
+        Assert.Empty(EventQueries.Filter(values, filter with { TechnicianId = "unrelated" }));
+    }
 
     [Theory]
     [InlineData(null)]
