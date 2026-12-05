@@ -7,6 +7,7 @@ using System.Text.Json;
 using FieldEventManagement.Backend.Domain.Events;
 using FieldEventManagement.Backend.Features.Events;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
@@ -86,6 +87,28 @@ public sealed class EventAuthorizationTests(SqlAuthenticationFixture fixture) : 
         var duplicate = await repeated.Content.ReadFromJsonAsync<FieldEventManagement.Contracts.BackendReceipt>(CancellationToken.None);
         Assert.Equal(receipt!.EventId, duplicate!.EventId);
         Assert.Equal(receipt.PersistedAtUtc, duplicate.PersistedAtUtc);
+        var changedPayload = payload with { Title = "Conflicting report" };
+        using var conflict = await machine.PostAsJsonAsync("/api/v1/ingestion/events", envelope with
+        {
+            Payload = changedPayload,
+            PayloadHash = FieldEventManagement.Contracts.CanonicalPayload.Hash(FieldEventManagement.Contracts.CanonicalPayload.Serialize(changedPayload))
+        }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        var ungrantedPayload = payload with { SourceId = "ungranted-source", ExternalEventId = Guid.NewGuid().ToString() };
+        using var ungranted = await machine.PostAsJsonAsync("/api/v1/ingestion/events", envelope with
+        {
+            MessageId = Guid.CreateVersion7(),
+            Payload = ungrantedPayload,
+            PayloadHash = FieldEventManagement.Contracts.CanonicalPayload.Hash(FieldEventManagement.Contracts.CanonicalPayload.Serialize(ungrantedPayload))
+        }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, ungranted.StatusCode);
+        await using (var verification = fixture.Database.CreateContext())
+        {
+            var persisted = Assert.Single(await verification.Events.Where(value => value.MessageId == envelope.MessageId).ToArrayAsync(CancellationToken.None));
+            Assert.Equal(payload.Title, persisted.Title);
+            Assert.Equal(envelope.PayloadHash, persisted.PayloadHash);
+            Assert.False(await verification.Events.AnyAsync(value => value.ExternalEventId == ungrantedPayload.ExternalEventId, CancellationToken.None));
+        }
         using var humanData = await machine.GetAsync("/api/v1/events", CancellationToken.None);
         Assert.Equal(HttpStatusCode.Forbidden, humanData.StatusCode);
         using var hub = await machine.PostAsync("/hubs/events/negotiate?negotiateVersion=1", null, CancellationToken.None);

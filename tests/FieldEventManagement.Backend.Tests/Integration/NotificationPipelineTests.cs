@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FieldEventManagement.Backend.Authentication;
 using FieldEventManagement.Backend.Features.Events;
 using FieldEventManagement.Backend.Features.Outbox;
@@ -7,6 +8,8 @@ using FieldEventManagement.Backend.Persistence;
 using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace FieldEventManagement.Backend.Tests.Integration;
 
@@ -17,6 +20,45 @@ public sealed class NotificationPipelineTests : IAsyncLifetime
     private readonly NotificationFixture fixture = new();
     public Task InitializeAsync() => fixture.InitializeAsync();
     public Task DisposeAsync() => fixture.DisposeAsync();
+
+    [Fact]
+    public async Task RevocationCannotRevokeAnotherSubjectsAuthorizationOrPushBinding()
+    {
+        var principal = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
+        var subscription = await fixture.SubscriptionAsync(principal, Guid.NewGuid().ToString("N"));
+        var forged = new ClaimsPrincipal(principal.Identities.Select(identity => identity.Clone()));
+        forged.SetClaim(OpenIddictConstants.Claims.Subject, fixture.DispatcherId);
+        Assert.Equal(fixture.TechnicianId, principal.GetClaim(OpenIddictConstants.Claims.Subject));
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var sessions = scope.ServiceProvider.GetRequiredService<HumanSessions>();
+        await sessions.RevokeAsync(forged, CancellationToken.None);
+        await using var database = fixture.Database.CreateContext();
+        var authorization = await database.Set<OpenIddictEntityFrameworkCoreAuthorization>().AsNoTracking()
+            .SingleAsync(value => value.Id == principal.GetAuthorizationId(), CancellationToken.None);
+        Assert.Equal(OpenIddictConstants.Statuses.Valid, authorization.Status);
+        Assert.Null((await database.PushSessionBindings.AsNoTracking().SingleAsync(value => value.SubscriptionId == subscription.Id, CancellationToken.None)).RevokedAtUtc);
+        Assert.NotNull(await sessions.FindEligibleAsync(principal, CancellationToken.None));
+        await sessions.RevokeAsync(principal, CancellationToken.None);
+        Assert.Null(await sessions.FindEligibleAsync(principal, CancellationToken.None));
+        Assert.NotNull((await database.PushSessionBindings.AsNoTracking().SingleAsync(value => value.SubscriptionId == subscription.Id, CancellationToken.None)).RevokedAtUtc);
+    }
+
+    [Fact]
+    public async Task SessionExpiringBetweenResolutionAndEnrollmentCannotCreateAPushBinding()
+    {
+        var principal = await fixture.SessionAsync(fixture.TechnicianId, "Technician");
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var session = await scope.ServiceProvider.GetRequiredService<HumanSessions>().FindEligibleAsync(principal, CancellationToken.None);
+        Assert.NotNull(session);
+        fixture.Clock.Advance(TimeSpan.FromDays(8));
+        var result = await scope.ServiceProvider.GetRequiredService<PushSubscriptions>()
+            .EnrollAsync(session, PushTestData.Enrollment(Guid.NewGuid().ToString("N")), CancellationToken.None);
+        Assert.Equal(EnrollmentOutcome.Disabled, result.Outcome);
+        Assert.Null(result.Subscription);
+        await using var database = fixture.Database.CreateContext();
+        Assert.False(await database.PushSubscriptions.AnyAsync(CancellationToken.None));
+        Assert.False(await database.PushSessionBindings.AnyAsync(CancellationToken.None));
+    }
 
     [Fact]
     public async Task AckBeforeSignalSendReturnsIsDurableAndCannotBeRegressedByBookkeeping()

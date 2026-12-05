@@ -1023,6 +1023,105 @@ Implement read-only snapshots first, then durable writes/replay, then the full-f
 The narrower [theoretical architecture](ARCHITECTURE.md#offline-technician-synchronization--future-design)
 remains a description of future work. No runtime implementation or acceptance is claimed here.
 
+### Phase 10 — OpenTelemetry observability and structured log export (P2)
+
+**Status:** proposed, not started. The user requested OpenTelemetry and proper logs for both server
+hosts on 5 December 2026. Confirmed scope decisions: OTLP export is opt-in through the standard
+`OTEL_EXPORTER_OTLP_ENDPOINT` environment variable, with the official console exporter in
+Development; all three signals (traces, metrics, logs) are in scope; telemetry is server-side only —
+the Angular client is explicitly out of scope. Without the environment variable, both hosts must
+behave exactly as they do today. This phase changes no business behavior and no API contract.
+
+#### Packages and version pins
+
+Add to `Directory.Packages.props` (central package management; host projects reference packages
+without versions, matching the existing pattern). OpenTelemetry .NET **1.21.0** is the current
+stable line (11 November 2026), targets `net10.0` natively and matches the pinned SDK; 1.21.0
+dropped `net8.0`/`net9.0`, which this repository does not use.
+
+| Package                                        | Version | Hosts          | Purpose                                                                                                                                                                             |
+| ---------------------------------------------- | ------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OpenTelemetry.Extensions.Hosting`             | 1.21.0  | Backend, Agent | `AddOpenTelemetry()` host lifecycle; seeds `service.name` and `deployment.environment.name` from host defaults                                                                      |
+| `OpenTelemetry.Exporter.OpenTelemetryProtocol` | 1.21.0  | Backend, Agent | OTLP export for all signals when an endpoint is configured                                                                                                                          |
+| `OpenTelemetry.Exporter.Console`               | 1.21.0  | Backend, Agent | Development-only spans/metrics output                                                                                                                                               |
+| `OpenTelemetry.Instrumentation.AspNetCore`     | 1.21.0  | Backend, Agent | Inbound HTTP request spans and built-in ASP.NET Core metrics                                                                                                                        |
+| `OpenTelemetry.Instrumentation.Http`           | 1.21.0  | Backend, Agent | Outbound `HttpClient` spans/metrics (push provider calls, Agent REST delivery) and W3C context propagation                                                                          |
+| `OpenTelemetry.Instrumentation.GrpcNetClient`  | 1.21.0  | Agent          | RPC attributes for the durable gRPC ingestion client; verify its current stability status at implementation and fall back to HTTP-only instrumentation if it is not release-quality |
+
+The core `OpenTelemetry` package arrives transitively with the hosting package. Verify every API
+against the pinned 1.21.0 documentation during implementation instead of assuming later-version
+examples; if the cross-signal `UseOtlpExporter()` extension is not stable in 1.21.0, register the
+per-signal `AddOtlpExporter()` alternatives.
+
+#### Registration design
+
+Both hosts already duplicate hosting infrastructure per process (`RequestDiagnosticsRegistration`,
+`UnexpectedExceptionHandler`); follow that pattern with one new `TelemetryRegistration` class per
+host rather than introducing a shared hosting project.
+
+| Concern    | Design                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activation | `builder.AddOpenTelemetry()`; exporters registered conditionally — console exporter when `IsDevelopment()`, OTLP exporter only when `OTEL_EXPORTER_OTLP_ENDPOINT` is present. No new `appsettings` keys; standard `OTEL_*` environment variables are the only configuration surface.                                                                                          |
+| Resource   | Hosting defaults (`service.name` = `FieldEventManagement.Backend` / `FieldEventManagement.Agent`), overridable through standard `OTEL_SERVICE_NAME` / `OTEL_RESOURCE_ATTRIBUTES`.                                                                                                                                                                                             |
+| Traces     | `AddAspNetCoreInstrumentation()`, `AddHttpClientInstrumentation()`, `AddSource()` for each host's own `ActivitySource`s. Filter `/health/*` probe requests from span export (probes poll frequently and add noise; keep their metrics).                                                                                                                                       |
+| Metrics    | ASP.NET Core and HttpClient built-in metrics (enabled by the instrumentation packages on .NET 10) plus `AddMeter("System.Runtime")` for runtime health.                                                                                                                                                                                                                       |
+| Logs       | Keep the existing JSON console provider unchanged — it feeds `docker compose logs`. Add the OpenTelemetry logger provider with `IncludeScopes = true` **only when an OTLP endpoint is configured**, so all three signals reach one backend without double console output. Trace/Span IDs attach from the existing `Activity` correlation in `RequestDiagnosticsRegistration`. |
+| Sampling   | Framework defaults for now; production tuning uses the standard `OTEL_TRACES_SAMPLER` environment variables (documented, not implemented here).                                                                                                                                                                                                                               |
+
+#### Application telemetry (proposed additions)
+
+- **Worker spans:** one `ActivitySource` per host (`FieldEventManagement.Backend`,
+  `FieldEventManagement.Agent`) around durable work that today only logs — queue forwarding, outbox
+  dispatch, push delivery, workflow command handling — so a trace connects an inbound request to its
+  asynchronous follow-up.
+- **Domain meters:** one `System.Diagnostics.Metrics.Meter` per host, with low-cardinality tags
+  only (outcome, transport, attempt bucket — never event IDs, user IDs or payload data):
+  - Backend: outbox backlog, push delivery attempts/outcomes/duration, workflow command outcomes.
+  - Agent: queue backlog, forwarding attempts/outcomes, dead-letter count.
+- **Log gap audit:** review silent rejection/failure paths (source-key authentication rejections,
+  ingestion refusals, command conflicts) and add `[LoggerMessage]` partial methods where an operator
+  currently gets no line, following the existing pattern and the `.NET standards` rule: structured
+  messages, correlation IDs, no secrets or private payloads.
+
+#### Verification gates
+
+| Gate                       | Content                                                                                                                                                           | Evidence                                                                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A — no-op parity           | Packages pinned; registration compiles; with no `OTEL_*` variables both hosts start and behave exactly as before, JSON console logs unchanged                     | `dotnet build FieldEventManagement.slnx --no-restore`; existing host smoke tests                                                                                                                        |
+| B — telemetry emitted      | Development console shows request spans and metrics while JSON logs stay unchanged; registration tests assert OTLP absent without the env var and present with it | `TestType=Unit` and `TestType=Component` runs per [testing guide](tests/TESTING_GUIDE.md), asserting through framework `ActivityListener`/`MeterListener` — no new test packages, no collector required |
+| C — application telemetry  | Worker spans and domain meters verified through the same listeners; log-audit additions covered                                                                   | Focused unit/component tests; `git diff --check`                                                                                                                                                        |
+| D — documentation          | Architecture, setup and open-source guides describe the implemented behavior; changelog entry written; links verified                                             | Link/anchor check and Markdown format check on changed files                                                                                                                                            |
+| E — live export (optional) | OTLP export to a collector the user provides                                                                                                                      | Only if the user runs a backend; recorded as user-confirmed delivery. Not required to complete gates A–D                                                                                                |
+
+#### Documentation after implementation
+
+- [Architecture](ARCHITECTURE.md): extend the existing structured-logging/health paragraph with the
+  telemetry flow (signals, opt-in OTLP, resource identity).
+- [Application setup](APPLICATION_SETUP.md): how to point a host at an OTLP endpoint, what
+  Development prints, and the TLS/egress caveat for remote collectors.
+- [Open-source solutions](docs/OPEN_SOURCE_SOLUTIONS.md): package rows for the OpenTelemetry
+  components.
+- `.github/changelog/YYYY-MM.md`: substantive-change entry when implemented (plan drafting alone
+  needs none).
+- Optional: a small observability-flow diagram under `docs/diagrams/` — decide at implementation,
+  only if it answers a concrete question the prose does not.
+
+#### Risks and mitigations
+
+| Risk                                                                       | Mitigation                                                                                   |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Semantic-convention attribute names can change between minors              | Pin exact versions centrally; treat span/metric attribute names as non-contractual in tests  |
+| Always-on OTLP without a collector would retry and flood logs              | OTLP is registered only when the endpoint variable is set                                    |
+| Remote OTLP endpoints may hit this machine's known TLS 1.3 egress failures | Prefer a local collector over HTTP/protobuf; treat as environment risk, not a product defect |
+| Double sink (JSON console + OTLP) costs extra work                         | Acceptable at current volumes; console stays the docker-log source of truth                  |
+| Health-probe noise in traces                                               | `/health/*` span filter (proposed above)                                                     |
+
+#### Explicitly out of scope
+
+Angular/browser RUM; a collector or Jaeger service in `compose.yaml` (possible follow-up profile);
+log aggregation, alerting and retention backends; dashboards; production sampling policy; W3C
+context propagation into the Angular client.
+
 ## 6. Acceptance test matrix
 
 | ID  | Status                                                                                                                                   | Scenario                                                                                                                                            | Expected / evidence                                                                                                                                                                                                                                                   |

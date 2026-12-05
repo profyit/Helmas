@@ -207,6 +207,8 @@ public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticatio
     {
         using var browser = fixture.Browser();
         var tokens = await fixture.HumanTokensAsync(browser, technician: true);
+        using var role = await GetAsync(browser, "api/v1/auth/probes/technician", tokens);
+        Assert.Equal(HttpStatusCode.NoContent, role.StatusCode);
         await using var database = fixture.Database.CreateContext();
         var user = await database.Users.SingleAsync(value => value.Email == fixture.Database.Demo.TechnicianEmail, CancellationToken.None);
         var other = await database.Users.SingleAsync(value => value.Email == fixture.Database.Demo.SecondTechnicianEmail, CancellationToken.None);
@@ -280,6 +282,8 @@ public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticatio
         using var issued = await browser.PostAsync("connect/token", form, CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
         var tokens = await issued.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+        using var machine = await GetAsync(browser, "api/v1/auth/probes/machine", tokens);
+        Assert.Equal(HttpStatusCode.NoContent, machine.StatusCode);
         Assert.False(tokens.TryGetProperty("refresh_token", out _));
         var jwt = new JsonWebToken(tokens.GetProperty("access_token").GetString());
         Assert.DoesNotContain(jwt.Claims, claim => claim.Type == "role");
@@ -299,6 +303,30 @@ public sealed class AuthenticationProtocolTests : IClassFixture<SqlAuthenticatio
             Assert.Equal(HttpStatusCode.Forbidden, disabled.StatusCode);
         }
         finally { grant.IsEnabled = true; await database.SaveChangesAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task SilentAuthorizationWithoutLoginReturnsProtocolErrorAndPreservesState()
+    {
+        using var browser = fixture.Browser();
+        var state = Guid.NewGuid().ToString("N");
+        using var response = await browser.GetAsync(QueryHelpers.AddQueryString("connect/authorize", new Dictionary<string, string?>
+        {
+            ["client_id"] = fixture.Database.Demo.SpaClientId,
+            ["response_type"] = "code",
+            ["redirect_uri"] = fixture.Database.Demo.SpaRedirectUri,
+            ["scope"] = "openid events.api",
+            ["code_challenge"] = new string('a', 43),
+            ["code_challenge_method"] = "S256",
+            ["prompt"] = "none",
+            ["state"] = state
+        }), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(new Uri(fixture.Database.Demo.SpaRedirectUri).GetLeftPart(UriPartial.Path), response.Headers.Location!.GetLeftPart(UriPartial.Path));
+        var query = QueryHelpers.ParseQuery(response.Headers.Location.Query);
+        Assert.Equal("login_required", query["error"].ToString());
+        Assert.Equal(state, query["state"].ToString());
+        Assert.False(query.ContainsKey("code"));
     }
 
     [Theory]

@@ -1054,3 +1054,133 @@ fresh `TestType=Unit` coverage. Component and SQL push reports are generated sep
 All 63 unit SVG files parse. Headless Edge rendered the policy class and method-metric table;
 the screenshot was visually inspected and shows CRAP 6–8 for the formerly red pure policies.
 The earlier requested report remains historical evidence. No changes were committed or staged.
+
+## Component and Docker SQL execution — 5 December 2026
+
+The user authorized executing the component and SQL-dependent paths left unmeasured by the unit-only
+artifact. The working tree was clean. This pass changes no application code or tests; it records
+fresh execution under `tests/TestResults/coverage/component-sql-execution-20261205/`.
+
+### Actual results
+
+| Debug suite                       | Passed | Failed / skipped | Application lines / branches |
+| --------------------------------- | -----: | ---------------- | ---------------------------- |
+| Unit                              |    362 | 0 / 0            | 30.6% / 35.7%                |
+| Component                         |    140 | 0 / 0            | 39.0% / 38.5%                |
+| Persistence                       |     19 | 0 / 0            | 10.6% / 5.5%                 |
+| Compatibility                     |     14 | 0 / 0            | 0.0% / 0.0%                  |
+| In-process SQL Integration        |    126 | 0 / 0            | 91.5% / 73.2%                |
+| Combined union of the five groups |    661 | 0 / 0            | 96.0% / 88.8%                |
+
+All **661** selected tests pass. The complete component suite exercises actual adapters, hosts,
+authentication, controlled HTTP delivery and startup boundaries. The complete in-process Backend
+SQL suite exercises actual provider transactions, replay, authorization, reads, migration/data
+preservation, notification/push concurrency and worker recovery, including the malformed-point
+HTTP 400/no-write regression. Compatibility probes execute no included application source, which
+remains explicit in their zero application-coverage measurement.
+
+The combined HTML reports **"No risk hotspots found."** Inspection of all 657 generated method rows
+confirms maximum complexity **9** and maximum CRAP **16**. These are fresh same-run execution metrics,
+with no source exclusions, threshold changes, test reclassification or percentages averaged together.
+Unit-only coverage remains separate; component and SQL results do not replace its meaning.
+
+### Execution boundaries and artifacts
+
+`dotnet build FieldEventManagement.slnx --no-restore` passes with zero warnings/errors. Native
+`dotnet test` ran the four local `TestType` selectors separately with `.runsettings`, TRX and individual
+result directories. Backend SQL ran with
+`TestType=Integration&FullyQualifiedName!~DeploymentTests` against the already healthy Docker SQL
+instance on `127.0.0.1:14333`. Existing credentials stayed in the test process environment;
+`Encrypt=True;TrustServerCertificate=False` remained enforced. Fixtures created/removed only their
+unique databases. No services, certificates, shared storage or application data were changed.
+
+The deployed Backend container was absent. Deployed endpoint/source-to-Backend checks, browser QA
+and manual/external push delivery were not run; no deployment was performed to manufacture those
+prerequisites. This does not limit the completed in-process component and SQL selections above.
+
+Pinned ReportGenerator produced separate `Unit`, `Component`, `Persistence`, `Compatibility` and
+`Integration-provider` HTML/SVG/JSON/Markdown reports and a `Combined/report/index.html` from their
+explicit five same-run inputs. Historical inputs are not merged. All 377 generated SVGs parse.
+Headless Edge rendered the combined summary, and its coverage/no-hotspot result was visually
+inspected. Changed Markdown formatting and `git diff --check` pass. No changes were staged or
+committed.
+
+## Combined coverage gap tests — 5 December 2026
+
+The user requested missing tests against the combined report. This pass adds **70 test cases** and
+strengthens existing authorization, REST ingestion and push enrollment assertions. Application code,
+test classifications, collector exclusions, risk thresholds and retry budgets are unchanged. The two
+existing modified evidence documents were preserved and extended.
+
+### Behavior exercised
+
+- Agent persistence: synchronous version advancement and append-only enforcement; rejection of
+  volatile storage and missing migrations; exhausted abandoned leases; retained receipts and audit
+  outcomes after timeout, network, protocol and malformed stored-payload failures. Actual forwarding
+  and cleanup workers recover from a controlled SQLite command failure and complete the original
+  delivery or cleanup, preserving its receipt.
+- Agent components: native registered REST/gRPC transports, protobuf request/receipt framing and
+  bearer metadata; dependency/operator endpoints; health status, network/timeout and caller
+  cancellation; invalid token lifetimes, cache-gate recovery and credential-origin restrictions.
+  Native gRPC HTTP boundaries are controlled without substituting the production client or transport.
+- Backend SQL: synchronous append-only audit protection; distinct health failures; request rejection
+  without history/receipt/outbox writes; push transport/protected-data failures and interrupted
+  leases; an ACK committed during eligibility that prevents sending; actual outbox retry and
+  completion after repairing its audience; push re-enrollment and expiry between session resolution
+  and enrollment; cross-subject revocation rejection; silent authorization and role probes; REST
+  conflict/forbidden responses with unchanged persisted content; demo grant/Identity initialization
+  failures that preserve existing records and do not disclose passwords.
+- Backend components and contracts: registered disabled-push behavior, native DNS cancellation,
+  production signing/encryption certificate registration with independently validated JWT output,
+  undefined receipt dispositions, invalid fingerprints and unknown event triggers. Certificate files
+  are generated for the test and removed; machine trust and production key configuration are untouched.
+
+### Verified results
+
+| Debug suite                |  Passed | Failed / skipped | Lines / branches  |
+| -------------------------- | ------: | ---------------- | ----------------- |
+| Unit                       |     373 | 0 / 0            | 33.6% / 36.6%     |
+| Component                  |     158 | 0 / 0            | 40.1% / 39.2%     |
+| Persistence                |      35 | 0 / 0            | 12.6% / 6.2%      |
+| Compatibility              |      14 | 0 / 0            | 0.0% / 0.0%       |
+| In-process SQL Integration |     151 | 0 / 0            | 93.0% / 74.3%     |
+| Combined union             | **731** | **0 / 0**        | **99.3% / 91.2%** |
+
+Combined covered lines increase from **3996/4160** to **4133/4160**; uncovered lines decrease from
+**164 to 27**. The collector reports **1693/1856** covered branches in the final union. All **657**
+method metric rows were inspected: maximum cyclomatic complexity remains **9**, maximum CRAP drops
+from **16 to 10**, and ReportGenerator reports **"No risk hotspots found."** This is not a claim of
+100% line or branch coverage. Percentages come directly from the native collector and ReportGenerator.
+
+Debug/Release solution builds complete with zero warnings/errors. Native `dotnet format
+FieldEventManagement.slnx --verify-no-changes --no-restore`, changed Markdown formatting and
+`git diff --check` pass. Native `dotnet test` uses `.runsettings`, `TestType` selectors and TRX;
+the Backend provider filter remains `TestType=Integration&FullyQualifiedName!~DeploymentTests`.
+SQL uses the previously authorized Docker instance at `127.0.0.1:14333`, process-only credentials,
+encrypted certificate-validated connections and uniquely owned fixture databases.
+
+Initial focused failures are retained. Native gRPC fixture DNS interception required configuring
+only the gRPC terminal handler; OpenIddict retains its required primary HTTP handler. The synchronous
+SQL comment test now uses a real fixture user to satisfy the author foreign key. A new ownership
+test initially used `ClaimsPrincipal.Clone()`, which shared its identity object; it now independently
+clones the identities and asserts the original subject is unchanged. The unchanged security/state
+assertions pass in the final complete suites; no application defect or relaxed expectation is claimed
+for these test setup corrections.
+
+### Artifacts and remaining limits
+
+Fresh evidence is under `tests/TestResults/coverage/coverage-completion-20261205/`. The final explicit
+five-input union uses only `Unit-final`, `Component-final`, `Persistence-final`, `Compatibility` and
+`Integration-accepted`. Focused, failed and superseded measurements are retained separately and
+excluded from the union. Pinned ReportGenerator generates each selected group's HTML/SVG/JSON and
+`Combined/report/index.html`. All **378** SVGs in the six final reports parse. Headless Edge renders
+the combined summary and its screenshot is visually inspected.
+
+The remaining 27 uncovered lines include public push-provider socket connection/ownership paths;
+the unresolved-duplicate rethrow and subscription uniqueness-race/session-revocation failure paths;
+outbox shutdown cancellation; validation-protected enum/actor guards; and compiler/constructor or
+closing-brace sequence points. Both transport retry-budget fall-through throws are unreachable with
+the fixed two-attempt loop; the token-cache rethrow follows a cancellation check that already throws
+when its catch filter is true. These are retained, not excluded or reached by weakening budgets,
+authorization, SSRF checks or TLS. Browser QA, deployed endpoints and real/manual push delivery remain
+unexecuted. No services or shared storage were reset, and no changes were staged or committed.

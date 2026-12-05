@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using FieldEventManagement.Agent.Configuration;
 using FieldEventManagement.Agent.Delivery;
 using FieldEventManagement.Agent.Ingestion;
 using FieldEventManagement.Agent.Persistence;
@@ -25,18 +26,22 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
     public string OperatorKey { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public TestQueueStorage Storage { get; } = new();
     public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? BackendResponse { get; set; }
+    public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? TokenResponse { get; set; }
     public Func<DeliveryEnvelope, DeliveryResult> QueueResponse { get; set; } = _ => new(DeliveryDisposition.Retry, "fixture-unavailable");
     private int tokenRequests;
     public int TokenRequests => Volatile.Read(ref tokenRequests);
     public long Capacity { get; set; } = 100;
     public bool FailDatabaseWrites { get; set; }
     public bool FailCommit { get; set; }
+    public bool UseRegisteredQueueTransport { get; set; }
+    public DeliveryTransport Transport { get; set; } = DeliveryTransport.Rest;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development").ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Delivery:BackendUrl"] = "https://backend.tests.localhost",
+            ["Delivery:Transport"] = ((int)Transport).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["Delivery:MaxOutstandingItems"] = Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["MachineAuthentication:Issuer"] = "https://backend.tests.localhost/",
             ["MachineAuthentication:ClientId"] = "fixture-agent",
@@ -54,10 +59,17 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
             services.AddDbContext<AgentDbContext>(options => options.AddInterceptors(new WriteFailureInterceptor(this), new CommitFailureInterceptor(this)));
             services.RemoveAll<IQueueStorageProbe>();
             services.AddSingleton<IQueueStorageProbe>(Storage);
-            services.RemoveAll<IEventTransport>();
-            services.AddSingleton<IEventTransport>(new FixtureQueueTransport(this));
+            if (!UseRegisteredQueueTransport)
+            {
+                services.RemoveAll<IEventTransport>();
+                services.AddSingleton<IEventTransport>(new FixtureQueueTransport(this));
+            }
             services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(handlerBuilder =>
                 handlerBuilder.AdditionalHandlers.Add(new FixtureBackendHandler(this))));
+            services.AddGrpcClient<Grpc.Health.V1.Health.HealthClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => new ControlledGrpcTransport());
+            services.AddGrpcClient<FieldEventManagement.Contracts.Grpc.Ingestion.IngestionClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => new ControlledGrpcTransport());
         });
     }
 
@@ -97,6 +109,12 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
     {
         public Task<DeliveryResult> DeliverAsync(DeliveryEnvelope envelope, CancellationToken cancellationToken) => Task.FromResult(owner.QueueResponse(envelope));
     }
+    private sealed class ControlledGrpcTransport : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The fixture's controlled response handler must complete gRPC requests before network transport.");
+    }
+
     private sealed class FixtureBackendHandler(AgentTestApplication owner) : DelegatingHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -104,6 +122,7 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
             if (request.RequestUri?.AbsolutePath == "/connect/token")
             {
                 var number = Interlocked.Increment(ref owner.tokenRequests);
+                if (owner.TokenResponse is { } tokenResponse) return tokenResponse(request, cancellationToken);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 { Content = JsonContent.Create(new { access_token = "fixture-token-" + number, token_type = "Bearer", expires_in = 600 }) });
             }

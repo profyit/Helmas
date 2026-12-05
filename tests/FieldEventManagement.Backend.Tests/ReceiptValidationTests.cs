@@ -6,6 +6,16 @@ namespace FieldEventManagement.Backend.Tests;
 [Trait("TestType", "Unit")]
 public sealed class ReceiptValidationTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void UndefinedDispositionCannotCreateASuccessReceipt(int disposition)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => BackendReceipt.Create(
+            EventId, MessageId, DateTimeOffset.UtcNow, (IngestionReceiptDisposition)disposition));
+        Assert.Equal("disposition", error.ParamName);
+    }
+
     private static readonly Guid MessageId = Guid.Parse("019b0000-0000-7000-8000-000000000001");
     private static readonly Guid EventId = Guid.Parse("019b0000-0000-7000-8000-000000000002");
 

@@ -13,6 +13,28 @@ public sealed partial class EventDomainTests
     private static readonly EventActor Technician = new("technician", ActorRole.Technician, true);
     private static readonly TimeProvider Clock = new FixedClock();
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-fingerprint")]
+    [InlineData("gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg")]
+    public void CreationRejectsMissingShortAndNonHexFingerprints(string? fingerprint)
+    {
+        var origin = new EventOrigin(Guid.NewGuid(), "source", "event", fingerprint!, "agent");
+        var details = new EventDetails("type", "title", null, null, null, null, EventPriority.Normal, Clock.GetUtcNow());
+        var error = Assert.Throws<ArgumentException>(() => FieldEvent.Create(origin, details, Clock));
+        Assert.Equal("origin", error.ParamName);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void UnknownTriggerCannotBecomeAnAllowedAction(int trigger)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => FieldEvent.Action((EventTrigger)trigger));
+        Assert.Equal("trigger", error.ParamName);
+    }
+
     public static TheoryData<EventStatus, EventTrigger, EventStatus?> TransitionMatrix
     {
         get

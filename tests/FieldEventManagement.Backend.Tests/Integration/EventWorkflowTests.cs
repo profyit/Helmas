@@ -12,6 +12,38 @@ namespace FieldEventManagement.Backend.Tests.Integration;
 [Trait("TestType", "Integration")]
 public sealed class EventWorkflowTests(WorkflowFixture fixture) : IClassFixture<WorkflowFixture>
 {
+    [Theory]
+    [InlineData("duplicate", CommandDisposition.Conflict)]
+    [InlineData("wrong-requester", CommandDisposition.NotFound)]
+    [InlineData("request-version", CommandDisposition.Conflict)]
+    [InlineData("decided", CommandDisposition.Conflict)]
+    [InlineData("assigned", CommandDisposition.Conflict)]
+    public async Task RejectedRequestCommandsPreserveHistoryReceiptsAndRequestState(string fault, CommandDisposition expected)
+    {
+        var id = await fixture.CreateEventAsync();
+        var created = await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, new(EventCommandKind.CreateRequest)));
+        if (fault == "decided")
+            await CompleteAsync(id, fixture.Technician, await fixture.CommandAsync(id, new(EventCommandKind.WithdrawRequest, Request: created.ResultId)));
+        if (fault == "assigned")
+            await CompleteAsync(id, fixture.Dispatcher, await fixture.CommandAsync(id, new(EventCommandKind.Assign, Technician: fixture.Technician.UserId)));
+        var command = await fixture.CommandAsync(id, fault is "duplicate" or "assigned"
+            ? new(EventCommandKind.CreateRequest)
+            : new(fault == "wrong-requester" ? EventCommandKind.WithdrawRequest : EventCommandKind.RejectRequest, Request: created.ResultId));
+        if (fault == "request-version") command = command with { RequestVersion = Convert.ToBase64String(new byte[8]) };
+        var actor = fault == "wrong-requester" ? fixture.SecondTechnician
+            : fault is "decided" or "request-version" ? fixture.Dispatcher : fixture.Technician;
+        await using var database = fixture.Database.CreateContext();
+        var history = await database.EventHistory.CountAsync(value => value.EventId == id, CancellationToken.None);
+        var requests = await database.AssignmentRequests.AsNoTracking().Where(value => value.EventId == id)
+            .Select(value => new { value.Id, value.Status, value.DecidedAtUtc, value.DecidedByUserId }).ToArrayAsync(CancellationToken.None);
+        Assert.Equal(expected, (await fixture.ExecuteAsync(new(id, actor, command))).Disposition);
+        Assert.Equal(history, await database.EventHistory.CountAsync(value => value.EventId == id, CancellationToken.None));
+        Assert.Equal(requests, await database.AssignmentRequests.AsNoTracking().Where(value => value.EventId == id)
+            .Select(value => new { value.Id, value.Status, value.DecidedAtUtc, value.DecidedByUserId }).ToArrayAsync(CancellationToken.None));
+        Assert.False(await database.CommandReceipts.AnyAsync(value => value.OperationId == command.OperationId, CancellationToken.None));
+        Assert.False(await database.OutboxMessages.AnyAsync(value => value.OperationId == command.OperationId, CancellationToken.None));
+    }
+
     [Fact]
     public async Task RealAssignmentWorkWaitCommentReassignmentAndClosureAreAtomicAndOldOwnerCannotReplay()
     {

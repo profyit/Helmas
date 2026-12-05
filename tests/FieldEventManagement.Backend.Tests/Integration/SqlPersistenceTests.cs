@@ -16,6 +16,78 @@ public sealed class SqlPersistenceTests(SqlDatabaseFixture fixture) : IClassFixt
     private static readonly EventActor Dispatcher = new("dispatcher", ActorRole.Dispatcher, true);
 
     [Fact]
+    public async Task DemoInitializationRefusesToRebindAnExistingSourceGrant()
+    {
+        await using var database = fixture.CreateContext();
+        var grant = await database.AgentSourceGrants.SingleAsync(CancellationToken.None);
+        var originalApplication = grant.ApplicationId;
+        var otherApplication = await database.Set<OpenIddictEntityFrameworkCoreApplication>()
+            .SingleAsync(value => value.ClientId == fixture.Demo.SpaClientId, CancellationToken.None);
+        var otherApplicationId = otherApplication.Id;
+        Assert.NotNull(otherApplicationId);
+        grant.ApplicationId = otherApplicationId;
+        await database.SaveChangesAsync(CancellationToken.None);
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.StartAsync(migrate: false));
+            Assert.Contains("Existing records were preserved", error.Message, StringComparison.Ordinal);
+            await using var verification = fixture.CreateContext();
+            Assert.Equal(otherApplicationId, (await verification.AgentSourceGrants.SingleAsync(CancellationToken.None)).ApplicationId);
+            Assert.Equal(3, await verification.Users.CountAsync(CancellationToken.None));
+        }
+        finally
+        {
+            grant.ApplicationId = originalApplication;
+            await database.SaveChangesAsync(CancellationToken.None);
+        }
+        await fixture.StartAsync(migrate: false);
+    }
+
+    [Fact]
+    public async Task DemoIdentityFailureDoesNotPersistTheInvalidUserOrDiscloseItsPassword()
+    {
+        var originalEmail = fixture.Demo.DispatcherEmail;
+        var originalPassword = fixture.Demo.DispatcherPassword;
+        var email = $"rejected-{Guid.NewGuid():N}@tests.localhost";
+        const string invalidPassword = "testpasswordwithoutrequiredcharacterclasses";
+        try
+        {
+            fixture.Demo.DispatcherEmail = email;
+            fixture.Demo.DispatcherPassword = invalidPassword;
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.StartAsync(migrate: false));
+            Assert.Contains("Demo identity initialization failed", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(invalidPassword, error.Message, StringComparison.Ordinal);
+            await using var database = fixture.CreateContext();
+            Assert.False(await database.Users.AnyAsync(value => value.Email == email, CancellationToken.None));
+            Assert.True(await database.Users.AnyAsync(value => value.Email == originalEmail, CancellationToken.None));
+        }
+        finally
+        {
+            fixture.Demo.DispatcherEmail = originalEmail;
+            fixture.Demo.DispatcherPassword = originalPassword;
+        }
+        await fixture.StartAsync(migrate: false);
+    }
+
+    [Fact]
+    public async Task SynchronousSavePersistsDomainChangesButRejectsAuditMutation()
+    {
+        await using var context = fixture.CreateContext();
+        var value = NewEvent(context);
+        context.SaveChanges();
+        var dispatcher = await context.Users.SingleAsync(user => user.Email == fixture.Demo.DispatcherEmail, CancellationToken.None);
+        value.AddComment(new(new EventActor(dispatcher.Id, ActorRole.Dispatcher, true), TimeProvider.System), "Synchronous persistence regression");
+        context.SaveChanges();
+        var history = value.History.First();
+        var originalActor = history.ActorId;
+        context.Entry(history).Property(entry => entry.ActorId).CurrentValue = "tampered";
+        Assert.Throws<InvalidOperationException>(() => context.SaveChanges());
+        await using var verification = fixture.CreateContext();
+        Assert.Equal(originalActor, (await verification.EventHistory.SingleAsync(entry => entry.Id == history.Id, CancellationToken.None)).ActorId);
+        Assert.True(await verification.EventComments.AnyAsync(comment => comment.EventId == value.Id && comment.Text == "Synchronous persistence regression", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task FreshMigrationAndRepeatedStartupPreserveAccountsClientsAndData()
     {
         await using var scope = fixture.Services.CreateAsyncScope();

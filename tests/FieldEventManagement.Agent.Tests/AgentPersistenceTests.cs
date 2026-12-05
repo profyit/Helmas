@@ -56,6 +56,38 @@ public sealed class AgentPersistenceTests : IAsyncLifetime
         finally { File.Delete(missingPath); }
     }
 
+    [Theory]
+    [InlineData("Data Source=:memory:")]
+    [InlineData("Data Source=volatile;Mode=Memory")]
+    public async Task InitializerRejectsVolatileStorageBeforeCreatingASchema(string connectionString)
+    {
+        await using var services = new ServiceCollection().AddDbContext<AgentDbContext>(options => options.UseSqlite(connectionString)).BuildServiceProvider();
+        var initializer = new AgentDatabaseInitializer(services.GetRequiredService<IServiceScopeFactory>(), new ConfigurationBuilder().Build());
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => initializer.StartAsync(CancellationToken.None));
+        Assert.Contains("durable SQLite file", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadinessRejectsAConnectableStoreWithoutMigrations()
+    {
+        var path = databasePath + ".unmigrated";
+        try
+        {
+            await using var services = new ServiceCollection()
+                .AddSingleton(Microsoft.Extensions.Options.Options.Create(new FieldEventManagement.Agent.Configuration.DeliveryOptions()))
+                .AddDbContext<AgentDbContext>(options => options.UseSqlite($"Data Source={path};Pooling=False"))
+                .BuildServiceProvider();
+            var check = new FieldEventManagement.Agent.Health.DurableIngestionHealthCheck(
+                services.GetRequiredService<Microsoft.Extensions.Options.IOptions<FieldEventManagement.Agent.Configuration.DeliveryOptions>>(),
+                services.GetRequiredService<IServiceScopeFactory>());
+            var result = await check.CheckHealthAsync(new Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext(), CancellationToken.None);
+            Assert.Equal(Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy, result.Status);
+            Assert.Equal(false, result.Data["initialized"]);
+            Assert.Equal(false, result.Data["storeInitialized"]);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public async Task RetainedReceiptsEnforceCaseSensitiveIdentityAfterPayloadCleanup()
     {
@@ -159,6 +191,29 @@ public sealed class AgentPersistenceTests : IAsyncLifetime
         var receipt = await context.IngestionReceipts.SingleAsync(CancellationToken.None);
         receipt.PayloadHash = new string('b', 64);
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SynchronousSaveAdvancesVersionsAndPreservesAppendOnlyRecords(bool mutateAudit)
+    {
+        await using var context = CreateContext();
+        var row = Add(context, "source", Guid.NewGuid().ToString());
+        context.SaveChanges();
+        var originalVersion = row.Version;
+        row.LastErrorCode = "verified-update";
+        var audit = new QueueAudit { MessageId = row.MessageId, Action = QueueAuditAction.Claimed, Actor = "original", AtUtc = DateTimeOffset.UtcNow, Attempt = 1 };
+        context.QueueAudits.Add(audit);
+        context.SaveChanges();
+        Assert.NotEqual(originalVersion, row.Version);
+        if (mutateAudit) audit.Actor = "tampered";
+        else (await context.IngestionReceipts.SingleAsync(CancellationToken.None)).PayloadHash = new string('b', 64);
+        Assert.Throws<InvalidOperationException>(() => context.SaveChanges());
+        await using var verification = CreateContext();
+        Assert.Equal("original", (await verification.QueueAudits.SingleAsync(CancellationToken.None)).Actor);
+        Assert.Equal(new string('a', 64), (await verification.IngestionReceipts.SingleAsync(CancellationToken.None)).PayloadHash);
+        Assert.Equal(row.Version, (await verification.QueuedEvents.SingleAsync(CancellationToken.None)).Version);
     }
 
     private static QueuedEvent Add(AgentDbContext context, string source, string external)

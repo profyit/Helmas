@@ -32,6 +32,32 @@ public sealed class QueueDeliveryTests : IClassFixture<DurableQueueFixture>
         Assert.True(await CompleteAsync(recovered.MessageId, "second", DeliveryResult.Success));
     }
 
+    [Fact]
+    public async Task AbandonedFinalAttemptDeadLettersBeforeAnotherNetworkClaim()
+    {
+        var original = fixture.Options.MaxAttempts;
+        fixture.Options.MaxAttempts = 1;
+        try
+        {
+            await SeedAsync();
+            var claimed = Assert.Single(await ClaimAsync("abandoned"));
+            fixture.Clock.Advance(fixture.Options.LeaseDuration);
+            Assert.Empty(await ClaimAsync("recovery"));
+            await using var scope = fixture.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
+            var row = await database.QueuedEvents.SingleAsync(CancellationToken.None);
+            Assert.Equal(claimed.MessageId, row.MessageId);
+            Assert.Equal(QueueStatus.DeadLetter, row.Status);
+            Assert.Equal(1, row.Attempts);
+            Assert.Equal("attempts-exhausted", row.LastErrorCode);
+            Assert.Null(row.LeaseOwner);
+            Assert.Null(row.LeaseExpiresAtUtc);
+            Assert.Contains(await database.QueueAudits.Where(value => value.MessageId == row.MessageId).ToListAsync(CancellationToken.None),
+                value => value.Action == QueueAuditAction.DeadLettered && value.Actor == "recovery" && value.ErrorCode == "attempts-exhausted");
+        }
+        finally { fixture.Options.MaxAttempts = original; }
+    }
+
     [Theory]
     [InlineData(DeliveryDisposition.Delivered, QueueStatus.Delivered, QueueAuditAction.Delivered)]
     [InlineData(DeliveryDisposition.Retry, QueueStatus.DeadLetter, QueueAuditAction.DeadLettered)]

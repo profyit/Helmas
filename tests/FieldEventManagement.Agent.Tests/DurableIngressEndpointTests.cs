@@ -13,6 +13,36 @@ namespace FieldEventManagement.Agent.Tests;
 public sealed class DurableIngressEndpointTests
 {
     [Fact]
+    public async Task OperatorSummaryAndDependencyHealthUseTheirRealBoundaries()
+    {
+        await using var factory = new AgentTestApplication();
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.Add("X-Operator-Key", "incorrect-key");
+        using (var rejected = await client.GetAsync("/api/v1/operations/queue/summary", CancellationToken.None))
+            Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Operator-Key");
+        client.DefaultRequestHeaders.Add("X-Operator-Key", factory.OperatorKey);
+        using (var summary = await client.GetAsync("/api/v1/operations/queue/summary", CancellationToken.None))
+        {
+            Assert.Equal(HttpStatusCode.OK, summary.StatusCode);
+            using var body = JsonDocument.Parse(await summary.Content.ReadAsStringAsync(CancellationToken.None));
+            Assert.Equal(0, body.RootElement.GetProperty("measurement").GetProperty("outstandingItems").GetInt64());
+            Assert.Empty(body.RootElement.GetProperty("statuses").EnumerateArray());
+        }
+        using (var invalid = await client.GetAsync("/api/v1/operations/queue/dead-letters?skip=-1", CancellationToken.None))
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using (var missing = await client.PostAsync($"/api/v1/operations/queue/{Guid.NewGuid()}/replay", null, CancellationToken.None))
+            Assert.Equal(HttpStatusCode.Conflict, missing.StatusCode);
+        factory.BackendResponse = (request, _) =>
+        {
+            Assert.Equal("/health/live", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        };
+        using var health = await client.GetAsync("/health/dependencies", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal("Healthy", await health.Content.ReadAsStringAsync(CancellationToken.None));
+    }
+    [Fact]
     public async Task HttpReceiptIsDurableAndSourceIdentityIsDerivedBeforeDuplicateCapacityHandling()
     {
         await using var factory = new AgentTestApplication { Capacity = 1 };

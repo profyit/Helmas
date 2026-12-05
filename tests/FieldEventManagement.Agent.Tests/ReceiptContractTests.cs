@@ -7,6 +7,16 @@ namespace FieldEventManagement.Agent.Tests;
 public sealed class ReceiptContractTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void UndefinedDispositionCannotCreateASuccessReceipt(int disposition)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => BackendReceipt.Create(
+            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, (IngestionReceiptDisposition)disposition));
+        Assert.Equal("disposition", error.ParamName);
+    }
+
+    [Theory]
     [InlineData(IngestionReceiptDisposition.Created, "created", 1)]
     [InlineData(IngestionReceiptDisposition.AlreadyAccepted, "alreadyAccepted", 2)]
     public void TypedReceiptsPreservePublishedRestTokensAndExplicitGrpcMapping(IngestionReceiptDisposition disposition, string wireValue, int grpcValue)

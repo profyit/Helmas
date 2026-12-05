@@ -19,6 +19,20 @@ namespace FieldEventManagement.Backend.Tests.Integration;
 [Trait("TestType", "Integration")]
 public sealed class PushApiTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PushConfigurationExposesOnlyTheEnabledPublicKey(bool enabled)
+    {
+        await using var factory = enabled ? Factory() : fixture.NewInstance();
+        using var client = Browser(factory);
+        await AuthenticateAsync(client);
+        var result = await client.GetFromJsonAsync<PushConfiguration>("/api/v1/push/configuration", CancellationToken.None);
+        Assert.NotNull(result);
+        Assert.Equal(enabled, result.Enabled);
+        var expected = factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PushOptions>>().Value;
+        Assert.Equal(enabled ? expected.PublicKey : "", result.PublicKey);
+    }
     [Fact]
     public async Task InvalidCurvePointReturnsBadRequestWithoutPersistingASubscriptionOrBinding()
     {
@@ -63,6 +77,15 @@ public sealed class PushApiTests(SqlAuthenticationFixture fixture) : IClassFixtu
         Assert.DoesNotContain(own!, value => value.Id == enrolled.Id);
         using var removed = await first.DeleteAsync($"/api/v1/push/subscriptions/{enrolled.Id}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        using var renewed = await first.PostAsJsonAsync("/api/v1/push/subscriptions", input, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+        var restored = await renewed.Content.ReadFromJsonAsync<PushSubscriptionView>(CancellationToken.None);
+        Assert.Equal(enrolled.Id, restored!.Id);
+        Assert.True(restored.BoundToCurrentSession);
+        await using var verification = fixture.Database.CreateContext();
+        Assert.True((await verification.PushSubscriptions.SingleAsync(value => value.Id == enrolled.Id, CancellationToken.None)).IsEnabled);
+        var binding = Assert.Single(await verification.PushSessionBindings.Where(value => value.SubscriptionId == enrolled.Id).ToArrayAsync(CancellationToken.None));
+        Assert.Null(binding.RevokedAtUtc);
     }
     [Fact]
     public async Task LocalLogoutRevokesOnlyItsSessionAndTellsBrowserToPreserveOtherBindings()
