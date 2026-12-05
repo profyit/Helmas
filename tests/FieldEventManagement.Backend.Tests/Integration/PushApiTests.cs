@@ -7,6 +7,7 @@ using FieldEventManagement.Backend.Persistence.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,26 @@ namespace FieldEventManagement.Backend.Tests.Integration;
 [Trait("TestType", "Integration")]
 public sealed class PushApiTests(SqlAuthenticationFixture fixture) : IClassFixture<SqlAuthenticationFixture>
 {
+    [Fact]
+    public async Task InvalidCurvePointReturnsBadRequestWithoutPersistingASubscriptionOrBinding()
+    {
+        await using var factory = Factory();
+        using var client = Browser(factory);
+        await AuthenticateAsync(client);
+        var point = new byte[PushEndpointPolicy.PublicKeyBytes];
+        point[0] = PushEndpointPolicy.UncompressedPoint;
+        var input = PushTestData.Enrollment(Guid.NewGuid().ToString("N")) with { P256dh = WebEncoders.Base64UrlEncode(point) };
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var subscriptions = await database.PushSubscriptions.CountAsync(CancellationToken.None);
+        var bindings = await database.PushSessionBindings.CountAsync(CancellationToken.None);
+        using var response = await client.PostAsJsonAsync("/api/v1/push/subscriptions", input, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain(input.Auth, await response.Content.ReadAsStringAsync(CancellationToken.None));
+        Assert.Equal(subscriptions, await database.PushSubscriptions.CountAsync(CancellationToken.None));
+        Assert.Equal(bindings, await database.PushSessionBindings.CountAsync(CancellationToken.None));
+    }
+
     [Fact]
     public async Task EnrollmentProtectsKeysAndOwnershipIsNeverTransferredByDeviceId()
     {

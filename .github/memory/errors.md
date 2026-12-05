@@ -47,6 +47,10 @@ Historical advice does not authorize validation or security bypasses.
   to the same safe failed validation result. Do not accept invalid keys or disclose key material.
 - Evidence: `PushOptionsTests` supplies an invalid curve point through the real validator and checks
   failed validation and redacted output, alongside valid-key and other malformed-key cases.
+- Extension confirmed 2026-12-05: the same Windows CNG wrapper also escaped
+  `PushEndpointPolicy.ValidKeys` through `ECDiffieHellman.Create(ECParameters)`. Apply the same
+  safe rejection at subscription-key validation; `PushEndpointValidationTests` verifies an invalid
+  all-zero point is rejected while a real P-256 key remains accepted.
 
 ### Authentication startup caching must follow its injected client — 2026-12-04
 

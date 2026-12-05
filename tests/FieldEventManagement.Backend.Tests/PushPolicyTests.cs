@@ -12,31 +12,6 @@ namespace FieldEventManagement.Backend.Tests;
 [Trait("TestType", "Component")]
 public sealed class PushPolicyTests
 {
-    [Theory]
-    [InlineData("http://fcm.googleapis.com/send")]
-    [InlineData("https://fcm.googleapis.com.evil.example/send")]
-    [InlineData("https://fcm.googleapis.com@evil.example/send")]
-    [InlineData("https://fcm.googleapis.com:444/send")]
-    [InlineData("https://fcm.googleapis.com/send#fragment")]
-    [InlineData("https://127.0.0.1/send")]
-    [InlineData("https://localhost/send")]
-    public void UntrustedSubscriptionAuthoritiesAreRejected(string endpoint) => Assert.False(
-        new PushEndpointPolicy(Options.Create(PushTestData.Options()), new PublicTestResolver()).ValidUri(endpoint));
-    [Theory]
-    [InlineData("127.0.0.1", false)]
-    [InlineData("10.0.0.1", false)]
-    [InlineData("100.64.0.1", false)]
-    [InlineData("169.254.169.254", false)]
-    [InlineData("192.168.1.2", false)]
-    [InlineData("198.18.0.1", false)]
-    [InlineData("::1", false)]
-    [InlineData("fd00::1", false)]
-    [InlineData("::ffff:127.0.0.1", false)]
-    [InlineData("2001:db8::1", false)]
-    [InlineData("2002:a00:1::", false)]
-    [InlineData("8.8.8.8", true)]
-    [InlineData("2001:4860:4860::8888", true)]
-    public void OnlyPublicAddressesMayBeConnected(string address, bool expected) => Assert.Equal(expected, PushEndpointPolicy.IsPublic(IPAddress.Parse(address)));
     [Fact]
     public async Task DnsIsRevalidatedAndPrivateRebindingIsRejectedAtTheConnectionBoundary()
     {
@@ -47,16 +22,6 @@ public sealed class PushPolicyTests
         {
             await using var stream = await policy.ConnectAsync(new DnsEndPoint("fcm.googleapis.com", 443), CancellationToken.None);
         });
-    }
-    [Fact]
-    public void VapidConfigurationValidatesMatchingKeysAndDoesNotRevealPrivateMaterial()
-    {
-        var value = PushTestData.Options(); var validator = new PushOptionsValidator();
-        Assert.True(validator.Validate(null, value).Succeeded);
-        var different = PushTestData.Options(); value.PrivateKey = different.PrivateKey;
-        var result = validator.Validate(null, value); Assert.True(result.Failed);
-        Assert.DoesNotContain(value.PrivateKey, string.Join(',', result.Failures!));
-        value.Enabled = false; Assert.True(validator.Validate(null, value).Succeeded);
     }
     [Theory]
     [InlineData(HttpStatusCode.Created, PushOutcome.Accepted)]

@@ -965,3 +965,92 @@ All 377 generated SVG files parse. Headless Edge rendered the combined summary, 
 inspected and shows the empty hotspot table and measured coverage. Method metrics were inspected
 across all generated class pages. Markdown formatting and `git diff --check` pass. No changes were
 committed or staged.
+
+## Unit-only policy risk improvements — 5 December 2026
+
+The requested artifact is the unit-only report under `complexity-under10-20261205/Unit/report`,
+which deliberately measures the whole included application using only unit execution. Unlike the
+previous combined report, its missing endpoint, transport, worker and SQL execution remains visible.
+This pass preserves that denominator and the existing reporting thresholds. The tree was clean at
+the start. New evidence is under `tests/TestResults/coverage/unit-risk-improvements-20261205/`.
+
+### Measured unit-only improvement
+
+| Method                                           | Previous CRAP | Current CRAP |
+| ------------------------------------------------ | ------------: | -----------: |
+| Backend `EventPayloadValidator.HasOffset`        |            72 |            8 |
+| `InvalidationKindConverter.Read`                 |            42 |            6 |
+| `OpenApiEnumSchemaTransformer.TransformAsync`    |            42 |            6 |
+| `OpenApiEnumSchemaTransformer.HasEnumDefinition` |            42 |            6 |
+| `PushEndpointPolicy.ValidUri`                    |            72 |            8 |
+| `PushEndpointPolicy.ValidAuthority`              |            42 |            6 |
+| `PushEndpointPolicy.IsPublic`                    |            42 |            6 |
+| `PushEndpointPolicy.ValidKeys`                   |            42 |            6 |
+
+These eight method scores are green under unchanged thresholds. The count of red unit-only method
+entries falls from **96 to 88**; the report is **not entirely green**, and its maximum score remains
+72 on unexecuted methods. Unit application coverage rises from **29.1% lines / 31.9% branches** to
+**30.6% / 35.7%**. The maximum measured cyclomatic complexity remains **9**.
+
+The added tests exercise real pure production owners without a database, HTTP exchange or DNS:
+
+- `PushEndpointValidationTests` validates exact provider/subdomain boundaries, credentials, ports,
+  fragments, IP literals, URI length, IPv4/IPv6/mapped-address exclusions and valid public addresses.
+  Key cases use real P-256 crypto and reject malformed base64, length, prefix, curve point and auth
+  material. Its resolver throws if pure URI validation ever tries DNS.
+- `OpenApiEnumSchemaTests` verifies numeric values and names, nullable enum types, preservation of
+  unrelated extensions, empty metadata and existing enum/union definitions. Primitive schemas remain
+  unchanged. It invokes the real transformer directly with the pinned native context type.
+- `InvalidationContractTests` checks numeric and legacy persisted names, numeric writes and malformed
+  JSON failures. Backend timestamp cases verify positive/negative offsets, millisecond precision,
+  missing/malformed offsets and invalid dates against explicit UTC expectations.
+
+The old push component class mixed 21 pure URI/IP/options checks with DNS and HTTP sender tests.
+Those 21 checks now live in the Unit class, matching the existing test-type definitions; their
+expectations are preserved. Another **54 new unit cases** cover missing boundaries. DNS, connections,
+authentication hosts, HTTP senders and SQL tests retain their corresponding types. No integration or
+component execution is merged into the unit report, and no source is excluded to improve its score.
+
+### Confirmed bug and provider regression
+
+The malformed-point unit case initially reproduced `PlatformNotSupportedException` wrapping a
+`CryptographicException` from Windows CNG's `ECDiffieHellman.Create(ECParameters)`. The existing
+subscription validator caught format/crypto/argument errors but let that provider wrapper escape.
+It now translates the wrapper to the same failed validation result. Real valid P-256 input remains
+accepted; curve/encoding validation is not bypassed. The existing error-memory lesson was extended
+to include this second affected crypto boundary.
+
+`PushApiTests.InvalidCurvePointReturnsBadRequestWithoutPersistingASubscriptionOrBinding` exercises
+the actual authenticated route and SQL-backed service with the malformed point. It asserts HTTP 400,
+no auth-secret echo and unchanged subscription/binding counts. The authorized Docker SQL instance
+uses the existing secure process-supplied credential, encrypted certificate-validated connection and
+isolated fixture database. No shared data, services, certificates or trust settings were changed.
+
+### Scope limits
+
+The remaining 88 red unit entries include route/startup registration, identity/session flows,
+delivery transports/workers and SQL mutations, plus private policy code reached through those
+boundaries. A pure unit suite does not establish their runtime acceptance. Their proper component,
+persistence and integration evidence remains separate. Making the unit-only artifact entirely green
+would require broader execution, excluding uncovered code, misclassifying those suites or further
+fragmenting cohesive methods solely for scores; none of those report changes was made here.
+
+### Verification and artifacts
+
+All **506** selected tests pass: **362 Unit**, **140 Component**, and **4 SQL Push API** cases.
+The malformed-point test initially failed with the real Windows provider exception; its unchanged
+false/HTTP-400 expectations pass after the validation fix. Failed evidence remains under
+`Key-validation`, and focused earlier results remain under `Focused`.
+
+Debug and Release solution builds report zero warnings/errors. Native `dotnet format
+FieldEventManagement.slnx --verify-no-changes --no-restore`, changed Markdown formatting and
+`git diff --check` pass. Commands use the existing native test runners, `.runsettings`, `TestType`
+selectors, the scoped `FullyQualifiedName~PushApiTests` filter, TRX and pinned ReportGenerator.
+No whole-provider, browser, deployment or manual delivery rerun is claimed.
+
+The refreshed unit artifact is `Unit/report/index.html` in this pass's run directory. It uses only
+fresh `TestType=Unit` coverage. Component and SQL push reports are generated separately under
+`Component/report` and `Integration-push/report`; they are not merged into the unit artifact.
+All 63 unit SVG files parse. Headless Edge rendered the policy class and method-metric table;
+the screenshot was visually inspected and shows CRAP 6–8 for the formerly red pure policies.
+The earlier requested report remains historical evidence. No changes were committed or staged.

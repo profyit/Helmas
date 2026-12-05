@@ -47,7 +47,7 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
             });
             return key.KeySize == PrivateKeyBytes * 8;
         }
-        catch (Exception exception) when (exception is FormatException or CryptographicException or ArgumentException) { return false; }
+        catch (Exception exception) when (exception is FormatException or CryptographicException or ArgumentException or PlatformNotSupportedException) { return false; }
     }
 
     private static bool ValidKeyEncoding(byte[] bytes, string auth) => bytes.Length == PublicKeyBytes
