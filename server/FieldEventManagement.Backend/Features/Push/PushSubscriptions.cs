@@ -30,8 +30,7 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
     public async Task<EnrollmentResult> EnrollAsync(HumanSession session, PushEnrollment input, CancellationToken cancellationToken)
     {
         if (!options.Value.Enabled) return new(EnrollmentOutcome.Disabled);
-        if (string.IsNullOrWhiteSpace(input.Endpoint) || string.IsNullOrWhiteSpace(input.P256dh) || string.IsNullOrWhiteSpace(input.Auth)
-            || string.IsNullOrWhiteSpace(input.DeviceId) || input.DeviceId.Length > StorageLimits.DeviceId || !PushEndpointPolicy.ValidKeys(input.P256dh, input.Auth)
+        if (!ValidEnrollment(input)
             || !await policy.ResolvesPubliclyAsync(input.Endpoint, cancellationToken)) return new(EnrollmentOutcome.Invalid);
         var endpoint = new Uri(input.Endpoint).AbsoluteUri;
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint)));
@@ -50,9 +49,7 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
                     value.Id == session.Id && value.Subject == session.User.Id && value.Status == OpenIddict.Abstractions.OpenIddictConstants.Statuses.Valid, cancellationToken)
                     || await sessions.FindEligibleAsync(session.Id, session.User.Id, cancellationToken) is null) return new EnrollmentResult(EnrollmentOutcome.Disabled);
                 var row = await database.PushSubscriptions.SingleOrDefaultAsync(value => value.EndpointHash == hash, cancellationToken);
-                if (row is not null && row.UserId != session.User.Id) return new EnrollmentResult(EnrollmentOutcome.Conflict);
-                if ((row is null || !row.IsEnabled) && await database.PushSubscriptions.CountAsync(value => value.UserId == session.User.Id && value.IsEnabled, cancellationToken)
-                    >= options.Value.MaximumSubscriptionsPerUser) return new EnrollmentResult(EnrollmentOutcome.Conflict);
+                if (await EnrollmentConflictAsync(session, row, cancellationToken)) return new EnrollmentResult(EnrollmentOutcome.Conflict);
                 if (row is null)
                 {
                     row = new()
@@ -80,6 +77,21 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
         catch (DbUpdateException exception) when (exception.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
         { return new(EnrollmentOutcome.Conflict); }
     }
+
+    private static bool ValidEnrollment(PushEnrollment input) => !string.IsNullOrWhiteSpace(input.Endpoint)
+        && ValidDeviceId(input.DeviceId) && ValidKeyMaterial(input.P256dh, input.Auth);
+
+    private static bool ValidDeviceId(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= StorageLimits.DeviceId;
+    private static bool ValidKeyMaterial(string publicKey, string auth) => !string.IsNullOrWhiteSpace(publicKey)
+        && !string.IsNullOrWhiteSpace(auth) && PushEndpointPolicy.ValidKeys(publicKey, auth);
+
+    private async Task<bool> EnrollmentConflictAsync(HumanSession session, PushSubscription? row, CancellationToken cancellationToken)
+    {
+        if (row is not null && row.UserId != session.User.Id) return true;
+        if (row is { IsEnabled: true }) return false;
+        return await database.PushSubscriptions.CountAsync(value => value.UserId == session.User.Id && value.IsEnabled, cancellationToken)
+            >= options.Value.MaximumSubscriptionsPerUser;
+    }
     /// <summary>Revokes a selected subscription's user bindings, or this session's bindings when no ID is supplied.</summary>
     /// <remarks>Browser unsubscribe is allowed only when affected endpoints have no remaining eligible bindings.</remarks>
     public async Task<PushRevocation?> RevokeAsync(HumanSession session, Guid? subscriptionId, CancellationToken cancellationToken)
@@ -99,15 +111,21 @@ public sealed class PushSubscriptions(AppDbContext database, HumanSessions sessi
             }
             else { query = query.Where(value => value.SessionId == session.Id); affected = await query.Select(value => value.SubscriptionId).ToArrayAsync(cancellationToken); }
             await query.Where(value => value.RevokedAtUtc == null).ExecuteUpdateAsync(setters => setters.SetProperty(value => value.RevokedAtUtc, clock.GetUtcNow()), cancellationToken);
-            var unsubscribeAllowed = affected.Length > 0;
-            foreach (var id in affected)
-            {
-                if (await EligibleAsync(id, session.User.Id, cancellationToken)) unsubscribeAllowed = false;
-                else await database.PushSubscriptions.Where(value => value.Id == id && value.UserId == session.User.Id)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.IsEnabled, false), cancellationToken);
-            }
+            var unsubscribeAllowed = await DisableUnboundAsync(session, affected, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return new PushRevocation(unsubscribeAllowed);
         });
+    }
+
+    private async Task<bool> DisableUnboundAsync(HumanSession session, Guid[] affected, CancellationToken cancellationToken)
+    {
+        var unsubscribeAllowed = affected.Length > 0;
+        foreach (var id in affected)
+        {
+            if (await EligibleAsync(id, session.User.Id, cancellationToken)) unsubscribeAllowed = false;
+            else await database.PushSubscriptions.Where(value => value.Id == id && value.UserId == session.User.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.IsEnabled, false), cancellationToken);
+        }
+        return unsubscribeAllowed;
     }
 }

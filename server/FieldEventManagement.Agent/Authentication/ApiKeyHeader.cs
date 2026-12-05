@@ -10,6 +10,9 @@ internal static class ApiKeyHeader
     {
         if (!request.IsHttps || !request.Headers.TryGetValue(name, out var values) || values.Count != 1)
             return null;
-        return values[0] is { Length: > 0 and <= MaximumKeyCharacters } key ? key : null;
+        var key = values[0];
+        return ValidLength(key) ? key : null;
     }
+
+    private static bool ValidLength(string? key) => key is { Length: > 0 and <= MaximumKeyCharacters };
 }

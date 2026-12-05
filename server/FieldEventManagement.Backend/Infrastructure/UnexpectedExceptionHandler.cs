@@ -11,20 +11,24 @@ public sealed partial class UnexpectedExceptionHandler(ILogger<UnexpectedExcepti
     {
         if (exception is not BadHttpRequestException)
             LogUnexpected(logger, Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier, exception.GetType().Name);
-        httpContext.Response.StatusCode = exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
-        var title = exception is BadHttpRequestException ? "The request was rejected." : "An unexpected error occurred.";
+        var problem = ProblemFor(exception);
+        httpContext.Response.StatusCode = problem.Status!.Value;
         var written = await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
-            ProblemDetails = new ProblemDetails { Status = httpContext.Response.StatusCode, Title = title }
+            ProblemDetails = problem
         });
         if (!written)
         {
             httpContext.Response.ContentType = "text/plain";
-            await httpContext.Response.WriteAsync(title, cancellationToken);
+            await httpContext.Response.WriteAsync(problem.Title!, cancellationToken);
         }
         return true;
     }
+
+    private static ProblemDetails ProblemFor(Exception exception) => exception is BadHttpRequestException badRequest
+        ? new ProblemDetails { Status = badRequest.StatusCode, Title = "The request was rejected." }
+        : new ProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "An unexpected error occurred." };
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled request failure {CorrelationId} ({ExceptionType})")]
     private static partial void LogUnexpected(ILogger logger, string correlationId, string exceptionType);

@@ -34,21 +34,41 @@ public sealed class EventCommandValidator : AbstractValidator<EventCommand>
         RuleFor(value => value.OperationId).NotEqual(Guid.Empty);
         RuleFor(value => value.Kind).IsInEnum();
         RuleFor(value => value.ExpectedVersion).Must(ValidVersion);
-        RuleFor(value => value.TechnicianId).NotEmpty().MaximumLength(EventLimits.UserId)
-            .When(value => value.Kind is EventCommandKind.Assign or EventCommandKind.Reassign);
+        ConfigureAssignmentRules();
         ConfigureEventRules();
+        ConfigureRequestRules();
+        RuleFor(value => value).Must(OnlyRelevantFields).WithMessage("Unexpected command fields.");
+    }
+
+    private void ConfigureAssignmentRules()
+    {
+        RuleFor(value => value.TechnicianId).NotEmpty().MaximumLength(EventLimits.UserId)
+            .When(IsAssignment);
+    }
+
+    private void ConfigureRequestRules()
+    {
         RuleFor(value => value.RequestId).NotNull().NotEqual(Guid.Empty).When(IsRequestDecision);
         RuleFor(value => value.RequestVersion).Must(ValidVersion).When(IsRequestDecision);
-        RuleFor(value => value).Must(OnlyRelevantFields).WithMessage("Unexpected command fields.");
     }
     private void ConfigureEventRules()
     {
+        ConfigureTransitionRules();
+        ConfigureContentRules();
+    }
+
+    private void ConfigureTransitionRules()
+    {
         RuleFor(value => value.Trigger).Must(value => value is { } trigger && trigger != EventTrigger.Assign && Enum.IsDefined(trigger))
             .When(value => value.Kind == EventCommandKind.Transition);
+        RuleFor(value => value.Text).MaximumLength(EventLimits.Reason).When(value => value.Kind is EventCommandKind.Transition or EventCommandKind.Reassign);
+    }
+
+    private void ConfigureContentRules()
+    {
         RuleFor(value => value.Priority).Must(value => value is { } priority && Enum.IsDefined(priority))
             .When(value => value.Kind == EventCommandKind.ChangePriority);
         RuleFor(value => value.Text).NotEmpty().MaximumLength(EventLimits.Comment).When(value => value.Kind == EventCommandKind.AddComment);
-        RuleFor(value => value.Text).MaximumLength(EventLimits.Reason).When(value => value.Kind is EventCommandKind.Transition or EventCommandKind.Reassign);
     }
 
     private static bool IsRequestDecision(EventCommand value) => value.Kind is EventCommandKind.ApproveRequest or EventCommandKind.RejectRequest or EventCommandKind.WithdrawRequest;
@@ -57,13 +77,18 @@ public sealed class EventCommandValidator : AbstractValidator<EventCommand>
     private static bool OnlyRelevantFields(EventCommand value) => ValidAssignmentFields(value) && ValidMutationFields(value);
 
     private static bool ValidAssignmentFields(EventCommand value) =>
-        (value.TechnicianId is null || value.Kind is EventCommandKind.Assign or EventCommandKind.Reassign)
-        && (value.RequestId is null && value.RequestVersion is null || IsRequestDecision(value));
+        (value.TechnicianId is null || IsAssignment(value)) && ValidRequestFields(value);
+
+    private static bool IsAssignment(EventCommand value) => value.Kind is EventCommandKind.Assign or EventCommandKind.Reassign;
+    private static bool ValidRequestFields(EventCommand value) => value.RequestId is null && value.RequestVersion is null || IsRequestDecision(value);
 
     private static bool ValidMutationFields(EventCommand value) =>
         (value.Trigger is null || value.Kind == EventCommandKind.Transition)
         && (value.Priority is null || value.Kind == EventCommandKind.ChangePriority)
-        && (value.Text is null || value.Kind is EventCommandKind.AddComment or EventCommandKind.Transition or EventCommandKind.Reassign);
+        && ValidTextFields(value);
+
+    private static bool ValidTextFields(EventCommand value) => value.Text is null
+        || value.Kind is EventCommandKind.AddComment or EventCommandKind.Transition or EventCommandKind.Reassign;
 }
 
 public sealed class WorkflowConflictException : Exception

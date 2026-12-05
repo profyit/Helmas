@@ -20,7 +20,7 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
         if (envelope.Payload is null) return new(IngestionOutcome.Invalid);
         var validation = await new EventPayloadValidator().ValidateAsync(envelope.Payload, cancellationToken);
         if (!validation.IsValid) return new(IngestionOutcome.Invalid, Errors: new(validation.ToDictionary()));
-        if (envelope.MessageId == Guid.Empty || envelope.MessageId.Version != 7) return new(IngestionOutcome.Invalid);
+        if (!ValidMessageId(envelope.MessageId)) return new(IngestionOutcome.Invalid);
         var payload = envelope.Payload;
         var hash = CanonicalPayload.Hash(CanonicalPayload.Serialize(payload));
         if (envelope.PayloadHash != hash) return new(IngestionOutcome.Invalid);
@@ -55,6 +55,8 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
         });
     }
 
+    private static bool ValidMessageId(Guid id) => id != Guid.Empty && id.Version == 7;
+
     private static Task<bool> GrantedAsync(AppDbContext database, string agent, string source, CancellationToken cancellationToken) =>
         (from grant in database.AgentSourceGrants
          join origin in database.EventSources on grant.SourceId equals origin.Id
@@ -70,13 +72,15 @@ public sealed class EventIngestionService(IServiceScopeFactory scopes, TimeProvi
             .Take(2).ToListAsync(cancellationToken);
         if (matches.Count == 0) return null;
         var existing = matches[0];
-        if (matches.Count != 1 || existing.SourceId != envelope.Payload.SourceId
-            || existing.ExternalEventId != envelope.Payload.ExternalEventId || existing.PayloadHash != hash)
+        if (matches.Count != 1 || !MatchesPayload(existing, envelope, hash))
             return new(IngestionOutcome.Conflict);
         // Acknowledge this validated envelope; the EventId/received time always identify
         // the original commit, even if a producer retried through a fresh Agent store.
         return new(IngestionOutcome.AlreadyAccepted, BackendReceipt.Create(existing.Id, envelope.MessageId, existing.ReceivedAtUtc, IngestionReceiptDisposition.AlreadyAccepted));
     }
+
+    private static bool MatchesPayload(FieldEvent existing, DeliveryEnvelope envelope, string hash) =>
+        existing.SourceId == envelope.Payload.SourceId && existing.ExternalEventId == envelope.Payload.ExternalEventId && existing.PayloadHash == hash;
 
     private async Task AddNotificationsAsync(AppDbContext database, FieldEvent value, CancellationToken cancellationToken)
     {

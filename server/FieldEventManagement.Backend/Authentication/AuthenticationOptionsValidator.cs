@@ -30,14 +30,29 @@ public sealed class AuthenticationOptionsValidator(IHostEnvironment environment)
         if (options.AccessTokenLifetime <= TimeSpan.Zero) errors.Add("Authentication:AccessTokenLifetime must be positive.");
         if (options.SessionLifetime <= options.AccessTokenLifetime || options.SessionLifetime > DateTimeOffset.MaxValue - DateTimeOffset.UtcNow)
             errors.Add("Authentication:SessionLifetime must exceed Authentication:AccessTokenLifetime and fit the supported date range.");
+        ValidateCodeLifetime(options, errors);
+    }
+
+    private static void ValidateCodeLifetime(AuthenticationOptions options, List<string> errors)
+    {
         if (options.AuthorizationCodeLifetime <= TimeSpan.Zero || options.AuthorizationCodeLifetime > options.AccessTokenLifetime)
             errors.Add("Authentication:AuthorizationCodeLifetime must be positive and cannot exceed Authentication:AccessTokenLifetime.");
     }
 
     private static void ValidateRequestLimits(AuthenticationOptions options, List<string> errors)
     {
+        ValidateLoginLimits(options, errors);
+        ValidateTokenLimits(options, errors);
+    }
+
+    private static void ValidateLoginLimits(AuthenticationOptions options, List<string> errors)
+    {
         if (options.LoginPermitLimit <= 0 || options.LoginWindow <= TimeSpan.Zero || options.LoginWindow.TotalMilliseconds > uint.MaxValue - 1)
             errors.Add("Authentication:LoginPermitLimit and Authentication:LoginWindow must fit the supported positive range.");
+    }
+
+    private static void ValidateTokenLimits(AuthenticationOptions options, List<string> errors)
+    {
         if (options.TokenExchangeQueueLimit < 0) errors.Add("Authentication:TokenExchangeQueueLimit cannot be negative.");
         if (options.TokenExchangeTimeout <= TimeSpan.Zero || options.TokenExchangeTimeout.TotalMilliseconds > uint.MaxValue - 1)
             errors.Add("Authentication:TokenExchangeTimeout is outside the supported timer range.");
@@ -46,5 +61,7 @@ public sealed class AuthenticationOptionsValidator(IHostEnvironment environment)
 
     private static bool IsHttpsOrigin(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath == "/"
-        && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
+        && HasNoExtras(uri);
+
+    private static bool HasNoExtras(Uri uri) => uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
 }

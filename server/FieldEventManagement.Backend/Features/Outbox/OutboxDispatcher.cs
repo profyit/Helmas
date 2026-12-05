@@ -10,6 +10,7 @@ namespace FieldEventManagement.Backend.Features.Outbox;
 
 public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recipients, IHubContext<EventHub, IEventClient> hub, OutboxStore store, PushFallback fallback)
 {
+    private static readonly string[] BroadcastAudiences = ["dispatchers", "technicians-available"];
     public async Task SendAsync(OutboxMessage row, CancellationToken cancellationToken)
     {
         if (row.WorkKind == OutboxWorkKind.LiveInvalidation) await SendInvalidationAsync(row, cancellationToken);
@@ -28,8 +29,9 @@ public sealed class OutboxDispatcher(AppDbContext database, LiveRecipients recip
 
     private static string? ResolveAudience(string? audience)
     {
-        if (audience is "dispatchers" or "technicians-available") return null;
-        if (audience?.StartsWith("user:", StringComparison.Ordinal) == true) return audience["user:".Length..];
+        if (audience is null) throw new InvalidOperationException("Unsupported live audience.");
+        if (BroadcastAudiences.Contains(audience)) return null;
+        if (audience.StartsWith("user:", StringComparison.Ordinal)) return audience["user:".Length..];
         throw new InvalidOperationException("Unsupported live audience.");
     }
 

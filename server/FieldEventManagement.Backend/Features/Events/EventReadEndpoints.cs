@@ -18,6 +18,11 @@ public sealed class EventReadEndpoints : ICarterModule
         // Both human roles read totals: the aggregation runs over the caller's authorized events,
         // so a technician only ever counts the events assigned to them.
         group.MapGet("/summary", SummaryAsync).WithName("GetEventSummary");
+        MapEventDetails(group);
+    }
+
+    private static void MapEventDetails(RouteGroupBuilder group)
+    {
         group.MapGet("/{id:guid}", DetailAsync).WithName("GetEvent").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetEventHistory").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/{id:guid}/comments", CommentsAsync).WithName("GetEventComments").ProducesProblem(StatusCodes.Status404NotFound);

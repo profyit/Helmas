@@ -18,14 +18,20 @@ public sealed class SourceKeyAuthenticationHandler(IOptionsMonitor<SourceAuthent
         var key = ApiKeyHeader.Read(Request, "X-Api-Key");
         if (key is null) return Task.FromResult(AuthenticateResult.NoResult());
         var fingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(key));
+        var match = FindCredential(fingerprint);
+        if (match is null) return Task.FromResult(AuthenticateResult.Fail("Source credentials are invalid."));
+        var identity = new ClaimsIdentity([new Claim(SourceClaim, match.SourceId)], SchemeName);
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+    }
+
+    private SourceCredential? FindCredential(byte[] fingerprint)
+    {
         SourceCredential? match = null;
         foreach (var source in Options.Sources)
         {
             var equal = CryptographicOperations.FixedTimeEquals(fingerprint, Convert.FromHexString(source.ApiKeySha256));
             if (equal && source.IsEnabled) match = source;
         }
-        if (match is null) return Task.FromResult(AuthenticateResult.Fail("Source credentials are invalid."));
-        var identity = new ClaimsIdentity([new Claim(SourceClaim, match.SourceId)], SchemeName);
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+        return match;
     }
 }

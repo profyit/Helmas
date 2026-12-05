@@ -43,6 +43,11 @@ public sealed class IdentityEndpoints : ICarterModule
         app.MapGet("/api/v1/auth/probes/dispatcher", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Dispatcher);
         app.MapGet("/api/v1/auth/probes/technician", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Technician);
         app.MapGet("/api/v1/auth/probes/machine", () => Results.NoContent()).RequireAuthorization(AuthPolicies.Machine);
+        MapResourceProbes(app);
+    }
+
+    private static void MapResourceProbes(IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/v1/auth/probes/events/{id:guid}", EventAccessAsync).RequireAuthorization(AuthPolicies.Human);
         app.MapGet("/api/v1/auth/probes/sources/{sourceId}", SourceAccessAsync).RequireAuthorization(AuthPolicies.Machine);
     }
@@ -93,16 +98,19 @@ public sealed class IdentityEndpoints : ICarterModule
         var cookie = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         var session = cookie.Principal is null ? null : await sessions.FindEligibleAsync(cookie.Principal, context.RequestAborted);
         var requiresFreshLogin = RequiresFreshLogin(session, request.MaxAge, settings.Value.SessionLifetime, clock);
-        if (session is null || request.HasPromptValue(PromptValues.Login) || requiresFreshLogin)
+        if (ShouldLogin(session, request, requiresFreshLogin))
         {
             return LoginRedirect(request, settings.Value.SpaOrigin);
         }
-        var principal = await signIn.CreateUserPrincipalAsync(session.User);
+        var principal = await signIn.CreateUserPrincipalAsync(session!.User);
         principal.SetAuthorizationId(session.Id);
         principal.SetScopes(request.GetScopes());
         PrepareHuman(principal, session, settings.Value, clock);
         return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
+
+    private static bool ShouldLogin(HumanSession? session, OpenIddictRequest request, bool requiresFreshLogin) =>
+        session is null || request.HasPromptValue(PromptValues.Login) || requiresFreshLogin;
 
     private static bool RequiresFreshLogin(HumanSession? session, long? maximumAge, TimeSpan sessionLifetime, TimeProvider clock) =>
         session is not null && maximumAge is { } age

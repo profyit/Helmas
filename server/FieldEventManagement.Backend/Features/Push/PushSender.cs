@@ -45,18 +45,23 @@ public sealed class PushSender(HttpClient http, PushSecrets secrets, PushEndpoin
     private PushSendResult ClassifyFailure(PushServiceClientException exception)
     {
         var code = "provider-" + (int)exception.StatusCode;
-        if (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone) return new(PushOutcome.Expired, code);
-        if (exception.StatusCode == HttpStatusCode.TooManyRequests || (int)exception.StatusCode >= 500)
-        {
-            return new(PushOutcome.Retry, code, RetryDelay(exception.Headers?.RetryAfter));
-        }
-        return new(PushOutcome.Rejected, code);
+        var outcome = ClassifyStatus(exception.StatusCode);
+        return new(outcome, code, outcome == PushOutcome.Retry ? RetryDelay(exception.Headers?.RetryAfter) : null);
     }
+
+    private static PushOutcome ClassifyStatus(HttpStatusCode status) => status switch
+    {
+        HttpStatusCode.NotFound or HttpStatusCode.Gone => PushOutcome.Expired,
+        HttpStatusCode.TooManyRequests => PushOutcome.Retry,
+        >= HttpStatusCode.InternalServerError => PushOutcome.Retry,
+        _ => PushOutcome.Rejected
+    };
 
     private TimeSpan? RetryDelay(RetryConditionHeaderValue? after)
     {
-        if (after?.Delta is { } delta) return delta;
-        return after?.Date is { } date ? date - clock.GetUtcNow() : null;
+        if (after is null) return null;
+        if (after.Delta is { } delta) return delta;
+        return after.Date is { } date ? date - clock.GetUtcNow() : null;
     }
 
     private static string CreatePayload(PushNotification notification)

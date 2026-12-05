@@ -17,10 +17,13 @@ public sealed class QueueCapacity(AgentDbContext database, IQueueStorageProbe st
         var bytes = await outstanding.SumAsync(value => value.PayloadBytes, cancellationToken);
         var disk = storage.Measure();
         var limits = options.Value;
-        var reason = count >= limits.MaxOutstandingItems ? "outstanding-count"
-            : bytes >= limits.MaxOutstandingPayloadBytes || additionalBytes > limits.MaxOutstandingPayloadBytes - bytes ? "outstanding-bytes"
-            : disk.StorageBytes >= limits.MaxStorageBytes ? "storage-watermark"
-            : disk.FreeDiskBytes < limits.MinFreeDiskBytes ? "free-space-watermark" : null;
+        var reason = OutstandingRejection(count, bytes, additionalBytes, limits)
+            ?? (disk.StorageBytes >= limits.MaxStorageBytes ? "storage-watermark"
+                : disk.FreeDiskBytes < limits.MinFreeDiskBytes ? "free-space-watermark" : null);
         return new(count, bytes, disk.StorageBytes, disk.FreeDiskBytes, reason);
     }
+
+    private static string? OutstandingRejection(long count, long bytes, long additionalBytes, DeliveryOptions limits) =>
+        count >= limits.MaxOutstandingItems ? "outstanding-count"
+            : bytes >= limits.MaxOutstandingPayloadBytes || additionalBytes > limits.MaxOutstandingPayloadBytes - bytes ? "outstanding-bytes" : null;
 }

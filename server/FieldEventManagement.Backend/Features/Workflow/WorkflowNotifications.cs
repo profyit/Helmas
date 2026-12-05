@@ -30,10 +30,15 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
             AddAssignmentRecipients(notices, oldTechnician, context.Value.AssignedTechnicianId);
         else
             AddActorRecipients(notices, context, dispatchers);
+        AddRequestDecisions(notices);
+        return notices;
+    }
+
+    private void AddRequestDecisions(HashSet<(string User, NotificationKind Kind)> notices)
+    {
         foreach (var entry in database.ChangeTracker.Entries<AssignmentRequest>().Where(entry => entry.State == EntityState.Modified))
             if (entry.Entity.Status is AssignmentRequestStatus.Approved or AssignmentRequestStatus.Rejected)
                 notices.Add((entry.Entity.TechnicianId, NotificationKind.RequestDecided));
-        return notices;
     }
 
     private static void AddAssignmentRecipients(HashSet<(string User, NotificationKind Kind)> notices, string? previous, string? current)
@@ -44,23 +49,24 @@ public sealed class WorkflowNotifications(AppDbContext database, TimeProvider cl
 
     private static void AddActorRecipients(HashSet<(string User, NotificationKind Kind)> notices, CommandContext context, string[] dispatchers)
     {
-        var command = context.Request.Command.Kind;
-        var kind = context.Request.Actor.Role switch
-        {
-            ActorRole.Technician => TechnicianNotification(command),
-            ActorRole.Dispatcher => DispatcherNotification(command),
-            _ => null
-        };
+        var kind = ActorNotification(context.Request.Actor.Role, context.Request.Command.Kind);
         if (kind is not { } notificationKind) return;
         if (context.Request.Actor.Role == ActorRole.Technician)
         {
-            foreach (var dispatcher in dispatchers) notices.Add((dispatcher, notificationKind));
+            notices.UnionWith(dispatchers.Select(dispatcher => (dispatcher, notificationKind)));
         }
         else if (context.Value.AssignedTechnicianId is { } technician)
         {
             notices.Add((technician, notificationKind));
         }
     }
+
+    private static NotificationKind? ActorNotification(ActorRole role, EventCommandKind command) => role switch
+    {
+        ActorRole.Technician => TechnicianNotification(command),
+        ActorRole.Dispatcher => DispatcherNotification(command),
+        _ => null
+    };
 
     private static NotificationKind? TechnicianNotification(EventCommandKind command) =>
         command switch

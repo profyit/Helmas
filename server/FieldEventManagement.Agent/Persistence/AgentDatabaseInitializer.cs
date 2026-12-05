@@ -10,10 +10,7 @@ public sealed class AgentDatabaseInitializer(IServiceScopeFactory scopes, IConfi
         await using var scope = scopes.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
         var settings = new SqliteConnectionStringBuilder(context.Database.GetConnectionString());
-        if (string.IsNullOrWhiteSpace(settings.DataSource) || settings.DataSource == ":memory:" || settings.Mode == SqliteOpenMode.Memory)
-            throw new InvalidOperationException("ConnectionStrings:AgentDatabase must target a durable SQLite file.");
-        var directory = Path.GetDirectoryName(Path.GetFullPath(settings.DataSource));
-        if (directory is not null) Directory.CreateDirectory(directory);
+        PrepareStorage(settings);
         if (configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
             await context.Database.MigrateAsync(cancellationToken);
         if (!await context.Database.CanConnectAsync(cancellationToken) || (await context.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
@@ -21,6 +18,14 @@ public sealed class AgentDatabaseInitializer(IServiceScopeFactory scopes, IConfi
         await context.QueuedEvents.AnyAsync(cancellationToken);
         await context.IngestionReceipts.AnyAsync(cancellationToken);
         await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
+    }
+
+    private static void PrepareStorage(SqliteConnectionStringBuilder settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.DataSource) || settings.DataSource == ":memory:" || settings.Mode == SqliteOpenMode.Memory)
+            throw new InvalidOperationException("ConnectionStrings:AgentDatabase must target a durable SQLite file.");
+        var directory = Path.GetDirectoryName(Path.GetFullPath(settings.DataSource));
+        if (directory is not null) Directory.CreateDirectory(directory);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

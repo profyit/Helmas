@@ -10,12 +10,13 @@ public static class EventQueries
 {
     public const int DefaultPageSize = 25;
     public const int MaximumPageSize = 100;
-    public static bool ValidPage(int? skip, int? take) => skip is null or >= 0 && take is null or > 0 and <= MaximumPageSize;
+    public static bool ValidPage(int? skip, int? take) => ValidSkip(skip) && ValidTake(take);
+    private static bool ValidSkip(int? skip) => skip is null or >= 0;
+    private static bool ValidTake(int? take) => take is null or > 0 and <= MaximumPageSize;
     public static bool Valid(EventQuery query) => ValidPage(query.Skip, query.Take) && ValidEnums(query) && ValidText(query);
 
-    private static bool ValidEnums(EventQuery query) => (query.Status is not { } status || Enum.IsDefined(status))
-        && (query.Priority is not { } priority || Enum.IsDefined(priority))
-        && (query.Sort is not { } sort || Enum.IsDefined(sort));
+    private static bool ValidEnums(EventQuery query) => Defined(query.Status) && Defined(query.Priority) && Defined(query.Sort);
+    public static bool Defined<TEnum>(TEnum? value) where TEnum : struct, Enum => value is not { } selected || Enum.IsDefined(selected);
 
     private static bool ValidText(EventQuery query) => WithinLimit(query.Type, IngestionLimits.Type)
         && WithinLimit(query.Search, IngestionLimits.Title) && WithinLimit(query.TechnicianId, EventLimits.UserId);
@@ -25,10 +26,16 @@ public static class EventQueries
     public static IQueryable<FieldEvent> Filter(IQueryable<FieldEvent> query, EventQuery filter)
     {
         query = FilterStatus(query, filter.Status);
+        query = FilterClassification(query, filter);
+        if (!string.IsNullOrEmpty(filter.Search)) query = query.Where(value => value.Title.Contains(filter.Search));
+        return query;
+    }
+
+    private static IQueryable<FieldEvent> FilterClassification(IQueryable<FieldEvent> query, EventQuery filter)
+    {
         if (filter.Priority is { } priority) query = query.Where(value => value.Priority == priority);
         if (filter.Type is { } type) query = query.Where(value => value.Type == type);
         if (filter.TechnicianId is { } technician) query = query.Where(value => value.AssignedTechnicianId == technician);
-        if (!string.IsNullOrEmpty(filter.Search)) query = query.Where(value => value.Title.Contains(filter.Search));
         return query;
     }
     public static IOrderedQueryable<FieldEvent> Order(IQueryable<FieldEvent> query, EventQuery filter)

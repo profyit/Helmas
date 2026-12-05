@@ -10,6 +10,8 @@ namespace FieldEventManagement.Agent.Delivery;
 public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Ingestion.IngestionClient client, MachineTokenCache tokens,
     IOptions<DeliveryOptions> options, TimeProvider clock) : IEventTransport
 {
+    private static readonly StatusCode[] RetryableStatusCodes = [StatusCode.Unavailable, StatusCode.DeadlineExceeded,
+        StatusCode.ResourceExhausted, StatusCode.Aborted, StatusCode.Internal, StatusCode.Unknown];
     public async Task<DeliveryResult> DeliverAsync(DeliveryEnvelope envelope, CancellationToken cancellationToken)
     {
         for (var authenticationAttempt = 0; authenticationAttempt < MachineTokenCache.MaximumAuthenticationAttempts; authenticationAttempt++)
@@ -37,8 +39,7 @@ public sealed class GrpcEventTransport(FieldEventManagement.Contracts.Grpc.Inges
 
     private static DeliveryResult ClassifyFailure(RpcException exception)
     {
-        var disposition = exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
-            or StatusCode.ResourceExhausted or StatusCode.Aborted or StatusCode.Internal or StatusCode.Unknown
+        var disposition = RetryableStatusCodes.Contains(exception.StatusCode)
             ? DeliveryDisposition.Retry : DeliveryDisposition.DeadLetter;
         return new(disposition, "grpc-" + exception.StatusCode, RetryDelay(exception.Trailers));
     }

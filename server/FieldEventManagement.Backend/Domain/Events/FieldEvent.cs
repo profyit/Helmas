@@ -69,6 +69,11 @@ public sealed class FieldEvent
         Identifier(origin.SourceId, IngestionLimits.SourceId);
         Identifier(origin.ExternalEventId, IngestionLimits.ExternalEventId);
         Identifier(origin.MachineActorId, EventLimits.UserId);
+        ValidateFingerprint(origin);
+    }
+
+    private static void ValidateFingerprint(EventOrigin origin)
+    {
         if (origin.PayloadHash is null || origin.PayloadHash.Length != IngestionLimits.Hash || origin.PayloadHash.Any(character => !char.IsAsciiHexDigit(character)))
             throw new ArgumentException("A SHA-256 hex fingerprint is required.", nameof(origin));
     }
@@ -192,10 +197,13 @@ public sealed class FieldEvent
     {
         if (!Human(mutation.Actor) || !PermitsRequestAction(mutation.Actor.Role, action))
             throw new UnauthorizedAccessException("The request action is not permitted.");
-        if (action == EventAction.RequestApproved ? Status != EventStatus.Assigned : Status != EventStatus.New || AssignedTechnicianId is not null)
+        if (!AllowsRequestAction(action))
             throw new InvalidOperationException("The request action is not valid for this event state.");
         Record(mutation, new(action, Status, AssignedTechnicianId, Priority, null));
     }
+
+    private bool AllowsRequestAction(EventAction action) => action == EventAction.RequestApproved
+        ? Status == EventStatus.Assigned : Status == EventStatus.New && AssignedTechnicianId is null;
 
     private static bool PermitsRequestAction(ActorRole role, EventAction action) => role switch
     {

@@ -16,15 +16,20 @@ public sealed class BackendRequestLimitsMiddleware(RequestDelegate next)
     {
         if (MaximumBodyBytes(context) is { } maximum)
         {
-            if (context.Request.ContentLength > maximum)
+            if (ExceedsLimit(context.Request, maximum))
             {
                 context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
                 return;
             }
-            var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-            if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
+            ApplyServerLimit(context, maximum);
         }
         await next(context);
+    }
+
+    private static void ApplyServerLimit(HttpContext context, long maximum)
+    {
+        var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = maximum;
     }
 
     private static long? MaximumBodyBytes(HttpContext context)
@@ -32,8 +37,12 @@ public sealed class BackendRequestLimitsMiddleware(RequestDelegate next)
         var path = context.Request.Path;
         if (path.StartsWithSegments(IngestionPath) || path.StartsWithSegments(EventsPath))
             return context.RequestServices.GetRequiredService<IOptions<IngestionOptions>>().Value.MaxBodyBytes;
-        if (path.StartsWithSegments(ConnectPath) || path.StartsWithSegments(AccountPath) || path.StartsWithSegments(PushPath))
+        if (IsAuthenticationRequest(path))
             return context.RequestServices.GetRequiredService<IOptions<FieldEventManagement.Backend.Authentication.AuthenticationOptions>>().Value.MaxRequestBodyBytes;
         return null;
     }
+
+    private static bool IsAuthenticationRequest(PathString path) => path.StartsWithSegments(ConnectPath)
+        || path.StartsWithSegments(AccountPath) || path.StartsWithSegments(PushPath);
+    private static bool ExceedsLimit(HttpRequest request, long maximum) => request.ContentLength > maximum;
 }

@@ -21,8 +21,11 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
         IPNetwork.Parse("2001:db8::/32"), IPNetwork.Parse("2001::/32"), IPNetwork.Parse("2002::/16")];
     private static readonly IPNetwork GlobalV6 = IPNetwork.Parse("2000::/3");
     public bool ValidUri(string endpoint) => endpoint.Length <= StorageLimits.PushEndpoint && Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443 && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0
-        && uri.HostNameType == UriHostNameType.Dns && options.Value.AllowedProviderDomains.Any(domain =>
+        && uri.Scheme == Uri.UriSchemeHttps && ValidAuthority(uri) && AllowedProvider(uri);
+
+    private static bool ValidAuthority(Uri uri) => uri.Port == 443 && uri.UserInfo.Length == 0
+        && uri.Fragment.Length == 0 && uri.HostNameType == UriHostNameType.Dns;
+    private bool AllowedProvider(Uri uri) => options.Value.AllowedProviderDomains.Any(domain =>
             uri.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) || uri.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
     public static bool IsPublic(IPAddress address)
     {
@@ -36,7 +39,7 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
         try
         {
             var bytes = WebEncoders.Base64UrlDecode(publicKey);
-            if (bytes.Length != PublicKeyBytes || bytes[0] != UncompressedPoint || WebEncoders.Base64UrlDecode(auth).Length != AuthBytes) return false;
+            if (!ValidKeyEncoding(bytes, auth)) return false;
             using var key = ECDiffieHellman.Create(new ECParameters
             {
                 Curve = ECCurve.NamedCurves.nistP256,
@@ -46,10 +49,13 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
         }
         catch (Exception exception) when (exception is FormatException or CryptographicException or ArgumentException) { return false; }
     }
+
+    private static bool ValidKeyEncoding(byte[] bytes, string auth) => bytes.Length == PublicKeyBytes
+        && bytes[0] == UncompressedPoint && WebEncoders.Base64UrlDecode(auth).Length == AuthBytes;
     public async Task<bool> ResolvesPubliclyAsync(string endpoint, CancellationToken cancellationToken)
     {
         if (!ValidUri(endpoint)) return false;
-        try { var addresses = await resolver.ResolveAsync(new Uri(endpoint).DnsSafeHost, cancellationToken); return addresses.Length > 0 && addresses.All(IsPublic); }
+        try { var addresses = await resolver.ResolveAsync(new Uri(endpoint).DnsSafeHost, cancellationToken); return ArePublicAddresses(addresses); }
         catch (SocketException) { return false; }
     }
     public ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken) => ConnectAsync(context.DnsEndPoint, cancellationToken);
@@ -58,7 +64,7 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
         var endpoint = new UriBuilder(Uri.UriSchemeHttps, authority.Host, authority.Port).Uri.AbsoluteUri;
         if (!ValidUri(endpoint)) throw new HttpRequestException("Untrusted push authority.");
         var addresses = await resolver.ResolveAsync(authority.Host, cancellationToken);
-        if (addresses.Length == 0 || !addresses.All(IsPublic)) throw new HttpRequestException("Nonpublic push address.");
+        if (!ArePublicAddresses(addresses)) throw new HttpRequestException("Nonpublic push address.");
         foreach (var address in addresses)
         {
             Socket? socket = null;
@@ -76,4 +82,6 @@ public sealed class PushEndpointPolicy(IOptions<PushOptions> options, IPushAddre
         }
         throw new HttpRequestException("Push service connection failed.");
     }
+
+    private static bool ArePublicAddresses(IPAddress[] addresses) => addresses.Length > 0 && addresses.All(IsPublic);
 }

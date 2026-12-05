@@ -23,12 +23,14 @@ public sealed class WorkflowEndpoints : ICarterModule
         var result = await service.ExecuteAsync(new CommandRequest(id,
             new(context.User.GetClaim(OpenIddictConstants.Claims.Subject)!, role, true), command), cancellationToken);
         if (result.Response is { } response) return TypedResults.Ok(response);
-        return TypedResults.Problem(statusCode: result.Disposition switch
-        {
-            CommandDisposition.Invalid => StatusCodes.Status400BadRequest,
-            CommandDisposition.Forbidden => StatusCodes.Status403Forbidden,
-            CommandDisposition.NotFound => StatusCodes.Status404NotFound,
-            _ => StatusCodes.Status409Conflict
-        }, title: result.Error ?? "Event unavailable.", extensions: new Dictionary<string, object?> { ["code"] = "Workflow" + result.Disposition });
+        return ProblemFor(result);
     }
+
+    private static ProblemHttpResult ProblemFor(CommandResult result) => TypedResults.Problem(statusCode: result.Disposition switch
+    {
+        CommandDisposition.Invalid => StatusCodes.Status400BadRequest,
+        CommandDisposition.Forbidden => StatusCodes.Status403Forbidden,
+        CommandDisposition.NotFound => StatusCodes.Status404NotFound,
+        _ => StatusCodes.Status409Conflict
+    }, title: result.Error ?? "Event unavailable.", extensions: new Dictionary<string, object?> { ["code"] = "Workflow" + result.Disposition });
 }

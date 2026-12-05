@@ -28,17 +28,8 @@ public sealed class PushDeliveryStore(AppDbContext database, IOptions<OutboxOpti
     public async Task<bool> CompleteAsync(NotificationDelivery row, PushSendResult result, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var stage = result.Outcome switch
-        {
-            PushOutcome.Accepted => NotificationDeliveryStage.Sent,
-            PushOutcome.Expired or PushOutcome.Suppressed => NotificationDeliveryStage.Disabled,
-            PushOutcome.Retry when row.Attempts < options.Value.MaxAttempts => NotificationDeliveryStage.Pending,
-            _ => NotificationDeliveryStage.Failed
-        };
-        var delay = TimeSpan.FromMilliseconds(Math.Min(options.Value.RetryMaxDelay.TotalMilliseconds,
-            options.Value.RetryBaseDelay.TotalMilliseconds * Math.Pow(2, Math.Min(row.Attempts - 1, MaximumExponent))));
-        if (result.RetryAfter is { } after && after > delay) delay = after;
-        var due = delay > DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + delay;
+        var stage = CompletionStage(result.Outcome, row.Attempts);
+        var due = RetryDueAt(row.Attempts, result.RetryAfter, now);
         var updated = await database.NotificationDeliveries.Where(value => value.Id == row.Id && value.Stage == NotificationDeliveryStage.Processing
             && value.LeaseOwner == row.LeaseOwner && value.LeaseExpiresAtUtc > now)
             .ExecuteUpdateAsync(setters => setters.SetProperty(value => value.Stage, stage).SetProperty(value => value.LastErrorCode, result.ErrorCode)
@@ -46,5 +37,21 @@ public sealed class PushDeliveryStore(AppDbContext database, IOptions<OutboxOpti
                 .SetProperty(value => value.LeaseExpiresAtUtc, (DateTimeOffset?)null)
                 .SetProperty(value => value.ProviderAcceptedAtUtc, stage == NotificationDeliveryStage.Sent ? now : (DateTimeOffset?)null), cancellationToken);
         return updated != 0;
+    }
+
+    private NotificationDeliveryStage CompletionStage(PushOutcome outcome, int attempts) => outcome switch
+    {
+        PushOutcome.Accepted => NotificationDeliveryStage.Sent,
+        PushOutcome.Expired or PushOutcome.Suppressed => NotificationDeliveryStage.Disabled,
+        PushOutcome.Retry when attempts < options.Value.MaxAttempts => NotificationDeliveryStage.Pending,
+        _ => NotificationDeliveryStage.Failed
+    };
+
+    private DateTimeOffset RetryDueAt(int attempts, TimeSpan? retryAfter, DateTimeOffset now)
+    {
+        var delay = TimeSpan.FromMilliseconds(Math.Min(options.Value.RetryMaxDelay.TotalMilliseconds,
+            options.Value.RetryBaseDelay.TotalMilliseconds * Math.Pow(2, Math.Min(attempts - 1, MaximumExponent))));
+        if (retryAfter is { } after && after > delay) delay = after;
+        return delay > DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + delay;
     }
 }

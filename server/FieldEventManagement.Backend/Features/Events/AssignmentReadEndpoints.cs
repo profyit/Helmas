@@ -22,7 +22,7 @@ public sealed class AssignmentReadEndpoints : ICarterModule
     }
     private static async Task<Results<Ok<AvailablePage>, BadRequest>> AvailableAsync(HttpContext context, AppDbContext database, int? skip, int? take, string? search, CancellationToken cancellationToken)
     {
-        if (!EventQueries.ValidPage(skip, take) || search?.Length > FieldEventManagement.Contracts.IngestionLimits.Title) return TypedResults.BadRequest();
+        if (!EventQueries.ValidPage(skip, take) || !ValidSearch(search)) return TypedResults.BadRequest();
         var query = database.Events.AsNoTracking().Where(value => value.Status == EventStatus.New && value.AssignedTechnicianId == null);
         if (!string.IsNullOrEmpty(search)) query = query.Where(value => value.Title.Contains(search));
         var subject = context.User.GetClaim(OpenIddictConstants.Claims.Subject)!;
@@ -59,12 +59,11 @@ public sealed class AssignmentReadEndpoints : ICarterModule
     private static async Task<Results<Ok<RequestPage>, BadRequest>> RequestsAsync(HttpContext context, AppDbContext database,
         int? skip, int? take, Guid? eventId, AssignmentRequestStatus? status, CancellationToken cancellationToken)
     {
-        if (!EventQueries.ValidPage(skip, take) || status is { } selected && !Enum.IsDefined(selected)) return TypedResults.BadRequest();
+        if (!EventQueries.ValidPage(skip, take) || !EventQueries.Defined(status)) return TypedResults.BadRequest();
         var dispatcher = context.User.IsInRole(IdentityRoles.Dispatcher);
         var subject = context.User.GetClaim(OpenIddictConstants.Claims.Subject)!;
         var query = database.AssignmentRequests.AsNoTracking().Where(value => dispatcher || value.TechnicianId == subject);
-        if (eventId is { } filter) query = query.Where(value => value.EventId == filter);
-        if (status is { } requested) query = query.Where(value => value.Status == requested);
+        query = FilterRequests(query, eventId, status);
         var projection = from request in query
                          join value in database.Events on request.EventId equals value.Id
                          join user in database.Users on request.TechnicianId equals user.Id
@@ -88,5 +87,14 @@ public sealed class AssignmentReadEndpoints : ICarterModule
             Convert.ToBase64String(value.RowVersion), Convert.ToBase64String(value.EventVersion), value.Status == AssignmentRequestStatus.Pending
                 ? dispatcher ? DispatcherRequestActions : TechnicianRequestActions : [])).ToArray();
         return TypedResults.Ok(new RequestPage(items, skip ?? 0, take ?? EventQueries.DefaultPageSize, await query.LongCountAsync(cancellationToken)));
+    }
+
+    private static bool ValidSearch(string? search) => search is null || search.Length <= FieldEventManagement.Contracts.IngestionLimits.Title;
+
+    private static IQueryable<AssignmentRequest> FilterRequests(IQueryable<AssignmentRequest> query, Guid? eventId, AssignmentRequestStatus? status)
+    {
+        if (eventId is { } filter) query = query.Where(value => value.EventId == filter);
+        if (status is { } requested) query = query.Where(value => value.Status == requested);
+        return query;
     }
 }

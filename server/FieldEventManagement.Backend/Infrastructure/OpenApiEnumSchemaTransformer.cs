@@ -15,10 +15,12 @@ public sealed class OpenApiEnumSchemaTransformer : IOpenApiSchemaTransformer
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
-        if (!type.IsEnum || schema.Enum is { Count: > 0 } || schema.OneOf is { Count: > 0 }) return Task.CompletedTask;
+        if (!type.IsEnum || HasEnumDefinition(schema)) return Task.CompletedTask;
         PopulateEnum(schema, type);
         return Task.CompletedTask;
     }
+
+    private static bool HasEnumDefinition(OpenApiSchema schema) => schema.Enum is { Count: > 0 } || schema.OneOf is { Count: > 0 };
 
     private static void PopulateEnum(OpenApiSchema schema, Type type)
     {

@@ -36,6 +36,11 @@ public static class DurableQueueRegistration
                 await provider.GetRequiredService<MachineTokenCache>().GetAsync(context.CancellationToken)));
         services.AddHostedService<QueueForwardingWorker>();
         services.AddHostedService<QueueCleanupWorker>();
+        AddBrokerAdapters(services);
+    }
+
+    private static void AddBrokerAdapters(IServiceCollection services)
+    {
         foreach (var section in new[] { "Mqtt", "Amqp" })
             services.AddOptions<BrokerAdapterOptions>(section).BindConfiguration(section)
                 .Validate(value => !value.Enabled, section + ":Enabled must remain false; the listener is not implemented.").ValidateOnStart();

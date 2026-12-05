@@ -26,6 +26,11 @@ public sealed class IngestionGrpcService(EventIngestionService handler) : Contra
         catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException
             or Microsoft.EntityFrameworkCore.DbUpdateException or Microsoft.EntityFrameworkCore.Storage.RetryLimitExceededException)
         { throw new RpcException(new(StatusCode.Unavailable, "Persistence is temporarily unavailable.")); }
+        return ReceiptFor(result);
+    }
+
+    private static EventReceipt ReceiptFor(IngestionResult result)
+    {
         if (result.Receipt is not { } receipt)
             throw new RpcException(new(result.Outcome switch
             {

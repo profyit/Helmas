@@ -62,15 +62,20 @@ public sealed class QueueDeliveryStore(AgentDbContext database, IOptions<Deliver
 
     private void ApplyResult(QueuedEvent row, DeliveryResult result, DateTimeOffset now)
     {
-        row.Status = result.Disposition == DeliveryDisposition.Delivered ? QueueStatus.Delivered
-            : result.Disposition == DeliveryDisposition.DeadLetter || row.Attempts >= options.Value.MaxAttempts
-                ? QueueStatus.DeadLetter : QueueStatus.Pending;
+        row.Status = CompletionStatus(result.Disposition, row.Attempts);
         row.LastErrorCode = result.ErrorCode;
         row.LeaseOwner = null;
         row.LeaseExpiresAtUtc = null;
         if (row.Status == QueueStatus.Delivered) row.DeliveredAtUtc = now;
         if (row.Status == QueueStatus.Pending) row.NextAttemptAtUtc = now + retry.Delay(row.Attempts, result.RetryAfter);
     }
+
+    private QueueStatus CompletionStatus(DeliveryDisposition disposition, int attempts) => disposition switch
+    {
+        DeliveryDisposition.Delivered => QueueStatus.Delivered,
+        DeliveryDisposition.DeadLetter => QueueStatus.DeadLetter,
+        _ => attempts >= options.Value.MaxAttempts ? QueueStatus.DeadLetter : QueueStatus.Pending
+    };
 
     private void Audit(QueuedEvent row, QueueAuditAction action, string actor, DateTimeOffset now) => database.QueueAudits.Add(new()
     { MessageId = row.MessageId, Action = action, Actor = actor, AtUtc = now, ErrorCode = row.LastErrorCode, Attempt = row.Attempts });

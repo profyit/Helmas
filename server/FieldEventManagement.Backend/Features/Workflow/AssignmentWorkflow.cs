@@ -10,10 +10,8 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
     public async Task<Guid> ApplyAsync(CommandContext context, CancellationToken cancellationToken)
     {
         var value = context.Value;
-        var ids = context.Ids;
         var actor = context.Request.Actor;
         var command = context.Request.Command;
-        var mutation = new EventMutation(actor, clock, ids.HistoryId);
         if (command.Kind == EventCommandKind.CreateRequest) return await CreateAsync(context, cancellationToken);
         var request = await database.AssignmentRequests.SingleOrDefaultAsync(request => request.Id == command.RequestId
             && request.EventId == value.Id, cancellationToken) ?? throw new WorkflowConflictException("Request unavailable.");
@@ -21,6 +19,16 @@ public sealed class AssignmentWorkflow(AppDbContext database, EventWorkflow even
         if (request.Status != AssignmentRequestStatus.Pending || Convert.ToBase64String(request.RowVersion) != command.RequestVersion)
             throw new WorkflowConflictException("Request changed. Refresh before trying again.");
         RequireAvailable(value);
+        return await ApplyDecisionAsync(context, request, cancellationToken);
+    }
+
+    private async Task<Guid> ApplyDecisionAsync(CommandContext context, AssignmentRequest request, CancellationToken cancellationToken)
+    {
+        var value = context.Value;
+        var ids = context.Ids;
+        var actor = context.Request.Actor;
+        var command = context.Request.Command;
+        var mutation = new EventMutation(actor, clock, ids.HistoryId);
         if (command.Kind == EventCommandKind.ApproveRequest)
         {
             var enabled = await events.IsTechnicianAsync(request.TechnicianId, cancellationToken);

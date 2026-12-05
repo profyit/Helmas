@@ -39,8 +39,11 @@ public sealed class RestEventTransport(IHttpClientFactory clients, MachineTokenC
 
     private static bool ValidReceipt(BackendReceipt? receipt, Guid messageId) => receipt is not null
         && receipt.AcceptedMessageId == messageId && receipt.EventId != Guid.Empty
-        && receipt.GetDisposition() is IngestionReceiptDisposition.Created or IngestionReceiptDisposition.AlreadyAccepted
+        && HasAcceptedDisposition(receipt)
         && receipt.PersistedAtUtc != default;
+
+    private static bool HasAcceptedDisposition(BackendReceipt receipt) =>
+        receipt.GetDisposition() is IngestionReceiptDisposition.Created or IngestionReceiptDisposition.AlreadyAccepted;
 
     private DeliveryResult ClassifyFailure(HttpResponseMessage response)
     {
@@ -53,7 +56,11 @@ public sealed class RestEventTransport(IHttpClientFactory clients, MachineTokenC
     private TimeSpan? RetryDelay(HttpResponseMessage response)
     {
         var retry = response.Headers.RetryAfter;
-        var delay = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
+        if (retry is null) return null;
+        var delay = RetryHint(retry);
         return delay > TimeSpan.Zero ? delay : null;
     }
+
+    private TimeSpan? RetryHint(System.Net.Http.Headers.RetryConditionHeaderValue retry) =>
+        retry.Delta ?? (retry.Date - clock.GetUtcNow());
 }

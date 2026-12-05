@@ -43,13 +43,26 @@ public static class AgentAuthenticationRegistration
 
     private static void AddMachineClient(IServiceCollection services)
     {
+        AddMachineOptions(services);
+        AddOpenIddictClient(services);
+    }
+
+    private static void AddMachineOptions(IServiceCollection services)
+    {
         services.AddOptions<MachineAuthenticationOptions>().BindConfiguration("MachineAuthentication")
-            .Validate(settings => Uri.TryCreate(settings.Issuer, UriKind.Absolute, out var issuer)
-                && issuer.Scheme == Uri.UriSchemeHttps && issuer.AbsolutePath == "/" && issuer.UserInfo.Length == 0
-                && issuer.Query.Length == 0 && issuer.Fragment.Length == 0, "MachineAuthentication:Issuer must be an HTTPS origin.")
+            .Validate(settings => ValidIssuer(settings.Issuer), "MachineAuthentication:Issuer must be an HTTPS origin.")
             .Validate(settings => !string.IsNullOrWhiteSpace(settings.ClientId) && !string.IsNullOrWhiteSpace(settings.ClientSecret),
                 "MachineAuthentication client credential fields are required.")
             .Validate(settings => settings.RenewalSkew > TimeSpan.Zero, "MachineAuthentication:RenewalSkew must be positive.").ValidateOnStart();
+    }
+
+    private static bool ValidIssuer(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath == "/" && HasNoExtras(uri);
+
+    private static bool HasNoExtras(Uri uri) => uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
+
+    private static void AddOpenIddictClient(IServiceCollection services)
+    {
         services.AddOpenIddict().AddClient(options =>
         {
             options.AllowClientCredentialsFlow().DisableTokenStorage();
@@ -99,15 +112,23 @@ public static class AgentAuthenticationRegistration
             .AddScheme<SourceAuthenticationOptions, SourceKeyAuthenticationHandler>(SourceKeyAuthenticationHandler.SchemeName,
                 options => builder.Configuration.GetSection("SourceAuthentication").Bind(options));
         services.AddOptions<SourceAuthenticationOptions>(SourceKeyAuthenticationHandler.SchemeName)
-            .Validate(settings => settings.Sources.All(source => !string.IsNullOrWhiteSpace(source.SourceId)
-                && source.SourceId == source.SourceId.Trim() && source.SourceId.Length <= IngestionLimits.SourceId
-                && !string.IsNullOrWhiteSpace(source.ApiKeySha256) && source.ApiKeySha256.Length == IngestionLimits.Hash && source.ApiKeySha256.All(char.IsAsciiHexDigit))
-                && settings.Sources.Select(source => source.SourceId).Distinct(StringComparer.Ordinal).Count() == settings.Sources.Count
-                && settings.Sources.Select(source => source.ApiKeySha256).Distinct(StringComparer.OrdinalIgnoreCase).Count() == settings.Sources.Count,
+            .Validate(ValidSources,
                 "SourceAuthentication source IDs and SHA-256 digests must be valid and unique.")
             .Validate(settings => settings.PermitLimit > 0 && settings.Window > TimeSpan.Zero, "SourceAuthentication rate limits must be positive.")
             .ValidateOnStart();
     }
+
+    private static bool ValidSources(SourceAuthenticationOptions settings) => settings.Sources.All(ValidSource) && UniqueSources(settings);
+
+    private static bool UniqueSources(SourceAuthenticationOptions settings) =>
+        settings.Sources.Select(source => source.SourceId).Distinct(StringComparer.Ordinal).Count() == settings.Sources.Count
+        && settings.Sources.Select(source => source.ApiKeySha256).Distinct(StringComparer.OrdinalIgnoreCase).Count() == settings.Sources.Count;
+
+    private static bool ValidSource(SourceCredential source) => !string.IsNullOrWhiteSpace(source.SourceId)
+        && source.SourceId == source.SourceId.Trim() && source.SourceId.Length <= IngestionLimits.SourceId && ValidDigest(source.ApiKeySha256);
+
+    private static bool ValidDigest(string value) => !string.IsNullOrWhiteSpace(value)
+        && value.Length == IngestionLimits.Hash && value.All(char.IsAsciiHexDigit);
 
     private static void AddSourceAuthorization(IServiceCollection services)
     {

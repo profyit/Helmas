@@ -51,14 +51,12 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         {
             // The winner may have committed between this operation's replay check and this read;
             // an identical operation then replays its recorded result instead of conflicting.
-            var completed = await ReplayAsync(database, request, ids, cancellationToken);
-            if (completed is not null) return completed;
-            return new(CommandDisposition.Conflict, Error: "The event changed. Refresh before retrying.");
+            return await ResolveVersionConflictAsync(database, request, ids, cancellationToken);
         }
         var oldTechnician = value.AssignedTechnicianId;
         var oldStatus = value.Status;
         Guid? resultId;
-        if (request.Command.Kind is EventCommandKind.CreateRequest or EventCommandKind.ApproveRequest or EventCommandKind.RejectRequest or EventCommandKind.WithdrawRequest)
+        if (IsAssignmentCommand(request.Command.Kind))
             resultId = await scope.ServiceProvider.GetRequiredService<AssignmentWorkflow>().ApplyAsync(context, cancellationToken);
         else resultId = await scope.ServiceProvider.GetRequiredService<EventWorkflow>().ApplyAsync(context, cancellationToken);
         await scope.ServiceProvider.GetRequiredService<AssignmentWorkflow>().ResolvePendingAsync(value, request.Actor.UserId, cancellationToken);
@@ -81,6 +79,11 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         return Completed(receipt);
     }
 
+    private static async Task<CommandResult> ResolveVersionConflictAsync(AppDbContext database, CommandRequest request,
+        CommandIdentifiers ids, CancellationToken cancellationToken) =>
+        await ReplayAsync(database, request, ids, cancellationToken)
+            ?? new(CommandDisposition.Conflict, Error: "The event changed. Refresh before retrying.");
+
     /// <summary>Rechecks target access before replay; reusing an operation ID with different input conflicts.</summary>
     private static async Task<CommandResult?> ReplayAsync(AppDbContext database, CommandRequest request,
         CommandIdentifiers ids, CancellationToken cancellationToken)
@@ -88,26 +91,36 @@ public sealed class EventCommandService(IServiceScopeFactory scopes, TimeProvide
         var receipt = await database.CommandReceipts.AsNoTracking().SingleOrDefaultAsync(value => value.ActorUserId == request.Actor.UserId
             && value.OperationId == request.Command.OperationId, cancellationToken);
         if (receipt is null) return null;
-        if (receipt.RequestHash != request.Hash || receipt.TargetId != request.EventId || receipt.CommandKind != request.Command.Kind)
+        if (!MatchesReceipt(receipt, request))
             return new(CommandDisposition.Conflict, Error: "OperationId has already been used for different input.");
         var value = await database.Events.AsNoTracking().SingleOrDefaultAsync(value => value.Id == request.EventId, cancellationToken);
         if (value is null || !await CanCommandAsync(database, new CommandContext(value, request, ids), receipt.ResultId ?? request.Command.RequestId, cancellationToken))
             return new(CommandDisposition.NotFound);
         return Completed(receipt);
     }
+
+    private static bool MatchesReceipt(CommandReceipt receipt, CommandRequest request) =>
+        receipt.RequestHash == request.Hash && receipt.TargetId == request.EventId && receipt.CommandKind == request.Command.Kind;
+    private static readonly EventCommandKind[] AssignmentCommands = [EventCommandKind.CreateRequest, EventCommandKind.ApproveRequest,
+        EventCommandKind.RejectRequest, EventCommandKind.WithdrawRequest];
+    private static bool IsAssignmentCommand(EventCommandKind kind) => AssignmentCommands.Contains(kind);
     private static Task<bool> CanCommandAsync(AppDbContext database, CommandContext context, Guid? requestId, CancellationToken cancellationToken)
     {
-        var actor = context.Request.Actor;
-        var value = context.Value;
-        if (actor.Role == ActorRole.Dispatcher || value.AssignedTechnicianId == actor.UserId) return Task.FromResult(true);
-        if (actor.Role != ActorRole.Technician) return Task.FromResult(false);
-        return context.Request.Command.Kind switch
+        if (HasDirectAccess(context)) return Task.FromResult(true);
+        if (context.Request.Actor.Role != ActorRole.Technician) return Task.FromResult(false);
+        return CanRequestAsync(database, context, requestId, cancellationToken);
+    }
+
+    private static bool HasDirectAccess(CommandContext context) => context.Request.Actor.Role == ActorRole.Dispatcher
+        || context.Value.AssignedTechnicianId == context.Request.Actor.UserId;
+
+    private static Task<bool> CanRequestAsync(AppDbContext database, CommandContext context, Guid? requestId, CancellationToken cancellationToken) =>
+        context.Request.Command.Kind switch
         {
-            EventCommandKind.CreateRequest when value.Status == EventStatus.New && value.AssignedTechnicianId is null => Task.FromResult(true),
+            EventCommandKind.CreateRequest when context.Value.Status == EventStatus.New && context.Value.AssignedTechnicianId is null => Task.FromResult(true),
             EventCommandKind.CreateRequest or EventCommandKind.WithdrawRequest => OwnsRequestAsync(database, context, requestId, cancellationToken),
             _ => Task.FromResult(false)
         };
-    }
 
     private static Task<bool> OwnsRequestAsync(AppDbContext database, CommandContext context, Guid? requestId, CancellationToken cancellationToken) =>
         database.AssignmentRequests.AnyAsync(request => request.Id == requestId && request.TechnicianId == context.Request.Actor.UserId

@@ -37,9 +37,14 @@ public static class ProtobufEventMapping
         };
         if (value.Description is not null) result.Description = value.Description;
         if (value.LocationLabel is not null) result.LocationLabel = value.LocationLabel;
+        MapCoordinates(value, result);
+        return result;
+    }
+
+    private static void MapCoordinates(EventPayload value, EventEnvelope result)
+    {
         if (value.Latitude is { } latitude) result.LatitudeMicrodegrees = checked((long)(latitude * CanonicalPayload.Microdegrees));
         if (value.Longitude is { } longitude) result.LongitudeMicrodegrees = checked((long)(longitude * CanonicalPayload.Microdegrees));
-        return result;
     }
 
     public static EventPayload ToPayload(EventEnvelope value) => new()
@@ -58,9 +63,12 @@ public static class ProtobufEventMapping
     };
 
     public static bool IsValidReceipt(EventReceipt receipt, Guid messageId) =>
-        Guid.TryParse(receipt.AcceptedMessageId, out var accepted) && accepted == messageId
-        && Guid.TryParse(receipt.EventId, out var eventId) && eventId != Guid.Empty
+        MatchesReceiptIds(receipt, messageId)
         && DateTimeOffset.TryParseExact(receipt.PersistedAtUtc, ReceiptTimestampFormats,
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _)
         && receipt.Disposition is ReceiptDisposition.Created or ReceiptDisposition.AlreadyAccepted;
+
+    private static bool MatchesReceiptIds(EventReceipt receipt, Guid messageId) =>
+        Guid.TryParse(receipt.AcceptedMessageId, out var accepted) && accepted == messageId
+        && Guid.TryParse(receipt.EventId, out var eventId) && eventId != Guid.Empty;
 }

@@ -38,13 +38,16 @@ public sealed class HumanSessions(IOpenIddictAuthorizationManager authorizations
         if (!await database.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>().AnyAsync(value =>
             value.Id == id && value.Subject == subject && value.Status == Statuses.Valid, cancellationToken)) return null;
         var authorization = await authorizations.FindByIdAsync(id, cancellationToken);
-        if (authorization is null || !await authorizations.HasStatusAsync(authorization, Statuses.Valid, cancellationToken)
-            || !string.Equals(subject, await authorizations.GetSubjectAsync(authorization, cancellationToken), StringComparison.Ordinal)) return null;
-        var created = await authorizations.GetCreationDateAsync(authorization, cancellationToken);
+        if (!await MatchesAuthorizationAsync(authorization, subject, cancellationToken)) return null;
+        var created = await authorizations.GetCreationDateAsync(authorization!, cancellationToken);
         if (!created.HasValue || created.Value + options.Value.SessionLifetime <= clock.GetUtcNow()) return null;
         var user = await users.FindByIdAsync(subject);
         return user is { IsEnabled: true } ? new HumanSession(id, user, created.Value + options.Value.SessionLifetime) : null;
     }
+
+    private async Task<bool> MatchesAuthorizationAsync(object? authorization, string subject, CancellationToken cancellationToken) =>
+        authorization is not null && await authorizations.HasStatusAsync(authorization, Statuses.Valid, cancellationToken)
+        && string.Equals(subject, await authorizations.GetSubjectAsync(authorization, cancellationToken), StringComparison.Ordinal);
 
     /// <summary>Confirms durable authorization revocation before revoking the session's push bindings.</summary>
     public async Task RevokeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)

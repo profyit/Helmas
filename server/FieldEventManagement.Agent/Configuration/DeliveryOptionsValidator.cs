@@ -26,19 +26,31 @@ public sealed class DeliveryOptionsValidator : IValidateOptions<DeliveryOptions>
     }
 
     private static bool ValidBackendOrigin(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo)
-        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)
+        && HasNoExtras(uri) && uri.Scheme == Uri.UriSchemeHttps
         && uri.AbsolutePath == "/" && !uri.Host.Contains('*');
+
+    private static bool HasNoExtras(Uri uri) => string.IsNullOrEmpty(uri.UserInfo)
+        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
 
     private static void ValidateDispatch(DeliveryOptions options, List<string> failures)
     {
         if (options.MaxAttempts <= 0) failures.Add("Delivery:MaxAttempts must be positive.");
+        ValidateRetrySchedule(options, failures);
+        if (options.MaxConcurrency <= 0) failures.Add("Delivery:MaxConcurrency must be positive.");
+    }
+
+    private static void ValidateRetrySchedule(DeliveryOptions options, List<string> failures)
+    {
         if (options.RetryBaseDelay <= TimeSpan.Zero || options.RetryMaxDelay < options.RetryBaseDelay
             || options.RetryMaxDelay > MaximumTimerInterval)
             failures.Add("Delivery:RetryBaseDelay and Delivery:RetryMaxDelay must be positive, ordered and fit the timer range.");
+        ValidatePolling(options, failures);
+    }
+
+    private static void ValidatePolling(DeliveryOptions options, List<string> failures)
+    {
         if (options.ScanInterval <= TimeSpan.Zero || options.ScanInterval > MaximumTimerInterval)
             failures.Add("Delivery:ScanInterval must fit the positive timer range.");
-        if (options.MaxConcurrency <= 0) failures.Add("Delivery:MaxConcurrency must be positive.");
     }
 
     private static void ValidateLease(DeliveryOptions options, List<string> failures)
@@ -51,13 +63,18 @@ public sealed class DeliveryOptionsValidator : IValidateOptions<DeliveryOptions>
 
     private static void ValidateCapacity(DeliveryOptions options, List<string> failures)
     {
+        ValidateQueueBudgets(options, failures);
+        if (options.MaxStorageBytes <= options.MaxOutstandingPayloadBytes)
+            failures.Add("Delivery:MaxStorageBytes must exceed MaxOutstandingPayloadBytes to leave storage headroom.");
+        if (options.MinFreeDiskBytes <= 0) failures.Add("Delivery:MinFreeDiskBytes must be positive.");
+    }
+
+    private static void ValidateQueueBudgets(DeliveryOptions options, List<string> failures)
+    {
         if (options.MaxOutstandingItems <= 0) failures.Add("Delivery:MaxOutstandingItems must be positive.");
         if (options.MaxBodyBytes <= 0) failures.Add("Delivery:MaxBodyBytes must be positive.");
         if (options.MaxOutstandingPayloadBytes <= 0 || options.MaxOutstandingPayloadBytes < options.MaxBodyBytes)
             failures.Add("Delivery:MaxOutstandingPayloadBytes must fit at least one MaxBodyBytes message.");
-        if (options.MaxStorageBytes <= options.MaxOutstandingPayloadBytes)
-            failures.Add("Delivery:MaxStorageBytes must exceed MaxOutstandingPayloadBytes to leave storage headroom.");
-        if (options.MinFreeDiskBytes <= 0) failures.Add("Delivery:MinFreeDiskBytes must be positive.");
     }
 
     private static void ValidateRetention(DeliveryOptions options, List<string> failures)

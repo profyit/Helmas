@@ -878,3 +878,90 @@ gaps to be addressed; splitting already-cohesive methods solely to hide them is 
 All 251 generated SVG files parse. Headless Edge rendered both the unit and combined local hotspot
 tables; the saved screenshots were visually inspected. Markdown formatting passes. No source was
 excluded from measurement, thresholds were not raised, and no changes were committed or staged.
+
+## Complexity below ten and green combined risk scores — 5 December 2026
+
+The follow-up request explicitly targeted complexity below 10 and green CRAP scores. The user
+authorized the existing Docker SQL instance for the required provider coverage. The tree was clean
+at the start of this pass. Evidence lives under
+`tests/TestResults/coverage/complexity-under10-20261205/`; earlier run directories remain historical.
+
+### Implemented and measured outcome
+
+Matching Debug collector scans over the included Agent/Backend source show a maximum cyclomatic
+complexity of **9**, down from 14. The previous measurement had **80 method entries at 10 or above**;
+the new measurement has **zero**, including generated handlers and helpers. Shared contract methods
+are measured in both consuming assemblies, so the entry count is not a count of unique source
+functions. No report thresholds, coverage exclusions, test traits, compiler settings or diagnostics
+were weakened or changed.
+
+The combined report says **"No risk hotspots found."** Parsing its 657 method-metric rows confirms
+maximum complexity **9** and maximum CRAP **16**, within the existing green range. The highest score
+is `QueueForwardingWorker.DeliverAsync`; push connection handling measures CRAP 10. This result
+combines real source simplification with newly executed SQL coverage, rather than claiming that
+coverage gains alone changed cyclomatic complexity. Unit-only reports retain their honest uncovered
+SQL paths; the green CRAP result belongs to the explicitly titled combined report.
+
+Refactors keep decisions with their existing owners:
+
+- Host composition delegates health registration/endpoints, API contracts and browser access to
+  focused native registration methods. Route names, policies, middleware order, security headers,
+  JSON settings, OpenAPI output and development-only diagnostics are preserved.
+- Validation separates coordinate/timestamp structure, optional fields, identifier/digest rules,
+  origin syntax, retry/polling budgets and capacity checks. Existing accepted/rejected values and
+  error messages remain covered by the existing boundary matrices. Protobuf mapping retains
+  nullable-field presence and exact numeric/time representations; generated SDKs are unchanged.
+- Transport classification uses explicit finite status membership where appropriate and separates
+  durable receipt identity from disposition/time checks and retry-hint parsing. Source authentication
+  still compares every configured digest in constant time before choosing a credential. Machine-token
+  acquisition, validation and cache renewal remain inside the same semaphore/cancellation boundary.
+- Workflow access separates direct assignment access from request ownership. Receipt/content matching
+  and stale-version reconciliation retain their original precedence, identities and predicates.
+  Assignment decisions, recipient-kind selection, recipient fanout and notification intent have
+  focused steps, all within the original command transaction and provider retry unit.
+- Push validation, enrollment conflict checks, retry due-time calculation and unbound-endpoint disabling
+  are separate concerns. Serializable enrollment/revocation transactions, ownership/expiry fences,
+  maximum-attempt behavior and provider-send boundaries remain unchanged. SQLite version advancement
+  and append-only guards still run before each save; capacity and startup checks preserve durable data.
+
+### Executed suites and provider evidence
+
+| Debug suite                                        | Passed | Failed / skipped | Application lines / branches |
+| -------------------------------------------------- | -----: | ---------------- | ---------------------------- |
+| Unit                                               |    287 | 0 / 0            | 29.1% / 31.9%                |
+| Component                                          |    161 | 0 / 0            | 39.6% / 39.7%                |
+| Persistence                                        |     19 | 0 / 0            | 10.8% / 5.6%                 |
+| Compatibility                                      |     14 | 0 / 0            | 0.0% / 0.0%                  |
+| SQL Integration, excluding deployed endpoint tests |    125 | 0 / 0            | 91.4% / 73.0%                |
+| Combined union of the five selected groups         |    606 | 0 / 0            | 95.9% / 87.7%                |
+
+All **606** selected tests pass without changed expectations or added test-only production hooks.
+The compatibility probes do not execute included application assemblies; their zero application
+coverage remains explicit. Percentages are native per-suite measurements and the same-run source
+union, not sums or averages.
+
+The Docker SQL service was already healthy on `127.0.0.1:14333`. Its existing `.env` credential was
+supplied only in the test process environment, with `Encrypt=True;TrustServerCertificate=False`.
+An ODBC connection probe succeeded with certificate validation enabled. SQL fixtures created and
+removed only their unique test databases. The 125 passing provider cases include command replay,
+HTTP errors and rollback, assignment/read authorization, notification/push concurrency, worker
+recovery, schema/migration preservation and production gRPC ingestion. No shared database, volume,
+certificate, trust policy or service was reset or reconfigured.
+
+Commands completed: Debug and Release solution builds with `--no-restore`; native `dotnet format
+FieldEventManagement.slnx --verify-no-changes --no-restore`; separate `dotnet test` invocations using
+the four local `TestType` selectors and `.runsettings`/TRX; and Backend provider tests with
+`TestType=Integration&FullyQualifiedName!~DeploymentTests` against Docker SQL. Host OpenAPI snapshot,
+correlation and application wiring checks pass in the component suite. Browser/deployed endpoint
+tests, Agent-to-deployed-Backend delivery and external Web Push/manual Windows delivery were not run;
+the current source was not published or deployed.
+
+### Reports and review
+
+Pinned ReportGenerator produced separate `Unit`, `Component`, `Persistence`, `Compatibility` and
+`Integration-provider` reports, plus `Combined/report/index.html`. The union uses only those five
+successful Debug inputs from this run, excluding preliminary `Probe`/`Probe2` and historical reports.
+All 377 generated SVG files parse. Headless Edge rendered the combined summary, which was visually
+inspected and shows the empty hotspot table and measured coverage. Method metrics were inspected
+across all generated class pages. Markdown formatting and `git diff --check` pass. No changes were
+committed or staged.

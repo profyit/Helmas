@@ -48,10 +48,14 @@ public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : D
     {
         foreach (var entry in ChangeTracker.Entries<QueuedEvent>().Where(entry => entry.State == EntityState.Modified))
             entry.Entity.Version = Guid.NewGuid();
-        if (ChangeTracker.Entries<QueueAudit>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
-            throw new InvalidOperationException("Queue audit history is append-only.");
-        if (ChangeTracker.Entries<IngestionReceipt>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
-            throw new InvalidOperationException("Ingestion receipts must survive queue cleanup and cannot be changed.");
+        EnsureAppendOnly<QueueAudit>("Queue audit history is append-only.");
+        EnsureAppendOnly<IngestionReceipt>("Ingestion receipts must survive queue cleanup and cannot be changed.");
+    }
+
+    private void EnsureAppendOnly<TEntity>(string message) where TEntity : class
+    {
+        if (ChangeTracker.Entries<TEntity>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException(message);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

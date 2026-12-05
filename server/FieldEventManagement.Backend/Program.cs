@@ -16,14 +16,7 @@ using Microsoft.Extensions.Options;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddRequestDiagnostics();
 builder.Services.AddCarter();
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
-builder.Services.AddOpenApi(options =>
-{
-    options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0;
-    options.AddSchemaTransformer<OpenApiEnumSchemaTransformer>();
-});
-builder.Services.AddGrpc();
-builder.Services.AddGrpcHealthChecks();
+builder.Services.AddApiContracts();
 builder.Services.AddOptions<BackendOptions>()
     .BindConfiguration(BackendOptions.SectionName)
     .ValidateOnStart();
@@ -42,11 +35,7 @@ builder.Services.AddEventFlow();
 builder.Services.AddPushFlow();
 builder.Services.AddOutboxFlow();
 builder.Services.AddRealtimeFlow();
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-{
-    var settings = builder.Configuration.GetSection(BackendOptions.SectionName).Get<BackendOptions>();
-    policy.WithOrigins(settings?.AllowedOrigins ?? []).AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithExposedHeaders(PushSubscriptions.UnsubscribeAllowedHeader);
-}));
+builder.AddBrowserAccess();
 builder.Services.AddHealthChecks().AddCheck<SqlConnectivityHealthCheck>("sql-server", tags: ["ready"]);
 
 var app = builder.Build();
@@ -54,14 +43,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpLogging();
 app.UseHttpsRedirection();
-app.Use(async (context, next) =>
-{
-    context.Response.Headers.CacheControl = "no-store";
-    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    context.Response.Headers["Referrer-Policy"] = "no-referrer";
-    context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-    await next(context);
-});
+app.UseBrowserSecurityHeaders();
 app.UseCors();
 app.UseMiddleware<HubOriginMiddleware>();
 app.UseMiddleware<BackendRequestLimitsMiddleware>();

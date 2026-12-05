@@ -37,9 +37,12 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
     {
         if (!connection.IntegratedSecurity
             && connection.Authentication is SqlAuthenticationMethod.NotSpecified or SqlAuthenticationMethod.SqlPassword
-            && (string.IsNullOrWhiteSpace(connection.UserID) || string.IsNullOrWhiteSpace(connection.Password)))
+            && MissingCredentials(connection))
             failures.Add("Backend:SqlConnectionString requires SQL credentials or an explicit supported authentication mode.");
     }
+
+    private static bool MissingCredentials(SqlConnectionStringBuilder connection) =>
+        string.IsNullOrWhiteSpace(connection.UserID) || string.IsNullOrWhiteSpace(connection.Password);
 
     private static void ValidateOrigins(string[] origins, List<string> failures)
     {
@@ -47,11 +50,16 @@ public sealed class BackendOptionsValidator : IValidateOptions<BackendOptions>
         for (var index = 0; index < origins.Length; index++)
         {
             var origin = origins[index];
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || !ValidOrigin(uri) || origin.EndsWith('/'))
+            if (!ValidOriginText(origin))
                 failures.Add($"Backend:AllowedOrigins:{index} must be an exact HTTPS origin without paths, credentials or wildcards.");
         }
     }
 
+    private static bool ValidOriginText(string origin) => Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && ValidOrigin(uri) && !origin.EndsWith('/');
+
     private static bool ValidOrigin(Uri uri) => uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath == "/"
-        && !uri.Host.Contains('*') && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && string.IsNullOrEmpty(uri.UserInfo);
+        && !uri.Host.Contains('*') && HasNoExtras(uri);
+
+    private static bool HasNoExtras(Uri uri) => string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && string.IsNullOrEmpty(uri.UserInfo);
 }
