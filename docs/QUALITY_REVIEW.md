@@ -1493,3 +1493,42 @@ observer; no provider/OS delivery claim is made by these checks.
 - Browser output directory: ignored `artifacts/literal-cleanup/browser`. One unique browser intake
   fixture remains in the demo store. No shared service outage or data reset was performed. One
   browser launch was initially blocked by an approval-review usage limit, then passed when resumed.
+
+## Test reports — 6 December 2026, run 20261206-155059
+
+Measured revision `3414fa0` plus the scoped literal-cleanup working tree, using existing Release
+test assemblies, `.runsettings`, Microsoft Code Coverage, native Angular/Vitest coverage and pinned
+ReportGenerator 5.6.2. Raw TRX/Cobertura and generated HTML/SVG/Markdown/JSON are retained locally
+under `tests/TestResults/coverage/20261206-155059/`; Angular raw coverage remains under
+`client/coverage/field-event-management-client/`.
+
+| Suite                              | Passed | Failed | Skipped | Line coverage | Branch coverage |
+| ---------------------------------- | -----: | -----: | ------: | ------------: | --------------: |
+| Unit                               |    420 |      0 |       0 |         12.5% |           28.2% |
+| Component                          |    194 |      0 |       0 |         16.2% |           33.6% |
+| Persistence                        |     42 |      0 |       0 |         74.2% |           44.3% |
+| Compatibility                      |     14 |      0 |       0 |            0% |              0% |
+| Integration, corrected environment |    210 |      0 |       0 |         41.9% |           59.9% |
+| Combined .NET                      |    880 |      0 |       0 |         98.3% |           95.6% |
+| Angular                            |    115 |      0 |       0 |        90.19% |           83.3% |
+
+Each .NET type ran with `dotnet test FieldEventManagement.slnx -c Release --no-build --settings
+.runsettings --filter TestType=<type> --logger trx --results-directory <run/type>`. Reports used
+the testing guide's ReportGenerator formats and explicit same-run Cobertura paths. Combined .NET
+merges only the five successful type reports; it does not average percentages. Angular ran with
+`npm test --prefix client`, then its LCOV was rendered separately. Angular's native summary rounds
+lines to 90.19%; ReportGenerator displays 90.1% for the same 993/1101 covered lines.
+
+The initial Integration selection in `Integration/` passed all 200 Backend tests and six Agent
+tests but failed four Agent tests because the supplied issuer setting was absent. No assertions or
+application code changed. The corrected full run in `Integration-retry/` passed 210/210 with the
+actual public issuer and existing demo machine credentials. The failed run is retained and excluded
+from the successful coverage report. SQL connections preserved encryption/certificate validation;
+fixtures created/removed only their uniquely named databases. Shared services were not stopped.
+
+Coverage limits: the current .NET collector includes four provider-specific generated migration or
+snapshot classes, so these percentages include that generated code. Compatibility tests intentionally
+probe dependencies and show no application coverage. Angular bootstrap/routes and unexercised failure
+branches remain in the denominator. No browser suite or physical Windows notification acceptance was
+performed in this report run; earlier browser evidence remains separate. Full repeat-run commands
+and report paths are owned by [the testing guide](../tests/TESTING_GUIDE.md).

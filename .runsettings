@@ -21,7 +21,7 @@
             <Sources>
               <Exclude>
                 <Source>.*[\\/]obj[\\/].*</Source>
-                <Source>.*[\\/]Migrations[\\/].*</Source>
+                <Source>.*[\\/](Migrations|SqliteMigrations|SqlServerMigrations)[\\/].*</Source>
               </Exclude>
             </Sources>
           </CodeCoverage>

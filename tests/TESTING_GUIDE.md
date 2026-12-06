@@ -81,6 +81,13 @@ under the same run ID and pass that directory to the same ReportGenerator comman
 skip a failing provider suite. For one type, set `$types` to that single value. A type can have no
 cases in one assembly; the solution must still discover cases overall.
 
+For Integration, the test process needs `Backend__SqlConnectionString` with trusted SQL encryption
+and `MachineAuthentication__Issuer`, `MachineAuthentication__ClientId` and
+`MachineAuthentication__ClientSecret` matching the running demo. The issuer is its public HTTPS
+identity, normally `https://localhost:5001/`. `.runsettings` supplies the three local application
+URLs. Root `.env` values are not automatically loaded by `dotnet test`: provide the settings through
+your terminal/IDE environment without printing credentials. Never weaken TLS to satisfy a test.
+
 Reports contain HTML drill-down views, generated SVG line/branch badges and a coverage chart.
 `SummaryGithub.md` is suitable for CI summaries; `Summary.json` supports machine inspection. Tool
 formats are owned by [ReportGenerator](https://github.com/danielpalme/ReportGenerator/wiki/Output-formats).

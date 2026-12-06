@@ -46,9 +46,16 @@ public static class AgentStorage
         options.UseSqlServer(connection).AddInterceptors(new StorageConnectionInterceptor());
     }
 
-    public static bool IsUnavailable(Exception exception) => exception is SqlException or SqliteException or DbUpdateException or RetryLimitExceededException or IOException
+    public static bool IsUnavailable(Exception exception) => exception switch
+    {
+        IOException => true,
         // EF's non-retrying SQL execution strategy wraps transient provider errors.
-        || exception is InvalidOperationException { InnerException: { } inner } && IsUnavailable(inner);
+        InvalidOperationException { InnerException: { } inner } => IsUnavailable(inner),
+        _ => IsDatabaseFailure(exception)
+    };
+
+    private static bool IsDatabaseFailure(Exception exception) =>
+        exception is SqlException or SqliteException or DbUpdateException or RetryLimitExceededException;
 
     // SqlClient pool timeouts are untyped InvalidOperationExceptions. Classify them at
     // the connection boundary without treating unrelated programming errors as retryable.
