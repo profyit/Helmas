@@ -10,7 +10,7 @@ namespace FieldEventManagement.Agent.Sources.Rest;
 public sealed class EventEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app) => app.MapPost("/api/v1/source/events", AdmitAsync)
-        .RequireAuthorization().RequireRateLimiting("sources");
+        .RequireAuthorization().RequireRateLimiting(AgentAuthenticationRegistration.SourceRateLimitPolicy);
 
     private static async Task<IResult> AdmitAsync(SourceEventRequest request, HttpContext context,
         EventAdmission admission, CancellationToken cancellationToken)

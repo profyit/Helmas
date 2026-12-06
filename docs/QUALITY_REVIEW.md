@@ -1467,3 +1467,29 @@ no volumes or databases were reset. SQL, Backend and Agent were restored and ver
 Actual Windows presentation/click after Edge fully exits remains a manual acceptance gate, not
 missing notification implementation. The existing interactive case was not run without a human
 observer; no provider/OS delivery claim is made by these checks.
+
+## Scoped literal cleanup — 6 December 2026
+
+- Consolidated Agent actor/error storage limits, including operator validation and queue leases;
+  replaced the queue constraint's numeric status with `QueueStatus.Processing`. Named SQL page bytes,
+  write-lock timeout and lock error number, using parameterized EF SQL for their values. The lock
+  timeout remains a fixed internal budget for this POC; no new deployment configuration was added.
+- Reused one source rate-limit policy identifier across registration and endpoint consumers.
+  Authentication browser checks now require `FIELD_EVENTS_BACKEND_URL`; ingestion checks use
+  generated `EventPriority.Normal` and scenario-owned wait budgets. Ordinary routes, protocol tokens,
+  UI text, historical migrations and meaningful test inputs were retained.
+- `dotnet build FieldEventManagement.slnx -c Release --no-restore` and
+  `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` passed.
+- Focused Agent tests passed 28/28 with filter
+  `FullyQualifiedName~DurableIngressEndpointTests|FullyQualifiedName~QueueStorageRecoveryTests|FullyQualifiedName~AuthenticationConfiguration`.
+  Real SQL tests passed 5/5 with filter `FullyQualifiedName~AgentSqlServerTests`, using the existing
+  trusted local SQL instance and uniquely named fixture databases. These cover admission, locking,
+  capacity measurement, leases, constraints and model drift; no migration was needed.
+- `npm run lint --prefix client` and `npm run typecheck --prefix client` passed. Native Playwright
+  with one worker and filter `Angular login|external source reaches SQL|OIDC client rejects` passed
+  4/4 across `authentication.spec.ts` and `event-ingestion.spec.ts`. Trusted HTTPS, process-supplied
+  credentials and disabled authentication traces were preserved. The browser checks used existing
+  demo images; the changed Agent source was exercised by the .NET host/provider tests.
+- Browser output directory: ignored `artifacts/literal-cleanup/browser`. One unique browser intake
+  fixture remains in the demo store. No shared service outage or data reset was performed. One
+  browser launch was initially blocked by an approval-review usage limit, then passed when resumed.

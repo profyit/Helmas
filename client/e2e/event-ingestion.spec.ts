@@ -4,10 +4,12 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { EventPriority } from '../src/app/api/generated/model/eventPriority';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 const execute = promisify(execFile);
 const workspace = resolve(__dirname, '../..');
+const deadlines = { delivery: 30_000, reconnect: 40_000, recovery: 60_000, agentRestart: 20_000 };
 function required(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Event acceptance requires ${name}.`);
@@ -21,10 +23,10 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continue securely' }).click();
   await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible();
 }
-function sourcePayload(): { schemaVersion: number; externalEventId: string; type: string; title: string; priority: number; occurredAtUtc: string } {
+function sourcePayload(): { schemaVersion: number; externalEventId: string; type: string; title: string; priority: EventPriority; occurredAtUtc: string } {
   const identity = randomUUID();
   return { schemaVersion: 1, externalEventId: identity, type: 'acceptance', title: `Acceptance event ${identity}`,
-    priority: 2, occurredAtUtc: new Date().toISOString() };
+    priority: EventPriority.Normal, occurredAtUtc: new Date().toISOString() };
 }
 
 test('external source reaches SQL, dispatcher grid, inbox and snackbar without reload', async ({ page, request }) => {
@@ -36,7 +38,7 @@ test('external source reaches SQL, dispatcher grid, inbox and snackbar without r
   const receipt = await request.post(sourceUrl, { headers, data });
   expect(receipt.status()).toBe(202);
   const accepted: unknown = await receipt.json();
-  await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: deadlines.delivery });
   await expect(page.locator('simple-snack-bar')).toContainText('A new field event is available.');
   const duplicate = await request.post(sourceUrl, { headers, data });
   expect(duplicate.status()).toBe(202);
@@ -67,13 +69,13 @@ test('durable source backlog survives Agent and Backend restart and reconciles o
     await expect(async () => {
       const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
       expect(ready.status()).toBe(200);
-    }).toPass({ timeout: 20_000 });
+    }).toPass({ timeout: deadlines.agentRestart });
     const repeated = await request.post(sourceUrl, { headers, data });
     expect(repeated.status()).toBe(202);
     expect(await repeated.json()).toEqual(receipt);
     await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
-    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: deadlines.reconnect });
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: deadlines.reconnect });
     await page.getByRole('button', { name: 'Refresh events' }).click();
     await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
     await page.getByRole('gridcell', { name: data.title, exact: true }).click();
@@ -97,28 +99,28 @@ test('SQL outage rejects new intake and preserves committed backlog through reco
     expect(accepted.status()).toBe(202);
     const receipt: unknown = await accepted.json();
     await execute('docker', ['compose', 'stop', 'sql-server'], { cwd: workspace });
-    const rejected = await request.post(sourceUrl, { headers, data: duringOutage, timeout: 60_000 });
+    const rejected = await request.post(sourceUrl, { headers, data: duringOutage, timeout: deadlines.recovery });
     expect(rejected.status()).toBe(503);
-    const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`, { timeout: 60_000 });
+    const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`, { timeout: deadlines.recovery });
     expect(ready.status()).toBe(503);
     await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
     await expect(async () => {
       const recovered = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
       expect(recovered.status()).toBe(200);
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: deadlines.recovery });
     const repeated = await request.post(sourceUrl, { headers, data });
     expect(repeated.status()).toBe(202);
     expect(await repeated.json()).toEqual(receipt);
     await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
-    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: deadlines.reconnect });
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: deadlines.recovery });
     await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Refresh events' }).click();
     await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
     await expect(page.getByRole('gridcell', { name: duringOutage.title, exact: true })).toHaveCount(0);
     const retried = await request.post(sourceUrl, { headers, data: duringOutage });
     expect(retried.status()).toBe(202);
-    await expect(page.getByRole('gridcell', { name: duringOutage.title, exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('gridcell', { name: duringOutage.title, exact: true })).toBeVisible({ timeout: deadlines.delivery });
   } finally {
     await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
     await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });

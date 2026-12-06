@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Carter;
+using FieldEventManagement.Agent.Authentication;
 using FieldEventManagement.Agent.Ingestion;
 using FieldEventManagement.Agent.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ public sealed class QueueOperationsEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/operations/queue").RequireAuthorization(OperatorAuthentication.PolicyName)
-            .RequireRateLimiting("sources");
+            .RequireRateLimiting(AgentAuthenticationRegistration.SourceRateLimitPolicy);
         group.MapGet("/summary", async (QueueCapacity capacity, AgentDbContext database, CancellationToken cancellationToken) =>
         {
             var measurement = await capacity.MeasureAsync(1, cancellationToken);

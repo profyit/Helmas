@@ -33,7 +33,7 @@ app.MapPost("/api/v1/source/auth", async (HttpContext context) =>
 {
     await context.Request.Body.CopyToAsync(Stream.Null, context.RequestAborted);
     return Results.Ok(new { sourceId = context.User.FindFirst(SourceKeyAuthenticationHandler.SourceClaim)!.Value });
-}).RequireAuthorization().RequireRateLimiting("sources");
+}).RequireAuthorization().RequireRateLimiting(AgentAuthenticationRegistration.SourceRateLimitPolicy);
 app.MapCarter();
 app.MapAgentHealth();
 app.MapFallback(() => Results.NotFound()).AllowAnonymous();
