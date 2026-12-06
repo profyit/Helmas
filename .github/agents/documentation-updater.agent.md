@@ -46,12 +46,12 @@ live acceptance tests or another delegated review.
    applicable. Confirm whether the documentation is stale or code violates the intended requirement;
    do not conceal a code bug by changing the requirement.
 2. Correct the narrowest existing document. Preserve requirements, decisions, implemented behavior,
-   dated run results and future designs as distinct categories in their proper owners. Keep guides,
+   dated run results and unimplemented designs as distinct categories in their proper owners. Keep guides,
    architecture, galleries and Mermaid/SVG about current behavior and instructions: no fix narratives,
    bug IDs, dated updates, before/after stories or test-run results. Move unique history to the
    existing plan/review/changelog and admitted lessons to error memory before removing it from
-   guides. Preserve current limitations and future labels; never infer acceptance from source or a
-   document build. Follow documentation management's current-content rule.
+   guides. Preserve current limitations. Store unimplemented designs in ignored `plans/`, not tracked
+   application guides; never infer acceptance from source or a document build. Follow documentation management's current-content rule.
 3. Find all affected embedded Mermaid and linked SVGs. Update semantic content in both: actors,
    dependencies, event/transport labels, trust boundaries, failure paths and current/future labels.
    Use the established Mermaid renderer or existing native SVG style; do not add a new renderer,

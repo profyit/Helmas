@@ -18,19 +18,18 @@ not additional application requirements.
 
 ## Application design and source ownership
 
-| Area                                                                          | Read                                                                                                                                                 |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| System overview, repository layout, deployment and design decisions           | [Architecture](ARCHITECTURE.md)                                                                                                                      |
-| Agent versus direct Backend requests                                          | [Routing and responsibilities](ARCHITECTURE.md#when-requests-use-the-agent-or-call-backend-directly)                                                 |
-| REST/gRPC ingestion, canonical identity, durable admission and queue recovery | [Agent intake/delivery](ARCHITECTURE.md#4-agent-intake-and-delivery)                                                                                 |
-| Event lifecycle, assignments and role boundaries                              | [Business workflow](ARCHITECTURE.md#5-business-workflow)                                                                                             |
-| Tables, classification lookups, constraints, migrations and safe queries      | [Database guide](DATABASE.md)                                                                                                                        |
-| Human/machine identity, authentication and authorization                      | [Identity and security](ARCHITECTURE.md#7-identity-and-security)                                                                                     |
-| Inbox, outbox, live updates, presence, ACK fallback and Web Push              | [Notification architecture](ARCHITECTURE.md#8-notification-architecture)                                                                             |
-| Client state, snapshot reconciliation and app-shell updates                   | [Angular architecture](ARCHITECTURE.md#9-angular-application)                                                                                        |
-| Offline synchronization proposals and their limits                            | [Future offline design](ARCHITECTURE.md#offline-technician-synchronization--future-design), [offline diagrams](diagrams/offline/OFFLINE_DIAGRAMS.md) |
-| Why dependencies are used and where their versions are pinned                 | [Open-source solutions](OPEN_SOURCE_SOLUTIONS.md)                                                                                                    |
-| Visual flows and editable diagram owners                                      | [Diagram library](diagrams/DIAGRAM_LIBRARY.md), [engineering guidance diagrams](diagrams/guidance/ENGINEERING_GUIDANCE_DIAGRAMS.md)                  |
+| Area                                                                          | Read                                                                                                                                |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| System overview, repository layout, deployment and design decisions           | [Architecture](ARCHITECTURE.md)                                                                                                     |
+| Agent versus direct Backend requests                                          | [Routing and responsibilities](ARCHITECTURE.md#when-requests-use-the-agent-or-call-backend-directly)                                |
+| REST/gRPC ingestion, canonical identity, durable admission and queue recovery | [Agent intake/delivery](ARCHITECTURE.md#4-agent-intake-and-delivery)                                                                |
+| Event lifecycle, assignments and role boundaries                              | [Business workflow](ARCHITECTURE.md#5-business-workflow)                                                                            |
+| Tables, classification lookups, constraints, migrations and safe queries      | [Database guide](DATABASE.md)                                                                                                       |
+| Human/machine identity, authentication and authorization                      | [Identity and security](ARCHITECTURE.md#7-identity-and-security)                                                                    |
+| Inbox, outbox, live updates, presence, ACK fallback and Web Push              | [Notification architecture](ARCHITECTURE.md#8-notification-architecture)                                                            |
+| Client state, snapshot reconciliation and app-shell updates                   | [Angular architecture](ARCHITECTURE.md#9-angular-application)                                                                       |
+| Why dependencies are used and where their versions are pinned                 | [Open-source solutions](OPEN_SOURCE_SOLUTIONS.md)                                                                                   |
+| Visual flows and editable diagram owners                                      | [Diagram library](diagrams/DIAGRAM_LIBRARY.md), [engineering guidance diagrams](diagrams/guidance/ENGINEERING_GUIDANCE_DIAGRAMS.md) |
 
 ## Engineering rules and agent workflows
 
@@ -69,7 +68,8 @@ Profiles and skills retain their scope restrictions; selecting one does not laun
 | Dated review findings, corrections and verification outcomes                  | [Quality review](QUALITY_REVIEW.md)                     |
 | Substantive changes by date                                                   | [Changelog directory](../.github/changelog)             |
 
-Private planning notes are not distributed documentation. Do not depend on them for setup, rules
+Implementation plans and unimplemented designs live under ignored `plans/`; they are not
+distributed documentation. Do not depend on them for setup, rules
 or durable acceptance evidence.
 
 When adding, moving or renaming a guide, update this index and its incoming links according to

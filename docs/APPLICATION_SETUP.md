@@ -411,8 +411,8 @@ Sign in as a dispatcher; the header's side menu opens the dispatcher workspace d
 section (events, assignment requests, technicians, notifications) is its own route. The lazy Angular
 page uses generated Events/Notifications clients, a signal store and AG Grid Community with stable
 event IDs. Select a row, or focus a cell and press Enter, for event detail, history and comments.
-Paging, supported sorting and filters are server-owned; use the workspace controls to change the
-query. Loading, errors, retry and live connection state are visible. SignalR listeners are
+The API owns paging and supports allowlisted server queries. Current workspace paging requests
+a new page; AG Grid column filtering and sorting operate on loaded rows only. Loading, errors, retry and live connection state are visible. SignalR listeners are
 registered before the initial snapshot; newer invalidations cancel stale reads, and reconnect
 fetches authoritative list/inbox state. Notifications merge by stable ID with bounded notice
 history; session end cancels requests, clears private state and stops live updates. The snackbar is
@@ -459,35 +459,16 @@ Run the same command to verify the original receipt, not a changed-input conflic
 external ID and fixture path for a new event. Repeat the scenario with each configured transport
 when checking transport parity.
 
-## Future broker skeletons
+## Broker configuration limits
 
-`Mqtt` and `Amqp` are named standard options with `Enabled=false`. Enabling either fails startup
-explicitly: there is no listener, broker-client dependency or pretend ACK.
-[BrokerMessageMapping](../server/FieldEventManagement.Agent/Sources/Brokers/BrokerMessageMapping.cs)
-validates the same JSON event shape and replaces any supplied SourceId with the broker-authenticated
-ACL identity. A producer must preserve a stable external ID across retransmission; MQTT/AMQP
-delivery tags are not business identities.
+`Mqtt` and `Amqp` options are disabled. Enabling either fails startup because no broker listener or
+broker-client dependency exists. The mapping helper validates the shared event payload and maps
+source identity, but it does not connect, consume or acknowledge messages.
 
-The opt-in `future-brokers` Compose profile contains Mosquitto 2.0.22 and RabbitMQ 4.2.0-management;
-the default stack starts neither. It publishes no host ports. Standard
-[Mosquitto configuration](../brokers/mosquitto.conf), [ACL](../brokers/mosquitto.acl) and
-[RabbitMQ configuration](../brokers/rabbitmq.conf) require mutual TLS. Issue broker server certificates
-with the matching broker DNS SANs and source client certificates before connecting; the default
-application certificate is not claimed to cover broker hostnames. Mount only public CA/server
-certificate/server key, never CA private keys. Provision source client certificates and dedicated
-broker principals/vhosts/queue/topic ACLs before future integration. The example MQTT ACL permits
-only certificate CN `demo-source` to publish its own source topic; RabbitMQ's guest account remains
-loopback-restricted, and consumers need a separate restricted account. Optional images/configuration
-are not acceptance of live broker integration; the profile is reserved for future adapter
-development.
-
-Future MQTT: QoS 1 or 2, persistent sessions and bounded in-flight delivery; use a client with
-manual inbound acknowledgment and ACK only after Agent database commit. Broker retransmission is
-deduplicated by SourceId/external ID. QoS alone does not prove application durability. Future AMQP:
-durable queue/exchange, persistent publisher messages/confirms, bounded prefetch and manual consumer
-ACK after the same commit. On temporary admission failure pause/requeue without acknowledging;
-invalid/conflicting payload goes to a configured durable quarantine/DLX rather than an infinite hot
-retry. Credentials and source mapping are server-owned.
+The optional `future-brokers` Compose profile declares Mosquitto and RabbitMQ with mutual-TLS
+configuration and no published host ports. These checked-in configuration files are outside the
+normal application flow; starting them does not enable an Agent integration. The default app
+certificate does not establish trust for additional broker DNS names.
 
 ## Verification
 
@@ -668,8 +649,8 @@ failed downloads keep the current working session.
 `ngsw.json`, `ngsw-worker.js` and `index.html` return
 `Cache-Control: no-cache, no-store, must-revalidate` while retaining CSP and other security headers.
 `dataGroups` is explicitly empty: no private API/identity data is cached by the worker. Public
-Angular environment values are bundled with the selected build. The offline technician bonus remains
-design only; a future public-data cache requires a separate policy.
+Angular environment values are bundled with the selected build. Offline business synchronization
+and private API caching are not implemented.
 
 Angular lint covers application/tests, templates, browser tests and Playwright configuration with
 zero warnings and no inline suppressions. .NET uses SDK Roslyn recommended analyzers and selected
@@ -899,8 +880,8 @@ maximum; unknown or unavailable names fall back to the stored identifier. The Te
 presence and active workload counts. **Show events** expands a technician's row into a paginated
 active-assignment list with event-detail links, status and priority. Only the expanded row loads
 events; switching/collapsing rows cancels its reads. Assignments update through the live feed, and
-closed/cancelled events are excluded to match the workload count. The dispatcher event filter remains
-available for inspecting all assignments, including terminal events.
+closed/cancelled events are excluded to match the workload count. The main dispatcher grid includes
+terminal states and applies column filters only to its loaded page.
 
 Run the normal `npm ci --prefix client` and `npm run verify --prefix client` gates. For the focused
 production browser suite, populate the same demo environment as other browser checks and run:

@@ -181,7 +181,7 @@ Historical advice does not authorize validation or security bypasses.
 - Prevention: release preparation state through the native beforeClosed lifecycle so the trigger is
   enabled before focus restoration; retain command/HTTP guards.
 - Evidence: the tablet production-browser regression failed on trigger focus, then passed after the
-  lifecycle fix. See plan section 6.11.
+  lifecycle fix. [dated change record](../changelog/2026-11.md#2026-11-28).
 
 ### OIDC additional state remains URL-encoded in the pinned client — 2026-11-28
 
@@ -195,8 +195,7 @@ Historical advice does not authorize validation or security bypasses.
   3 December decodes once before validating `/events/{UUID}` or `/notifications`; malformed, foreign
   and arbitrary returned paths are rejected. Never weaken nonce checks.
 - Evidence: component regressions cover authenticated/unauthenticated/foreign state; real provider
-  receipt followed by actual payload-target login opens the authorized inbox. See implementation
-  plan section 6.10.
+  receipt followed by actual payload-target login opens the authorized inbox. See the [dated change record](../changelog/2026-11.md#2026-11-28).
 
 ### Match notification deduplication to command actor scope — 2026-11-27
 
@@ -235,7 +234,7 @@ Historical advice does not authorize validation or security bypasses.
   rotation/replay handling. Multiple replicas need verified shared coordination; do not infer race
   safety from sequential replay tests.
 - Evidence: ten concurrent redemption pairs, replay-chain revocation and the full Phase 2 suite
-  pass; see plan section 6.6.
+  pass; [dated change record](../changelog/2026-11.md#2026-11-27).
 
 ### Angular login is an intermediate PKCE navigation — 2026-11-27
 
@@ -247,7 +246,7 @@ Historical advice does not authorize validation or security bypasses.
   callback/cancellation and keep tokens/claims in memory. Do not solve correlation loss by
   persisting access/refresh tokens.
 - Evidence: real Angular login/reload/logout, renewal, storage inspection and negative state/nonce
-  browser checks pass; see plan section 6.6.
+  browser checks pass; [dated change record](../changelog/2026-11.md#2026-11-27).
 
 ### Store entity IDs and public client IDs have different mappings — 2026-11-27
 
@@ -260,7 +259,7 @@ Historical advice does not authorize validation or security bypasses.
   foreign keys; do not infer it from a similarly named public identifier. Execute fresh migrations
   against the real provider.
 - Evidence: corrected unapplied initial migration passed fresh SQL Server migration, repeat startup
-  and all provider tests. See plan section 6.5.
+  and all provider tests. [dated change record](../changelog/2026-11.md#2026-11-27).
 
 ### Non-root applications do not inherit write ownership of existing volumes — 2026-11-27
 
@@ -273,8 +272,7 @@ Historical advice does not authorize validation or security bypasses.
   permission initializer for existing directory roots. Keep application processes non-root; preserve
   volume contents and never reset a volume to conceal an ownership failure.
 - Evidence: non-root `test -w` probes and unique Agent/key marker writes passed; markers survived
-  restart and were removed afterward. SQL persistence was verified independently. See implementation
-  plan section 6.4.
+  restart and were removed afterward. SQL persistence was verified independently. See the [dated change record](../changelog/2026-11.md#2026-11-27).
 
 ### Cache-specific Nginx locations can remove inherited security headers — 2026-11-26
 

@@ -1349,3 +1349,58 @@ Focused and superseded inputs are excluded. Pinned ReportGenerator produces per-
 and its screenshot is visually inspected. This is not 100% branch coverage: protected fallback,
 provider contention/failure, public socket and fixed retry-loop guard paths remain. Browser, deployed
 endpoint and manual/external push execution are not claimed. No changes were staged or committed.
+
+## Documentation ownership and current-source audit — 6 December 2026
+
+### Scope and disposition
+
+- Inventoried 53 first-party Markdown files and 97 SVGs, including hidden agent/skill/standards
+  files and test-owned diagrams. Historical records were checked as dated records, not rewritten
+  as assertions of current acceptance. Dependencies, generated build output and ignored artifacts
+  were excluded from the maintained-document set.
+- Moved the two private implementation plans, five offline SVGs/their gallery and two unimplemented
+  Agent topology SVGs into ignored `plans/`. Preserved extracted alternative/offline/broker design
+  text and editable Mermaid there. Current application documentation retains implemented behavior,
+  technologies and operational limits; the working QA test plan remains tracked.
+- Kept change history in `.github/changelog/`, findings/results in this record and admitted lessons
+  in `.github/memory/errors.md`. Replaced unavailable private-plan references with the existing
+  dated records. No historical test run was promoted into new runtime evidence.
+- Corrected the Agent-database availability boundary, shared-SQL outage expectations, main-grid
+  versus expanded-technician filtering instructions, SQLite usage in both POC hosts, local EF tool
+  inventory, selected-field Agent schema names and guide/diagram ownership references.
+- Refreshed indexes, incoming links and the current diagram count: 88 application/guidance SVGs
+  plus two test-owned SVGs. There are 50 maintained Markdown files after relocating plan material.
+
+### Verification and limits
+
+- Cross-checked all 34 Backend table cards and five Agent SQLite POC table cards against checked-in
+  EF snapshots: all mapped column names were represented. This is schema-source evidence, not a
+  live SQL/SQLite migration or provider-constraint run.
+- Rendered all 90 maintained SVGs with Edge/Playwright; inspected contact sheets and checked text
+  bounds. Regenerated changed Mermaid figures with installed Mermaid CLI 12.2.0 and inspected them.
+- The native `GeneratedGraphMatchesArchitectureTransitions` test passed (1/1); it compiles the
+  projects and compares the documented lifecycle edges with the actual Stateless model.
+- Application behavior and configuration were reviewed against host composition, endpoint policies,
+  persistence/queue owners, client stores/routes/grid templates, dependency pins, Compose,
+  service-worker/build configuration and standalone scripts. No application-code changes, service
+  restarts, disruptive QA, real provider delivery or historical acceptance reruns were performed.
+- Validated 865 local links/anchors across all 50 maintained Markdown files; all 90 SVGs passed
+  XML/accessible-metadata and external-resource checks. All 50 current Mermaid blocks parsed and
+  rendered with native CLI 12.2.0. Full-library Prettier and Git whitespace checks passed.
+- Git ignore/index and standalone source-enumeration checks exclude the entire private `plans/`
+  folder. Former tracked plan-only assets are staged as deletions; no commit or history rewrite
+  was made. Disposable inventories and renders are in ignored
+  `artifacts/documentation-audit/`; they are not application documentation or deployment artifacts.
+
+### Open source finding: obsolete SQL-outage browser expectation
+
+**Source-reviewed; not executed.** The `SQL outage` scenario in
+[event-ingestion.spec.ts](../client/e2e/event-ingestion.spec.ts) stops the shared SQL container but
+still expects Agent HTTP `202` and healthy readiness. The default Agent now uses a separate SQL
+Server database on that same server, so new intake/readiness must fail safely while its store is
+unavailable. Previously committed work must survive and resume after recovery. The test's current
+expectation belongs to the retired SQLite-backed deployment assumption.
+
+QA-16 now documents the SQL-backed behavior and explicitly marks the existing automation as
+requiring a separate correction. This documentation audit did not weaken assertions or change test
+code, and the stale scenario must not be reported as current default-stack outage evidence.

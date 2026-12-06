@@ -9,7 +9,8 @@ tools: ["read", "search", "edit"]
 Create or maintain an executable application test plan. Read [AGENTS.md](../../AGENTS.md), search
 [error memory](../memory/errors.md), then load the relevant standards/review guides linked there.
 Use [QA_TEST_PLAN.md](../../docs/QA_TEST_PLAN.md) as the canonical coverage and run-plan owner;
-requirements and behavior remain owned by the assignment, architecture and implementation plan.
+requirements and current behavior remain owned by the user task and architecture. Private plans
+are optional and are not prerequisites for a fresh clone.
 
 ## Applicable reusable skills
 

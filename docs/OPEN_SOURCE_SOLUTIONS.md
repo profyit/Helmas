@@ -58,7 +58,7 @@ flowchart TB
 
     subgraph contracts["Shared contracts — one definition per shape"]
         openapi["backend-openapi.json<br/>REST snapshot"]
-        gen["OpenAPI Generator<br/>offline, digest pinned"]
+        gen["OpenAPI Generator<br/>network disabled, digest pinned"]
         proto["ingestion.proto<br/>gRPC contract"]
         openapi -->|"npm run generate:api"| gen
     end
@@ -105,14 +105,15 @@ flowchart TB
 
 ## Version pinning
 
-| Where                                                   | What is pinned                                                                                       |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [Directory.Packages.props](../Directory.Packages.props) | Every .NET NuGet package version through central package management                                  |
-| [global.json](../global.json)                           | .NET SDK 10.0.404 (patch roll-forward only, no prereleases)                                          |
-| [tests/dotnet-tools.json](../tests/dotnet-tools.json)   | The ReportGenerator global tool used for coverage rendering                                          |
-| [client/package.json](../client/package.json)           | Exact npm versions (no version ranges), the Node/npm engine range and the pinned npm package manager |
-| [compose.yaml](../compose.yaml)                         | Container image tags for SQL Server, the .NET runtime and the optional future brokers                |
-| [compose.openapi.yaml](../compose.openapi.yaml)         | The OpenAPI Generator image, pinned by tag and digest                                                |
+| Where                                                     | What is pinned                                                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [Directory.Packages.props](../Directory.Packages.props)   | Every .NET NuGet package version through central package management                                  |
+| [global.json](../global.json)                             | .NET SDK 10.0.404 (patch roll-forward only, no prereleases)                                          |
+| [.config/dotnet-tools.json](../.config/dotnet-tools.json) | Repository-local EF migration tool version                                                           |
+| [tests/dotnet-tools.json](../tests/dotnet-tools.json)     | The ReportGenerator global tool used for coverage rendering                                          |
+| [client/package.json](../client/package.json)             | Exact npm versions (no version ranges), the Node/npm engine range and the pinned npm package manager |
+| [compose.yaml](../compose.yaml)                           | Container image tags for SQL Server, the .NET runtime and the optional future brokers                |
+| [compose.openapi.yaml](../compose.openapi.yaml)           | The OpenAPI Generator image, pinned by tag and digest                                                |
 
 Upgrades check the pinned package APIs against the installed framework's official documentation
 before any code change, then update the pin and this inventory together.
@@ -139,11 +140,11 @@ the solutions below are grouped by the responsibility they serve.
 
 ### Persistence
 
-| Solution                          | How it is used here                                                                                                                                               | Why it is used                                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Entity Framework Core (SqlServer) | [AppDbContext.cs](../server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), migrations applied on startup, SQL Server as the system of record          | Migrations, concurrency and query mapping for the relational domain model without hand-written SQL |
-| Entity Framework Core (Sqlite)    | The standalone POC Agent queue ([DurableQueueRegistration.cs](../server/FieldEventManagement.Agent/Configuration/DurableQueueRegistration.cs)) and test databases | Gives the standalone POC a file-based queue with no SQL Server dependency                          |
-| Entity Framework Core (Design)    | Migration scaffolding only (`PrivateAssets="all"`)                                                                                                                | Developer-time tooling that must not become a runtime dependency of the published applications     |
+| Solution                          | How it is used here                                                                                                                                                                                                              | Why it is used                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Entity Framework Core (SqlServer) | [Backend storage](../server/FieldEventManagement.Backend/Persistence/BackendStorage.cs) and [Agent storage](../server/FieldEventManagement.Agent/Persistence/AgentStorage.cs), independent SQL databases and migration histories | Migrations, concurrency and relational query mapping for the business store and durable Agent queue |
+| Entity Framework Core (Sqlite)    | Standalone POC [Backend storage](../server/FieldEventManagement.Backend/Persistence/BackendStorage.cs), [Agent storage](../server/FieldEventManagement.Agent/Persistence/AgentStorage.cs) and test databases                     | Gives the standalone POC independent file-based stores with no SQL Server dependency                |
+| Entity Framework Core (Design)    | Migration scaffolding only (`PrivateAssets="all"`)                                                                                                                                                                               | Developer-time tooling that must not become a runtime dependency of the published applications      |
 
 ### Workflow
 
@@ -223,13 +224,13 @@ See [configuration and signal names](APPLICATION_SETUP.md#opentelemetry-basic-po
 
 ### Build, quality and unit testing
 
-| Solution                                             | How it is used here                                                                                           | Why it is used                                                                                   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `@angular/build` / `@angular/cli`                    | Application builds, dev server and the unit-test builder configured in [angular.json](../client/angular.json) | Framework-provided build pipeline instead of a custom bundler configuration                      |
-| TypeScript                                           | Type checking through `npm run typecheck` (`ngc` for the application, `tsc` for tooling)                      | Compile-time contract checking across the generated API client and feature code                  |
-| ESLint with `angular-eslint` and `typescript-eslint` | Flat config in [eslint.config.mjs](../client/eslint.config.mjs), run with `--max-warnings 0`                  | Framework-aware lint rules for templates and TypeScript without warnings being tolerated         |
-| Prettier with `prettier-plugin-organize-imports`     | Consistent formatting; also reformats the generated API client after `npm run generate:api`                   | One formatter for handwritten and generated code, with import order kept mechanical              |
-| Vitest with jsdom and `@vitest/coverage-v8`          | Unit tests through the Angular unit-test builder (`npm test`), running in a DOM-less jsdom environment        | Fast TypeScript-native unit testing integrated with the Angular CLI, plus V8 coverage collection |
+| Solution                                             | How it is used here                                                                                                 | Why it is used                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `@angular/build` / `@angular/cli`                    | Application builds, dev server and the unit-test builder configured in [angular.json](../client/angular.json)       | Framework-provided build pipeline instead of a custom bundler configuration                      |
+| TypeScript                                           | Type checking through `npm run typecheck` (`ngc` for the application, `tsc` for tooling)                            | Compile-time contract checking across the generated API client and feature code                  |
+| ESLint with `angular-eslint` and `typescript-eslint` | Flat config in [eslint.config.mjs](../client/eslint.config.mjs), run with `--max-warnings 0`                        | Framework-aware lint rules for templates and TypeScript without warnings being tolerated         |
+| Prettier with `prettier-plugin-organize-imports`     | Consistent formatting; also reformats the generated API client after `npm run generate:api`                         | One formatter for handwritten and generated code, with import order kept mechanical              |
+| Vitest with jsdom and `@vitest/coverage-v8`          | Unit tests through the Angular unit-test builder (`npm test`), running in a simulated browser DOM provided by jsdom | Fast TypeScript-native unit testing integrated with the Angular CLI, plus V8 coverage collection |
 
 ### End-to-end testing
 
@@ -239,11 +240,11 @@ See [configuration and signal names](APPLICATION_SETUP.md#opentelemetry-basic-po
 
 ## Repository tooling and infrastructure
 
-| Solution                    | How it is used here                                                                                                                                                                                                    | Why it is used                                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Docker Compose              | [compose.yaml](../compose.yaml) defines the SQL Server, Backend, Agent and client services with TLS certificates and health-gated startup                                                                              | Reproducible local orchestration of the full system through one declared file                                                |
-| OpenAPI Generator           | [compose.openapi.yaml](../compose.openapi.yaml) runs `typescript-angular` generation offline (`network_mode: none`) into `client/src/app/api/generated` from the checked-in contract, driven by `npm run generate:api` | Regenerates the client SDK from the contract instead of hand-maintaining DTOs; digest-pinned for reproducible output         |
-| Eclipse Mosquitto, RabbitMQ | Declared only under the `future-brokers` profile in [compose.yaml](../compose.yaml) with configs in `brokers/`                                                                                                         | **Future option, not a runtime dependency of the working flow**: alternative delivery adapters reserved for a later decision |
+| Solution                    | How it is used here                                                                                                                                                                                                    | Why it is used                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Docker Compose              | [compose.yaml](../compose.yaml) defines the SQL Server, Backend, Agent and client services with TLS certificates and health-gated startup                                                                              | Reproducible local orchestration of the full system through one declared file                                        |
+| OpenAPI Generator           | [compose.openapi.yaml](../compose.openapi.yaml) runs `typescript-angular` generation offline (`network_mode: none`) into `client/src/app/api/generated` from the checked-in contract, driven by `npm run generate:api` | Regenerates the client SDK from the contract instead of hand-maintaining DTOs; digest-pinned for reproducible output |
+| Eclipse Mosquitto, RabbitMQ | Declared only under the `future-brokers` profile in [compose.yaml](../compose.yaml) with configs in `brokers/`                                                                                                         | Checked-in optional infrastructure only; no runtime Agent broker listeners are implemented                           |
 
 ## Components that are not open source
 

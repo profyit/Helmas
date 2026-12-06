@@ -57,6 +57,7 @@ logs/
 Thumbs.db
 ~$*
 
-# Local implementation plans
+# Local implementation plans and unimplemented designs
+/plans/
 /IMPLEMENTATION_PLAN.md
 /OFFLINE_IMPLEMENTATION_PLAN.md

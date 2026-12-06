@@ -11,7 +11,7 @@ history.
 | Setup, commands, operation and troubleshooting    | `docs/APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims |
 | System boundaries, contracts, rationale and flows | Architecture                                                                      | Test counts and ongoing task updates            |
 | Engineering rules and official references         | Stack/clean-code standards                                                        | Individual implementation incidents             |
-| Task execution and pending work                   | Optional local implementation plans                                               | Competing permanent engineering policy          |
+| Implementation plans and proposals                | Ignored local `plans/` folder                                                     | Competing permanent engineering policy          |
 | Durable verification and review evidence          | `docs/QUALITY_REVIEW.md`                                                          | Optional local task notes                       |
 | Substantive changes by date                       | Monthly changelog                                                                 | A second setup or architecture guide            |
 | Confirmed reusable failures                       | Error memory                                                                      | Speculative review concerns and routine retries |
@@ -26,7 +26,7 @@ history.
 flowchart TD
     Content[New information] --> Type{What does it explain?}
     Type -->|How or why| Guide[Update the existing guide or architecture owner]
-    Type -->|Work or acceptance state| Plan[Update implementation plan]
+    Type -->|Work or acceptance state| Plan[Plans or quality review]
     Type -->|Substantive change| Log[Record concise monthly changelog entry]
     Type -->|Reusable confirmed failure| Memory[Apply error-memory admission policy]
     Guide --> Links[Repair incoming links and verify claims]
@@ -60,7 +60,8 @@ flowchart TD
 
 Guides, architecture, database explanations, standards and diagram galleries describe the current
 application, its responsibilities and instructions. Explain what the code does and why the chosen
-design is used. Keep relevant operational limits and clearly labelled future designs visible.
+design is used. Keep operational limits visible. Move unimplemented designs to ignored `plans/`; do not retain
+implementation proposals in tracked application guides or diagrams.
 
 Do not append fix narratives, bug IDs, before/after implementation stories, dated review updates,
 test-run counts, passed/failed results or completion checklists to these documents or their diagrams.
@@ -68,8 +69,9 @@ An SVG's title, description, badges, nodes, arrows and reading guide follow the 
 owning Markdown and editable Mermaid. Draw the current flow, including its actual failure handling;
 do not keep obsolete failure paths as the application's diagram after the behavior changes.
 
-Optional private task notes may be absent from a fresh clone; never make distributed guides
-depend on them. Put durable verification, review
+Keep past and future implementation plans, proposals and their design-only SVG/Mermaid in ignored
+`plans/`. Never link distributed guides to those private files. Keep only current code, flows,
+technologies, operational limits and working guidance in application documentation. Put durable verification, review
 findings and their disposition in `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
 changelog, and significant reusable failure-prevention lessons in error memory under its admission
 policy. When cleaning a guide, move unique records to these owners before removing them. Do not
@@ -122,14 +124,13 @@ history and database migration history are application concepts and remain docum
 
 ### Diagram and formatting conventions
 
-Group SVG assets under `docs/diagrams/` by the functionality they explain. Keep offline foundation,
-flow and stack illustrations together in `docs/diagrams/offline/`. Update incoming links and both
-the functional gallery and main diagram index when adding or moving an illustration.
+Group current SVG assets under `docs/diagrams/` by the functionality they explain. Keep design-only
+illustrations under ignored `plans/diagrams/`; tracked galleries must not link to them. Update
+incoming links and both the functional gallery and main diagram index when moving an illustration.
 
 Use Mermaid for editable component, sequence, state and relationship diagrams. Explain the diagram's
 question and important limitations in nearby text. Label transport and trust boundaries; distinguish
-durable storage, asynchronous work and external actors. A future path must be explicitly marked
-rather than drawn as a working dependency. Keep each diagram readable at normal document width;
+durable storage, asynchronous work and external actors. Unimplemented application paths belong in local plans rather than current-flow diagrams. Keep each diagram readable at normal document width;
 split independent flows instead of building one overloaded graph.
 
 Tables suit choices, ownership and troubleshooting. Numbered steps suit procedures. Use fenced
@@ -163,7 +164,7 @@ mentions the feature.
 flowchart TB
     Source[Inspect current source and document purpose] --> Type{What belongs here?}
     Type -->|Behavior and instructions| Guide[Update owning guide and current flow]
-    Type -->|Execution and results| Record[Plan or review record]
+    Type -->|Execution and results| Record[Quality review record]
     Type -->|Dated change| Log[Use monthly changelog]
     Type -->|Reusable confirmed lesson| Memory[Apply error-memory admission policy]
     Guide --> Diagrams[Align Mermaid and SVG]

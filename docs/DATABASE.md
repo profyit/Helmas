@@ -1425,4 +1425,4 @@ Primary key: `Id`.
 
 Keep this guide and the physical reference aligned when source models/migrations change. Source
 review supports this dictionary; applying migrations and exercising actual provider constraints
-remain separate verification activities recorded in the implementation plan.
+remain separate verification activities whose dated outcomes belong in [quality review](QUALITY_REVIEW.md).
