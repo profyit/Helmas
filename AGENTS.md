@@ -1,5 +1,7 @@
 # Agent entry point
 
+Quick visual tour: [repository map](REPOSITORY_MAP.svg).
+
 Start with the [documentation index](docs/DOCUMENTATION_INDEX.md). Read the
 [repository rules](docs/REPOSITORY_GUIDANCE.md), search [error memory](.github/memory/errors.md),
 and load the relevant owners below before planning or editing. These reminders summarize existing

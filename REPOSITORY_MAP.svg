@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="830" viewBox="0 0 1000 830" role="img" aria-labelledby="title description">
+  <title id="title">Helmas repository: quick exploration map</title>
+  <desc id="description">Start with the Windows POC, application setup or documentation index. Find Backend, Agent, shared contracts, Angular, documentation, tests, scripts, engineering guidance and important root files. Local plans, artifacts and secrets are separate from tracked source.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #172b4d; }
+    .title { font-size: 25px; font-weight: 700; }
+    .subtitle { font-size: 13px; fill: #52637a; }
+    .heading { font-size: 16px; font-weight: 700; }
+    .path { font-family: Consolas, "Courier New", monospace; font-size: 13px; fill: #174f97; }
+    .note { font-size: 12px; fill: #52637a; }
+    .step { font-size: 11px; font-weight: 700; letter-spacing: 1px; fill: #174f97; }
+    .small { font-size: 11px; fill: #52637a; }
+    .card { fill: #fff; stroke: #d7e0eb; }
+    a:hover .path { text-decoration: underline; }
+  </style>
+  <rect width="1000" height="830" fill="#f4f7fb"/>
+  <text class="title" x="28" y="41">Helmas · explore the project</text>
+  <text class="subtitle" x="28" y="64">A quick map of the code, documentation and ways to run it. Paths start at the repository root.</text>
+
+  <rect x="28" y="82" width="944" height="75" rx="9" fill="#e7effb"/>
+  <path d="M343 96v47M658 96v47" stroke="#c4d5ec"/>
+  <text class="step" x="44" y="103">TRY THE WINDOWS POC</text>
+  <a href="releases/windows/WINDOWS_POC_INSTALLATION.md"><text class="path" x="44" y="124">releases/windows/</text></a>
+  <text class="note" x="44" y="143">Latest ZIP + installation steps</text>
+  <text class="step" x="359" y="103">RUN FROM SOURCE</text>
+  <a href="docs/APPLICATION_SETUP.md"><text class="path" x="359" y="124">docs/APPLICATION_SETUP.md</text></a>
+  <text class="note" x="359" y="143">Prerequisites, Docker and native setup</text>
+  <text class="step" x="674" y="103">FIND A GUIDE</text>
+  <a href="docs/DOCUMENTATION_INDEX.md"><text class="path" x="674" y="124">docs/DOCUMENTATION_INDEX.md</text></a>
+  <text class="note" x="674" y="143">Main index for deeper exploration</text>
+
+  <rect class="card" x="28" y="175" width="460" height="198" rx="9"/>
+  <text class="heading" x="44" y="202">Documentation</text>
+  <a href="docs/DOCUMENTATION_INDEX.md"><text class="path" x="44" y="228">docs/DOCUMENTATION_INDEX.md</text></a>
+  <text class="note" x="44" y="244">Find the guide that owns each subject.</text>
+  <a href="docs/APPLICATION_SETUP.md"><text class="path" x="44" y="265">docs/APPLICATION_SETUP.md</text></a>
+  <text class="note" x="44" y="281">Run commands, configuration and troubleshooting.</text>
+  <a href="docs/ARCHITECTURE.md"><text class="path" x="44" y="302">docs/ARCHITECTURE.md</text></a>
+  <a href="docs/DATABASE.md"><text class="path" x="218" y="302">+ DATABASE.md</text></a>
+  <text class="note" x="44" y="318">Current components, flows, security and data model.</text>
+  <a href="docs/diagrams/DIAGRAM_LIBRARY.md"><text class="path" x="44" y="339">docs/diagrams/</text></a>
+  <a href="docs/proposed-and-future-work/PROPOSED_AND_FUTURE_WORK.md"><text class="path" x="164" y="339">+ proposed-and-future-work/</text></a>
+  <text class="note" x="44" y="355">Visual flows; assignment decisions and future proposals.</text>
+
+  <rect class="card" x="512" y="175" width="460" height="198" rx="9"/>
+  <text class="heading" x="528" y="202">Application code</text>
+  <a href="server/FieldEventManagement.Backend/"><text class="path" x="528" y="228">server/FieldEventManagement.Backend/</text></a>
+  <text class="note" x="528" y="244">API, workflow, identity, SignalR and persistence.</text>
+  <a href="server/FieldEventManagement.Agent/"><text class="path" x="528" y="265">server/FieldEventManagement.Agent/</text></a>
+  <text class="note" x="528" y="281">Source intake, durable queue and Backend delivery.</text>
+  <a href="server/contracts/"><text class="path" x="528" y="302">server/contracts/</text></a>
+  <text class="note" x="528" y="318">Shared DTOs, validation and protobuf/gRPC.</text>
+  <a href="client/ANGULAR_DEVELOPMENT.md"><text class="path" x="528" y="339">client/</text></a>
+  <text class="note" x="528" y="355">Angular SPA; package.json and angular.json own its tooling.</text>
+
+  <rect class="card" x="28" y="389" width="460" height="182" rx="9"/>
+  <text class="heading" x="44" y="416">Packages, tools and tests</text>
+  <a href="releases/windows/WINDOWS_POC_INSTALLATION.md"><text class="path" x="44" y="445">releases/windows/</text></a>
+  <text class="note" x="202" y="445">Latest ZIP, checksum and run guide</text>
+  <a href="scripts/"><text class="path" x="44" y="477">scripts/</text></a>
+  <text class="note" x="202" y="477">Builder, Windows launchers, sample event</text>
+  <a href="tests/TESTING_GUIDE.md"><text class="path" x="44" y="509">tests/</text></a>
+  <text class="note" x="202" y="509">.NET suites, report tooling and test guide</text>
+  <a href="brokers/"><text class="path" x="44" y="541">brokers/</text></a>
+  <text class="note" x="202" y="541">Optional MQTT/AMQP demo configuration</text>
+
+  <rect class="card" x="512" y="389" width="460" height="182" rx="9"/>
+  <text class="heading" x="528" y="416">Agent and engineering guidance</text>
+  <a href="AGENTS.md"><text class="path" x="528" y="443">AGENTS.md</text></a>
+  <text class="note" x="650" y="443">Agent entry point and critical rules</text>
+  <a href=".github/"><text class="path" x="528" y="468">.github/</text></a>
+  <text class="note" x="650" y="468">CI, standards, lessons and changelog</text>
+  <a href=".agents/skills/"><text class="path" x="528" y="493">.agents/</text></a>
+  <text class="note" x="650" y="493">Reusable project skills</text>
+  <a href=".codex/AGENTS.md"><text class="path" x="528" y="518">.codex/</text></a>
+  <text class="note" x="650" y="518">Bridge to the repository agent rules</text>
+  <a href=".config/dotnet-tools.json"><text class="path" x="528" y="543">.config/</text></a>
+  <text class="note" x="650" y="543">Pinned dotnet-ef tooling</text>
+
+  <rect class="card" x="28" y="589" width="944" height="164" rx="9"/>
+  <text class="heading" x="44" y="616">Important root files</text>
+  <a href="FieldEventManagement.slnx"><text class="path" x="44" y="642">FieldEventManagement.slnx</text></a>
+  <text class="note" x="260" y="642">.NET solution</text>
+  <a href="global.json"><text class="path" x="44" y="674">global.json</text></a>
+  <text class="note" x="260" y="674">.NET SDK selection</text>
+  <a href="Directory.Build.props"><text class="path" x="44" y="706">Directory.Build.props</text></a>
+  <text class="note" x="260" y="706">Shared build rules</text>
+  <a href="Directory.Packages.props"><text class="path" x="44" y="738">Directory.Packages.props</text></a>
+  <text class="note" x="260" y="738">.NET package versions</text>
+  <a href="compose.yaml"><text class="path" x="528" y="642">compose.yaml</text></a>
+  <text class="note" x="730" y="642">Docker stack over TLS</text>
+  <a href="compose.openapi.yaml"><text class="path" x="528" y="674">compose.openapi.yaml</text></a>
+  <text class="note" x="730" y="674">Angular SDK generation</text>
+  <a href=".env.example"><text class="path" x="528" y="706">.env.example</text></a>
+  <text class="note" x="730" y="706">Local settings template</text>
+  <a href=".runsettings"><text class="path" x="528" y="738">.runsettings</text></a>
+  <text class="note" x="730" y="738">Test coverage and endpoints</text>
+
+  <text class="small" x="28" y="782">LOCAL / IGNORED: plans/ private plans · artifacts/ builds and reports · certs/ + .env local secrets · .vs/ and build caches</text>
+  <text class="small" x="28" y="805">OTHER METADATA: .git/ version history · .editorconfig formatting · .gitignore / .gitattributes Git rules · .dockerignore build inputs</text>
+</svg>

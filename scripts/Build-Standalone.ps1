@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([string]$OutputDirectory = 'artifacts/standalone')
+param(
+    [string]$OutputDirectory = 'artifacts/standalone',
+    [string]$LatestDirectory = 'releases/windows'
+)
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot -Parent
 Push-Location $repository
@@ -46,7 +49,7 @@ try {
     New-Item $source -ItemType Directory | Out-Null
     foreach ($relative in $sourceFiles) {
         if ($relative -match '(^|/)(\.git|artifacts|node_modules|bin|obj|dist|TestResults|certs|certificates|secrets|\.secrets)(/|$)' -or
-            $relative -match '(^|/)\.env($|\.(?!.*example$))|appsettings\..*Local\.json$|\.(pfx|p12|key|pem|db|sqlite|sqlite3|zip)$') { continue }
+            $relative -match '(^|/)\.env($|\.(?!.*example$))|appsettings\..*Local\.json$|\.(pfx|p12|key|pem|db|sqlite|sqlite3|zip)$|^releases/windows/SHA256SUMS\.txt$') { continue }
         $original = Join-Path $repository $relative
         if (!(Test-Path -LiteralPath $original -PathType Leaf)) { continue }
         if ((Get-Item -LiteralPath $original).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Source links are unsupported: $relative" }
@@ -62,7 +65,16 @@ try {
     } | Export-Csv (Join-Path $package 'SHA256SUMS.csv') -NoTypeInformation
     $zip = $package + '.zip'
     Compress-Archive -LiteralPath $package -DestinationPath $zip -CompressionLevel Optimal
-    Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+    $hash = Get-FileHash -LiteralPath $zip -Algorithm SHA256
+    $hash | Format-List
+    $latest = [IO.Path]::GetFullPath($LatestDirectory)
+    New-Item $latest -ItemType Directory -Force | Out-Null
+    $latestZip = Join-Path $latest 'Helmas-POC-win-x64-latest.zip'
+    Copy-Item -LiteralPath $zip -Destination $latestZip -Force
+    if ((Get-FileHash -LiteralPath $latestZip -Algorithm SHA256).Hash -ne $hash.Hash) { throw 'Latest ZIP copy checksum mismatch.' }
+    ($hash.Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($latestZip)) |
+        Set-Content (Join-Path $latest 'SHA256SUMS.txt') -Encoding ASCII
     Write-Host "Deployment ZIP: $zip"
+    Write-Host "Latest distribution copy: $latestZip"
 }
 finally { Pop-Location }

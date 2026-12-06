@@ -56,6 +56,11 @@ From the repository root, build once. Then change into `tests`; its SDK-generate
 `dotnet-tools.json` pins ReportGenerator. Existing `.runsettings` owns collector scope and endpoint
 settings. Microsoft Code Coverage is already supplied by the test SDK.
 
+Application metrics exclude generated EF migrations and snapshots in `Migrations`,
+`SqliteMigrations` and `SqlServerMigrations`, as well as build-generated `obj` source. Provider tests
+still execute migrations and verify their resulting schemas. Keep hand-written application source
+in the measured scope; retain existing risk thresholds when addressing complexity or CRAP scores.
+
 ```powershell
 dotnet restore FieldEventManagement.slnx --locked-mode
 dotnet build FieldEventManagement.slnx --no-restore

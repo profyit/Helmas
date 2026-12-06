@@ -5,6 +5,10 @@ Open a group for its reading guides and full-size illustrations. The owning Mark
 Mermaid for flows and relationships; database field cards use native SVG.
 Update a diagram and its owner together.
 
+For a first visit, use the root [repository map](../../REPOSITORY_MAP.svg) to find code,
+documentation, the Windows POC and important configuration files. This native SVG navigation map
+sits outside the 88 application/guidance illustrations below.
+
 | Functionality                                                     | SVGs | Coverage                                                                      |
 | ----------------------------------------------------------------- | ---: | ----------------------------------------------------------------------------- |
 | [System boundaries](system/SYSTEM_DIAGRAMS.md)                    |    3 | Components, deployment and trust boundaries.                                  |

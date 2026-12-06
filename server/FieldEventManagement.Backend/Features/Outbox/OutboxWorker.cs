@@ -18,7 +18,7 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, IOptions<O
                 var store = scope.ServiceProvider.GetRequiredService<OutboxStore>();
                 var row = await store.ClaimAsync(stoppingToken);
                 if (row is null) { await Task.Delay(options.Value.ScanInterval, clock, stoppingToken); continue; }
-                await DispatchAsync(row, store, scope.ServiceProvider.GetRequiredService<OutboxDispatcher>(), stoppingToken);
+                await DispatchAsync(row, store, scope.ServiceProvider, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception) when (BackendStorage.IsUnavailable(exception))
@@ -29,25 +29,25 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, IOptions<O
         }
     }
 
-    private async Task DispatchAsync(OutboxMessage row, OutboxStore store, OutboxDispatcher dispatcher,
+    private async Task DispatchAsync(OutboxMessage row, OutboxStore store, IServiceProvider services,
         CancellationToken stoppingToken)
     {
         using var activity = TelemetryRegistration.Activities.StartActivity("outbox.dispatch");
         activity?.SetTag("outbox.work_kind", row.WorkKind.ToString());
-        var error = await TrySendAsync(row, dispatcher, stoppingToken);
+        var error = await TrySendAsync(row, services, stoppingToken);
         var recorded = await RecordAttemptAsync(row, store, error, stoppingToken);
         activity?.SetTag("outbox.outcome", error ?? "success");
         activity?.SetTag("outbox.recorded", recorded);
         LogDelivery(logger, row.Id, row.OperationId, row.Attempts, error, recorded);
     }
 
-    private async Task<string?> TrySendAsync(OutboxMessage row, OutboxDispatcher dispatcher, CancellationToken stoppingToken)
+    private async Task<string?> TrySendAsync(OutboxMessage row, IServiceProvider services, CancellationToken stoppingToken)
     {
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             timeout.CancelAfter(options.Value.SendTimeout);
-            await dispatcher.SendAsync(row, timeout.Token);
+            await services.GetRequiredService<OutboxDispatcher>().SendAsync(row, timeout.Token);
             return null;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }

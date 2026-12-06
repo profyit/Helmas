@@ -1,5 +1,7 @@
 # Documentation index
 
+For a quick visual tour, open the root [repository map](../REPOSITORY_MAP.svg).
+
 Use this page to find the owner for a task. Guides describe current behavior and procedures;
 standards define engineering rules; records contain dated evidence. Agents start at
 [AGENTS.md](../AGENTS.md), then read only the relevant owners. This index supplies navigation,
@@ -7,14 +9,14 @@ not additional application requirements.
 
 ## Setup and operation
 
-| Need                                                                                      | Read                                                                                                                                               |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install prerequisites, run Docker/native services, configure credentials and troubleshoot | [Application setup](APPLICATION_SETUP.md)                                                                                                          |
-| Install and run without Docker or WSL                                                     | [Native Windows setup](WINDOWS_NATIVE.md)                                                                                                          |
-| Build/send a self-contained Windows POC ZIP                                               | [Standalone packaging](APPLICATION_SETUP.md#find-the-right-instructions), [recipient instructions](../scripts/windows-standalone/WINDOWS_START.md) |
-| Develop, build or troubleshoot the Angular workspace                                      | [Angular development](../client/ANGULAR_DEVELOPMENT.md)                                                                                            |
-| Understand health checks, configuration and optional telemetry                            | [Health/configuration](APPLICATION_SETUP.md#health-and-configuration-diagnostics), [OpenTelemetry](APPLICATION_SETUP.md#opentelemetry-basic-poc)   |
-| Configure and verify browser push                                                         | [Push operating procedure](APPLICATION_SETUP.md#browser-push-and-presence)                                                                         |
+| Need                                                                                      | Read                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install prerequisites, run Docker/native services, configure credentials and troubleshoot | [Application setup](APPLICATION_SETUP.md)                                                                                                                                                                                          |
+| Install and run without Docker or WSL                                                     | [Native Windows setup](WINDOWS_NATIVE.md)                                                                                                                                                                                          |
+| Build/send a self-contained Windows POC ZIP                                               | [Latest Windows distribution](../releases/windows/WINDOWS_POC_INSTALLATION.md), [standalone packaging](APPLICATION_SETUP.md#find-the-right-instructions), [recipient instructions](../scripts/windows-standalone/WINDOWS_START.md) |
+| Develop, build or troubleshoot the Angular workspace                                      | [Angular development](../client/ANGULAR_DEVELOPMENT.md)                                                                                                                                                                            |
+| Understand health checks, configuration and optional telemetry                            | [Health/configuration](APPLICATION_SETUP.md#health-and-configuration-diagnostics), [OpenTelemetry](APPLICATION_SETUP.md#opentelemetry-basic-poc)                                                                                   |
+| Configure and verify browser push                                                         | [Push operating procedure](APPLICATION_SETUP.md#browser-push-and-presence)                                                                                                                                                         |
 
 ## Application design and source ownership
 

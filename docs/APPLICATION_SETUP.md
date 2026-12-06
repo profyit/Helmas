@@ -36,7 +36,9 @@ and a current authorization check. Notifications without an event retain the inb
 
 For a Windows x64 presentation, build a self-contained ZIP with
 `powershell.exe -ExecutionPolicy RemoteSigned -File scripts/Build-Standalone.ps1`.
-Send the ZIP from `artifacts/standalone/Helmas-POC-yyyy-MM-dd`, extract it and run `Start.cmd`.
+The build also updates [the latest Windows distribution](../releases/windows/WINDOWS_POC_INSTALLATION.md)
+at `releases/windows/Helmas-POC-win-x64-latest.zip`, with its SHA-256 checksum. Send that ZIP, extract
+it and run `Start.cmd`. Timestamped packages remain under `artifacts/standalone/Helmas-POC-yyyy-MM-dd`.
 Each ZIP includes a `Source` folder with current project source, tests, migrations and build scripts.
 See the [short standalone instructions](../scripts/windows-standalone/WINDOWS_START.md).
 Only this POC profile uses SQLite for both Backend and Agent; ordinary native and Docker setups

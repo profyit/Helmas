@@ -1,0 +1,6 @@
+# Track only the uninitialized distribution and its instructions/checksum.
+*
+!.gitignore
+!WINDOWS_POC_INSTALLATION.md
+!Helmas-POC-win-x64-latest.zip
+!SHA256SUMS.txt

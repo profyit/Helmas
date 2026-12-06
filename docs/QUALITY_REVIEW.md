@@ -1532,3 +1532,87 @@ probe dependencies and show no application coverage. Angular bootstrap/routes an
 branches remain in the denominator. No browser suite or physical Windows notification acceptance was
 performed in this report run; earlier browser evidence remains separate. Full repeat-run commands
 and report paths are owned by [the testing guide](../tests/TESTING_GUIDE.md).
+
+## Green complexity and CRAP report — 6 December 2026
+
+Run directory: `tests/TestResults/coverage/green-risk-20261206/`. Baseline was the preceding
+`20261206-155059/Combined` report. Source changes were incorporated into revision `8b9daf9` during
+the session; verification includes the final working-tree adjustment retaining scoped dispatcher
+resolution inside the send-error boundary. No agent commit or staging command was issued.
+
+### Changes and measured methods
+
+| Owner / method                      | Previous complexity | Current complexity |
+| ----------------------------------- | ------------------: | -----------------: |
+| Agent `AgentStorage.IsUnavailable`  |                  16 |                  6 |
+| New database-failure predicate      |                   — |                  8 |
+| Backend `OutboxWorker.ExecuteAsync` |                  16 |                  4 |
+| Outbox dispatch orchestration       |                   — |                  8 |
+| Outbox send/error handling          |                   — |                  1 |
+| Outbox attempt/ACK recording        |                   — |                  4 |
+
+Storage classification separates database failures from wrapped and file-I/O failures, preserving
+the recognized types and unrelated-programming-error behavior. Outbox polling, bounded sending and
+durable attempt recording now have cohesive owners in the same worker. The original DI scope spans
+the entire attempt; dispatcher resolution remains inside the same error boundary as sending.
+Shutdown cancellation propagates, ACK eligibility retains its original short-circuit predicates,
+and the recorded flag, telemetry, retries and lease-fencing decisions are unchanged.
+
+The baseline's largest complexity values (up to 138) came from generated provider-specific EF
+migrations and snapshots. `.runsettings` already excluded the standard `Migrations` directory but
+missed `SqliteMigrations` and `SqlServerMigrations`. The collector now applies that existing
+generated-code policy to all three names. Historical migrations were not edited, and provider
+tests still execute and verify their schemas. No hand-written application source or uncovered
+application branch was removed; report thresholds were not changed. Percentages from the two
+different generated-code denominators must not be presented as a pure testing improvement.
+
+### Verification and report
+
+Release solution build passed with zero warnings/errors; native .NET format verification passed.
+Fresh native xUnit/Cobertura runs passed Unit 420, Component 194, Persistence 42, Compatibility 14
+and Integration 210: **880 passed, zero failures/skips**. Existing regressions exercise wrapped
+storage rejection/recovery, no-receipt-on-failure, retained queued work, worker retry exhaustion,
+outbox delivery, ACK/fallback, leases and cancellation. Real SQL used existing trusted TLS and
+uniquely named fixture databases; no shared service interruption or volume reset was performed.
+
+Pinned ReportGenerator 5.6.2 generated per-type and Combined HTML/SVG/Markdown/JSON reports from
+explicit successful inputs under this single run directory. The combined report states
+**No risk hotspots found**, with maximum displayed **complexity 12 / CRAP 20** across 712 displayed
+method metric rows. This is green at the unchanged tool thresholds, not a claim that every method
+is below ten. Agent classification/worker methods changed here measure at most eight.
+
+Combined hand-written application line coverage is 97.8%, branch coverage 94.5%. The highest remaining
+CRAP values are 20 for uninstrumented standalone-hosting entry methods; they remain in the measured
+source. Type-specific reports can still flag work owned by other suites; the green claim applies
+to the combined suite. No Angular or browser tests were rerun for these server-only changes, and
+no browser/OS push-delivery claim is inferred from the metrics.
+
+## Updated Windows standalone distribution — 6 December 2026
+
+- Built current Backend and Agent as self-contained `win-x64` Release executables and Angular with
+  `production,standalone` using `powershell.exe -ExecutionPolicy RemoteSigned -File
+scripts/Build-Standalone.ps1`. The recipient still needs no .NET/Node/Docker/SQL Server install.
+- Added Git-eligible `releases/windows/Helmas-POC-win-x64-latest.zip`, `SHA256SUMS.txt` and a short
+  installation guide. Successful builds update the latest copy and verify its hash against the
+  timestamped artifact. Binary attributes preserve ZIP bytes; a local ignore file excludes extracted
+  installations. No files were staged, committed or uploaded by the agent.
+- Final timestamped package: `artifacts/standalone/Helmas-POC-2026-12-06/Helmas-POC-win-x64-20261206-162943.zip`.
+  Its file manifest verifies 1,673 payload files; the archive additionally includes that manifest.
+  The source snapshot preserves the new release guide, excludes the distribution ZIP/checksum and
+  contains no local plans, initialized databases, private keys or local secret configuration. Tracked
+  source configuration templates remain intentionally included.
+- Extracted the first build into `artifacts/standalone-smoke/20261206-162405/`. Windows PowerShell
+  setup ran with `-SkipCertificateTrust`; only that ignored test copy was configured with the existing
+  trusted development certificate. `Start.ps1 -NoBrowser` started both hosts and migrated fresh
+  independent SQLite databases. The existing browser intake case passed against client/Backend
+  `https://localhost:5501` and Agent `https://localhost:5502`, using generated test-copy credentials:
+  login, live grid, history, inbox, identical retry receipt and changed-payload conflict all passed.
+  Despite the reused case's SQL wording, this test used SQLite, not SQL Server.
+- The final rebuild corrected source-document inclusion. Its Backend/Agent/client payload matches
+  the smoke-tested publish, apart from Angular's service-worker manifest build timestamp; all other
+  manifest content matches. The final runtime code therefore matches the exercised package.
+- `Stop.ps1` stopped only the test copy's processes; ports 5501/5502 were released and committed
+  SQLite data retained in the ignored smoke directory. Removed the two task-generated personal-store
+  certificates by their exact PFX-derived thumbprints; trusted roots were not changed. The shipped
+  ZIP remains uninitialized. First-recipient certificate-trust UI and a different physical Windows
+  machine were not tested. Builder syntax, Markdown formatting and Git whitespace checks passed.
