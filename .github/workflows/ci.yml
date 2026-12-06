@@ -159,6 +159,11 @@ jobs:
           path: tests/TestResults/coverage/Integration
           if-no-files-found: ignore
           retention-days: 7
+      - name: Diagnose failed Compose stack
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 150 startup-setup sql-server backend agent
       - name: Stop isolated runner stack
         if: always()
         run: docker compose down
