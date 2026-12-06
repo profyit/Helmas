@@ -201,8 +201,6 @@ Helmas/
 ├── .git/                              Git metadata
 ├── .github/                           Guidance, workflow and changelog
 ├── AGENTS.md                          Agent entry point
-├── IMPLEMENTATION_PLAN.md              Optional local execution plan (ignored)
-├── OFFLINE_IMPLEMENTATION_PLAN.md      Optional local offline plan (ignored)
 ├── FieldEventManagement.slnx           .NET hosts and tests
 ├── server/
 │   ├── FieldEventManagement.Backend/   Business and identity host

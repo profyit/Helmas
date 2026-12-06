@@ -88,7 +88,7 @@ Historical advice does not authorize validation or security bypasses.
   retain durable work, preserve shutdown cancellation and do not hide unrelated programming errors.
 - Evidence: three injected-exhaustion integration cases resume successful SQL polling with workers
   still alive. This is not a sustained external SQL/host outage acceptance run. See the
-  fix record (local-only `IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026`).
+  [fix verification](../../docs/QUALITY_REVIEW.md#fix-verification--3-december-2026).
 
 ### Eligibility and disabling must share enrollment's transaction boundary — 2026-12-03
 

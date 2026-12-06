@@ -69,9 +69,8 @@ Profiles and skills retain their scope restrictions; selecting one does not laun
 | Dated review findings, corrections and verification outcomes                  | [Quality review](QUALITY_REVIEW.md)                     |
 | Substantive changes by date                                                   | [Changelog directory](../.github/changelog)             |
 
-`IMPLEMENTATION_PLAN.md` and `OFFLINE_IMPLEMENTATION_PLAN.md` may exist at the repository root
-as ignored local notes. They are not distributed documentation and may be absent in a fresh clone.
-Do not depend on them for setup, rules or durable acceptance evidence.
+Private planning notes are not distributed documentation. Do not depend on them for setup, rules
+or durable acceptance evidence.
 
 When adding, moving or renaming a guide, update this index and its incoming links according to
 [documentation management](../.github/knowledge/documentation-management.md).

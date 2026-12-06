@@ -65,8 +65,7 @@ That recheck did not reproduce new live failures. The later fix pass is recorded
 
 The trigger descriptions below preserve the **pre-fix failure paths**. They do not
 describe the corrected current implementation. See
-[fix verification](#fix-verification--3-december-2026) and the
-owning implementation record (local-only `IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026`).
+[fix verification](#fix-verification--3-december-2026).
 
 This report records the review performed using the repository's
 [server](../.github/agents/server-architect.agent.md),
@@ -231,9 +230,9 @@ review result, not proof that the entire system is defect-free.
 - [ ] Extended acceptance: sustained external SQL outage/host recovery and real browser/provider
       enrollment/unsubscribe races beyond the scoped SQL tests.
 
-Exact commands, outcomes, additional standards fixes and the unrelated working-tree client test
-failure are recorded in the implementation plan (local-only `IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026`).
-The earlier check counts above remain historical review evidence.
+The earlier check counts above remain historical review evidence. Detailed original command
+transcripts and additional task notes are not included in this report; the scoped checks and
+extended acceptance limits above define the evidence available here.
 
 ## Current flow documentation
 

@@ -68,8 +68,8 @@ An SVG's title, description, badges, nodes, arrows and reading guide follow the 
 owning Markdown and editable Mermaid. Draw the current flow, including its actual failure handling;
 do not keep obsolete failure paths as the application's diagram after the behavior changes.
 
-Keep optional task plans in root `IMPLEMENTATION_PLAN.md` and `OFFLINE_IMPLEMENTATION_PLAN.md`;
-both are ignored local files and may be absent from a fresh clone. Put durable verification, review
+Optional private task notes may be absent from a fresh clone; never make distributed guides
+depend on them. Put durable verification, review
 findings and their disposition in `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
 changelog, and significant reusable failure-prevention lessons in error memory under its admission
 policy. When cleaning a guide, move unique records to these owners before removing them. Do not

@@ -4,8 +4,7 @@ Find related guides in the [documentation index](DOCUMENTATION_INDEX.md).
 
 Independent .NET 10 Backend and event-ingestion Agent under `server/`, plus the Angular 22
 application under `client/`. Repository-wide guidance, Git, CI and build metadata remain at root.
-Design: [architecture](ARCHITECTURE.md). Execution and acceptance:
-implementation plan (local-only `IMPLEMENTATION_PLAN.md`).
+Design: [architecture](ARCHITECTURE.md). Recorded verification: [quality review](QUALITY_REVIEW.md).
 
 ## What the application provides
 
@@ -55,7 +54,7 @@ use SQL Server for both apps. The recipient needs no SDK, Node, SQL Server or Do
 | Configure browser notifications      | [Push and presence](#browser-push-and-presence)                                                               |
 | Demonstrate the workflow             | [Demo sequence](#demo-sequence-and-reproducible-acceptance)                                                   |
 | Diagnose a failure                   | [Health](#health-and-configuration-diagnostics) and [troubleshooting](#shell-equivalents-and-troubleshooting) |
-| Read execution results               | Implementation plan (local-only `IMPLEMENTATION_PLAN.md`)                                                     |
+| Read execution results               | [Quality review](QUALITY_REVIEW.md)                                                                           |
 | Understand databases and table roles | [Database guide and column reference](DATABASE.md)                                                            |
 
 ## Prerequisites
@@ -812,8 +811,7 @@ For reproduction, enable push in regular Edge, close all app tabs while keeping 
 assign/reassign the event and click the actual OS notification. Complete login if requested and
 verify the related event detail against current authorization. Record the browser/OS and whether tabs or the entire process
 were closed. Fully exited browser push is environment-dependent and is not universally guaranteed.
-Recorded outcomes belong to
-notification verification (local-only `IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026`).
+Record observed outcomes and their browser/OS limits in [quality review](QUALITY_REVIEW.md).
 
 ### Fully exited Edge acceptance on Windows
 
@@ -916,8 +914,8 @@ inject the failure. Existing service-worker/update/provider suites separately te
 production worker. Tests cover light/dark persistence, body-text contrast, mobile/tablet overflow,
 keyboard/focus, errors/retry and focus refresh; they do not claim exhaustive assistive-technology
 certification. Native .NET host tests verify exported OpenAPI and typed workflow/notification
-contracts; normal CI regenerates the pinned SDK and fails on drift. See
-frontend verification (local-only `IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026`).
+contracts; normal CI regenerates the pinned SDK and fails on drift. Record scoped verification
+results in [quality review](QUALITY_REVIEW.md).
 
 ## Demo sequence and reproducible acceptance
 
@@ -1039,7 +1037,7 @@ the environment is disposable before executing a reset.
 ## Review and assistance disclosure
 
 Codex assisted with design, implementation and verification. The submitting candidate must review
-and understand the code and decisions. Detailed participation and scoped results are maintained in
-the review record (local-only `IMPLEMENTATION_PLAN.md#8-human-review-and-ai-assistance-record`), not inferred
-from this operating guide. Hosted GitHub CI is an optional follow-up; the workflow's presence does
+and understand the code and decisions. Record participation and scoped results explicitly; this
+operating guide does not establish a completed human review. See [quality review](QUALITY_REVIEW.md)
+for recorded technical checks. Hosted GitHub CI is an optional follow-up; the workflow's presence does
 not establish a hosted run.

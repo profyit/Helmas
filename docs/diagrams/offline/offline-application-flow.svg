@@ -55,5 +55,5 @@
 <text x="850" y="1358" font-size="18" fill="#334155" font-weight="400"><tspan x="850" dy="0">Pause authentication-dependent</tspan><tspan x="850" dy="25">work; purge content on confirmed</tspan><tspan x="850" dy="25">access loss. Generation fences</tspan><tspan x="850" dy="25">prevent stale completions</tspan><tspan x="850" dy="25">restoring data.</tspan></text>
 <text x="48" y="1526" font-size="13" fill="#7c3aed" font-weight="700"><tspan x="48" dy="0">READING GUIDE</tspan></text>
 <text x="48" y="1560" font-size="18" fill="#334155" font-weight="400"><tspan x="48" dy="0">Dashed panels are planned additions. Closed-browser synchronization requires the installed companion, durable handoff,</tspan><tspan x="48" dy="26">an active supported Windows session, connectivity and valid delegation. No actor bypasses Backend policy.</tspan></text>
-<text x="48" y="1630" font-size="12" fill="#64748b" font-weight="400"><tspan x="48" dy="0">Source: OFFLINE_IMPLEMENTATION_PLAN.md / Editable Mermaid in the owning plan</tspan></text>
+<text x="48" y="1630" font-size="12" fill="#64748b" font-weight="400"><tspan x="48" dy="0">Source: docs/diagrams/offline/OFFLINE_DIAGRAMS.md / Editable Mermaid in the owning guide</tspan></text>
 </g></svg>

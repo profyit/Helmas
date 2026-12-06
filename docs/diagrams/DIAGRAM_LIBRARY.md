@@ -34,12 +34,12 @@ alternatives, engineering procedures and proposed offline components remain expl
 Future diagrams do not establish implemented behavior or completed acceptance.
 
 The [offline group](offline/OFFLINE_DIAGRAMS.md) brings the technician foundation and full-feature flow/stack
-together. The offline implementation plan (local-only `OFFLINE_IMPLEMENTATION_PLAN.md`) owns the expanded
-proposed scope, including dispatcher commands, requests, inbox synchronization, local unlock and the
-Windows background companion. The [architecture](../ARCHITECTURE.md) owns application design.
+together. Its tracked guide preserves editable sources for the expanded proposed flow and stack,
+including dispatcher commands, requests, inbox synchronization, local unlock and the Windows
+background companion. The [architecture](../ARCHITECTURE.md) owns application design.
 
 SVGs use selectable text, readable system fonts, accessible titles/descriptions and self-contained
 light layouts. They contain no scripts, remote fonts or embedded screenshots. Mermaid exports use
 the existing renderer; crafted native layouts retain matching Mermaid in their owning Markdown.
-Execution evidence belongs in the main record (local-only `IMPLEMENTATION_PLAN.md`) or the dedicated
-feature plan, not in gallery captions.
+Execution evidence belongs in [quality review](../QUALITY_REVIEW.md) and the changelog, not in
+gallery captions.
