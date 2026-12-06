@@ -83,26 +83,44 @@ test('durable source backlog survives Agent and Backend restart and reconciles o
   }
 });
 
-test('SQL outage preserves source acceptance and delivers after database recovery', async ({ page, request }) => {
-  test.setTimeout(180_000);
+test('SQL outage rejects new intake and preserves committed backlog through recovery', async ({ page, request }) => {
+  test.setTimeout(240_000);
   await signIn(page);
   const data = sourcePayload();
   const sourceUrl = `${required('FIELD_EVENTS_AGENT_URL')}/api/v1/source/events`;
   const headers = { 'X-Api-Key': required('DEMO_SOURCE_API_KEY') };
+  const duringOutage = sourcePayload();
   try {
-    await execute('docker', ['compose', 'stop', 'sql-server'], { cwd: workspace });
+    // Hold delivery so the accepted report is still in the Agent database at the outage.
+    await execute('docker', ['compose', 'stop', 'backend'], { cwd: workspace });
     const accepted = await request.post(sourceUrl, { headers, data });
     expect(accepted.status()).toBe(202);
     const receipt: unknown = await accepted.json();
-    const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
-    expect(ready.status()).toBe(200);
+    await execute('docker', ['compose', 'stop', 'sql-server'], { cwd: workspace });
+    const rejected = await request.post(sourceUrl, { headers, data: duringOutage, timeout: 60_000 });
+    expect(rejected.status()).toBe(503);
+    const ready = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`, { timeout: 60_000 });
+    expect(ready.status()).toBe(503);
     await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
-    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 100_000 });
+    await expect(async () => {
+      const recovered = await request.get(`${required('FIELD_EVENTS_AGENT_URL')}/health/ready`);
+      expect(recovered.status()).toBe(200);
+    }).toPass({ timeout: 60_000 });
     const repeated = await request.post(sourceUrl, { headers, data });
     expect(repeated.status()).toBe(202);
     expect(await repeated.json()).toEqual(receipt);
+    await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
+    await expect(page.getByText('Live updates connected', { exact: true })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Refresh events' }).click();
+    await expect(page.getByRole('gridcell', { name: data.title, exact: true })).toHaveCount(1);
+    await expect(page.getByRole('gridcell', { name: duringOutage.title, exact: true })).toHaveCount(0);
+    const retried = await request.post(sourceUrl, { headers, data: duringOutage });
+    expect(retried.status()).toBe(202);
+    await expect(page.getByRole('gridcell', { name: duringOutage.title, exact: true })).toBeVisible({ timeout: 30_000 });
   } finally {
     await execute('docker', ['compose', 'start', 'sql-server'], { cwd: workspace });
+    await execute('docker', ['compose', 'start', 'backend'], { cwd: workspace });
   }
 });

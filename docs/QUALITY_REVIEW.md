@@ -1423,3 +1423,47 @@ code, and the stale scenario must not be reported as current default-stack outag
   Git whitespace checks passed. Current-runtime gallery remains at 88 illustrations.
 - This was a documentation change. No application code, schema, package pins or running services
   changed; no offline feature, provider acceptance or candidate human review was inferred from it.
+
+## Assignment gap correction and SQL recovery — 6 December 2026
+
+The user accepted descriptive setup/documentation filenames; no README stub is required for this
+submission. Architecture rationale and the theoretical offline bonus remain documented rather than
+being expanded into additional runtime features.
+
+**Initial failures retained:** correcting QA-16 first exposed intake returning 500 during a real
+SQL outage. EF's non-retrying execution strategy wrapped the provider exception. Recognizing that
+wrapper exposed a second failure: a SqlClient pool timeout, reported as an untyped
+`InvalidOperationException`, stopped a queue worker and the Agent host. Both runs restored SQL and
+Backend in `finally`; the Agent was recreated with the subsequent fix.
+
+**Implemented:** SQL connection failures are normalized through the EF connection-failed interceptor;
+wrapped storage exceptions are recognized without making unrelated programming errors retryable.
+QA-16 now holds Backend offline, commits a report to Agent storage, stops shared SQL, verifies new
+intake/readiness return 503, restores SQL, checks the original receipt, starts Backend, verifies
+delivery without duplication, and successfully retries the report rejected during the outage.
+
+Verification used source revision `0ab2863` plus task changes, Windows 10.0.26300 / Edge
+159.0.8154.6, trusted HTTPS client `4300`, Backend `5001` and Agent `5002`. Agent was rebuilt from
+the changed source using `docker compose build agent` and recreated using
+`docker compose up -d --no-deps agent`; Backend/client retained their existing demo images.
+The final import-order correction has no behavior difference from the tested Agent image.
+
+- `dotnet build FieldEventManagement.slnx -c Release --no-restore`: passed, zero warnings/errors.
+- `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore`: passed after fixing
+  import order.
+- `dotnet test tests/FieldEventManagement.Agent.Tests -c Release --no-restore --filter
+'FullyQualifiedName~DurableIngressEndpointTests|FullyQualifiedName~QueueStorageRecoveryTests'`:
+  10 passed, including wrapped-failure forwarding/cleanup and no-receipt/retry endpoint regressions.
+- `npm run lint --prefix client` and `npm run typecheck --prefix client`: passed.
+- Native Playwright, config `client/playwright.config.ts`, one worker: `event-ingestion.spec.ts
+--grep 'SQL outage'` passed; `event-ingestion.spec.ts notifications.spec.ts --grep
+'external source reaches SQL|event notification destinations'` passed 2/2. Commands used Node's
+  `--env-file=.env`, the trusted public CA through `NODE_EXTRA_CA_CERTS`, the URLs above and
+  `--reporter=line`; authentication traces/screenshots/video remained disabled.
+
+Ignored artifacts under `artifacts/assignment-review/` retain native failure context and run-status
+files. Unique demo events/inbox/history fixtures remain because no safe deletion API exists;
+no volumes or databases were reset. SQL, Backend and Agent were restored and verified running.
+Actual Windows presentation/click after Edge fully exits remains a manual acceptance gate, not
+missing notification implementation. The existing interactive case was not run without a human
+observer; no provider/OS delivery claim is made by these checks.

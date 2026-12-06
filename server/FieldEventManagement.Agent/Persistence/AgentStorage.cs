@@ -1,6 +1,8 @@
+using System.Data.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
@@ -38,10 +40,27 @@ public static class AgentStorage
             throw new InvalidOperationException("Agent SQL storage requires a server, dedicated database, encryption and certificate validation.");
         // Queue operations own their short explicit transaction; source retries and the worker poll
         // reconcile receipts/leases after failure. Do not enable an incompatible implicit EF retry.
-        options.UseSqlServer(connection);
+        options.UseSqlServer(connection).AddInterceptors(new StorageConnectionInterceptor());
     }
 
-    public static bool IsUnavailable(Exception exception) => exception is SqlException or SqliteException or DbUpdateException or RetryLimitExceededException or IOException;
+    public static bool IsUnavailable(Exception exception) => exception is SqlException or SqliteException or DbUpdateException or RetryLimitExceededException or IOException
+        // EF's non-retrying SQL execution strategy wraps transient provider errors.
+        || exception is InvalidOperationException { InnerException: { } inner } && IsUnavailable(inner);
+
+    // SqlClient pool timeouts are untyped InvalidOperationExceptions. Classify them at
+    // the connection boundary without treating unrelated programming errors as retryable.
+    private sealed class StorageConnectionInterceptor : DbConnectionInterceptor
+    {
+        public override void ConnectionFailed(DbConnection connection, ConnectionErrorEventData eventData) =>
+            throw new IOException("Durable storage connection failed.", eventData.Exception);
+
+        public override Task ConnectionFailedAsync(DbConnection connection, ConnectionErrorEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new IOException("Durable storage connection failed.", eventData.Exception);
+        }
+    }
 
     public static async Task<IDbContextTransaction> BeginWriteAsync(AgentDbContext database, CancellationToken cancellationToken)
     {

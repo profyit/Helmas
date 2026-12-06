@@ -23,6 +23,20 @@ Historical advice does not authorize validation or security bypasses.
 
 ## Confirmed repository lessons
 
+### Classify SQL connection failures at their boundary — 2026-12-06
+
+- Subjects: Agent SQL storage, EF execution strategy, SqlClient pool exhaustion and worker recovery;
+  owner: `server/FieldEventManagement.Agent/Persistence/AgentStorage.cs`.
+- A real shared-SQL outage returned 500 for intake; a partial fix then exposed a pool timeout that
+  stopped the Agent. EF wraps transient provider errors in `InvalidOperationException`; SqlClient
+  also uses that type without a provider inner exception for connection-pool timeouts.
+- Normalize failures through EF's connection-failed interceptor and recognize storage-backed
+  exception wrappers. Do not classify every `InvalidOperationException` as a storage failure or
+  match exception messages; unrelated programming errors must remain failures.
+- Evidence: real SQL interruption/recovery passes, endpoint regressions preserve 503 versus 500
+  and receipt atomicity, and forwarding/cleanup regressions recover retained work after wrapped
+  failures. Commands and initial failures are retained in [quality review](../../docs/QUALITY_REVIEW.md).
+
 ### Resolve database providers after final host configuration — 2026-12-05
 
 - Subjects: EF Core, WebApplicationFactory, database provider selection; path:

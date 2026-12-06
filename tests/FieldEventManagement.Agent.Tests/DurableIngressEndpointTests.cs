@@ -12,6 +12,28 @@ namespace FieldEventManagement.Agent.Tests;
 [Trait("TestType", "Component")]
 public sealed class DurableIngressEndpointTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WrappedStorageFailureIsRetryableButUnrelatedProgrammingFailureIsNot(bool storageFailure)
+    {
+        await using var factory = new AgentTestApplication();
+        using var client = factory.CreateSourceClient();
+        factory.DatabaseWriteException = storageFailure
+            ? new InvalidOperationException("Provider failure", new Microsoft.Data.Sqlite.SqliteException("Unavailable", 14))
+            : new InvalidOperationException("Unrelated programming failure");
+        var payload = CanonicalPayloadTests.Valid();
+        using var failed = await client.PostAsJsonAsync("/api/v1/source/events", payload, CancellationToken.None);
+        Assert.Equal(storageFailure ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.InternalServerError, failed.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
+        Assert.Empty(await database.IngestionReceipts.ToListAsync(CancellationToken.None));
+        factory.DatabaseWriteException = null;
+        using var recovered = await client.PostAsJsonAsync("/api/v1/source/events", payload, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Accepted, recovered.StatusCode);
+        Assert.Single(await database.IngestionReceipts.ToListAsync(CancellationToken.None));
+    }
+
     [Fact]
     public async Task OperatorSummaryAndDependencyHealthUseTheirRealBoundaries()
     {

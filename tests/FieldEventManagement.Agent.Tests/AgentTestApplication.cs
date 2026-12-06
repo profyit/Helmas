@@ -32,6 +32,7 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
     public int TokenRequests => Volatile.Read(ref tokenRequests);
     public long Capacity { get; set; } = 100;
     public bool FailDatabaseWrites { get; set; }
+    public Exception? DatabaseWriteException { get; set; }
     public bool FailCommit { get; set; }
     public bool UseRegisteredQueueTransport { get; set; }
     public DeliveryTransport Transport { get; set; } = DeliveryTransport.Rest;
@@ -94,6 +95,7 @@ public sealed class AgentTestApplication : WebApplicationFactory<Program>
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
+            if (owner.DatabaseWriteException is { } exception) throw exception;
             if (owner.FailDatabaseWrites) throw new DbUpdateException("Injected write failure");
             return ValueTask.FromResult(result);
         }

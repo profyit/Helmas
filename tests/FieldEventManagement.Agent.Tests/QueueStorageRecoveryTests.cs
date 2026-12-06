@@ -15,9 +15,11 @@ namespace FieldEventManagement.Agent.Tests;
 public sealed class QueueStorageRecoveryTests(DurableQueueFixture fixture) : IClassFixture<DurableQueueFixture>
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WorkerRetriesStorageFailureAndCompletesTheOriginalWork(bool cleanup)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task WorkerRetriesStorageFailureAndCompletesTheOriginalWork(bool cleanup, bool wrapped)
     {
         Guid id;
         await using (var setup = fixture.Services.CreateAsyncScope())
@@ -31,7 +33,7 @@ public sealed class QueueStorageRecoveryTests(DurableQueueFixture fixture) : ICl
                 .SetProperty(value => value.Status, QueueStatus.Delivered)
                 .SetProperty(value => value.DeliveredAtUtc, fixture.Clock.GetUtcNow() - fixture.Options.DeliveredPayloadRetention - TimeSpan.FromDays(1)), CancellationToken.None);
         }
-        var failure = new FirstQueueCommandFailure();
+        var failure = new FirstQueueCommandFailure(wrapped);
         var originalInterval = fixture.Options.CleanupInterval;
         fixture.Options.CleanupInterval = TimeSpan.FromMilliseconds(20);
         try
@@ -79,13 +81,18 @@ public sealed class QueueStorageRecoveryTests(DurableQueueFixture fixture) : ICl
             Task.FromResult(new DeliveryResult(DeliveryDisposition.Delivered));
     }
 
-    private sealed class FirstQueueCommandFailure : DbCommandInterceptor
+    private sealed class FirstQueueCommandFailure(bool wrapped) : DbCommandInterceptor
     {
         public int Failures;
         private void FailOnce(DbCommand command)
         {
             if (command.CommandText.Contains("QueuedEvents", StringComparison.Ordinal)
-                && Interlocked.CompareExchange(ref Failures, 1, 0) == 0) throw new IOException("Controlled transient storage failure.");
+                && Interlocked.CompareExchange(ref Failures, 1, 0) == 0)
+            {
+                var failure = new IOException("Controlled transient storage failure.");
+                if (wrapped) throw new InvalidOperationException("Provider failure.", failure);
+                throw failure;
+            }
         }
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
             InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
