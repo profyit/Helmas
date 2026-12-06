@@ -6,16 +6,17 @@ history.
 
 ## Choose the canonical owner
 
-| Content                                           | Owner                                                                             | Keep out of it                                  |
-| ------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Setup, commands, operation and troubleshooting    | `docs/APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims |
-| System boundaries, contracts, rationale and flows | Architecture                                                                      | Test counts and ongoing task updates            |
-| Engineering rules and official references         | Stack/clean-code standards                                                        | Individual implementation incidents             |
-| Implementation plans and proposals                | Ignored local `plans/` folder                                                     | Competing permanent engineering policy          |
-| Durable verification and review evidence          | `docs/QUALITY_REVIEW.md`                                                          | Optional local task notes                       |
-| Substantive changes by date                       | Monthly changelog                                                                 | A second setup or architecture guide            |
-| Confirmed reusable failures                       | Error memory                                                                      | Speculative review concerns and routine retries |
-| Entry/navigation and tool adapters                | AGENTS and thin bridges                                                           | Copies of stack rules                           |
+| Content                                           | Owner                                                                             | Keep out of it                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Setup, commands, operation and troubleshooting    | `docs/APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims         |
+| System boundaries, contracts, rationale and flows | Architecture                                                                      | Test counts and ongoing task updates                    |
+| Engineering rules and official references         | Stack/clean-code standards                                                        | Individual implementation incidents                     |
+| Detailed implementation plans and task checklists | Ignored local `plans/` folder                                                     | Competing permanent engineering policy                  |
+| Assignment rationale and theoretical bonus        | `docs/proposed-and-future-work/`                                                  | Phase checklists, run logs and claims of implementation |
+| Durable verification and review evidence          | `docs/QUALITY_REVIEW.md`                                                          | Optional local task notes                               |
+| Substantive changes by date                       | Monthly changelog                                                                 | A second setup or architecture guide                    |
+| Confirmed reusable failures                       | Error memory                                                                      | Speculative review concerns and routine retries         |
+| Entry/navigation and tool adapters                | AGENTS and thin bridges                                                           | Copies of stack rules                                   |
 
 [![Choose the documentation owner](../../docs/diagrams/guidance/documentation-ownership.svg)](../../docs/diagrams/guidance/documentation-ownership.svg)
 
@@ -60,8 +61,10 @@ flowchart TD
 
 Guides, architecture, database explanations, standards and diagram galleries describe the current
 application, its responsibilities and instructions. Explain what the code does and why the chosen
-design is used. Keep operational limits visible. Move unimplemented designs to ignored `plans/`; do not retain
-implementation proposals in tracked application guides or diagrams.
+design is used. Keep operational limits visible. Current application guides describe implemented behavior. Curated
+assignment rationale and theoretical bonus designs are tracked separately in
+`docs/proposed-and-future-work/`, explicitly labelled as implemented decisions, conceptual alternatives
+or proposed behavior. Detailed execution plans and task checklists stay in ignored `plans/`.
 
 Do not append fix narratives, bug IDs, before/after implementation stories, dated review updates,
 test-run counts, passed/failed results or completion checklists to these documents or their diagrams.
@@ -69,9 +72,11 @@ An SVG's title, description, badges, nodes, arrows and reading guide follow the 
 owning Markdown and editable Mermaid. Draw the current flow, including its actual failure handling;
 do not keep obsolete failure paths as the application's diagram after the behavior changes.
 
-Keep past and future implementation plans, proposals and their design-only SVG/Mermaid in ignored
-`plans/`. Never link distributed guides to those private files. Keep only current code, flows,
-technologies, operational limits and working guidance in application documentation. Put durable verification, review
+Keep past and future execution plans, task checklists and private design notes in ignored `plans/`.
+Never link distributed guides to those private files. Publish only explicitly requested, curated
+assignment decisions/proposals under `docs/proposed-and-future-work/`; do not copy phase checklists,
+run logs or completion claims into that folder. Keep current code, flows, technologies and operational
+limits in the main application documentation. Put durable verification, review
 findings and their disposition in `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
 changelog, and significant reusable failure-prevention lessons in error memory under its admission
 policy. When cleaning a guide, move unique records to these owners before removing them. Do not
@@ -124,13 +129,15 @@ history and database migration history are application concepts and remain docum
 
 ### Diagram and formatting conventions
 
-Group current SVG assets under `docs/diagrams/` by the functionality they explain. Keep design-only
-illustrations under ignored `plans/diagrams/`; tracked galleries must not link to them. Update
+Group current SVG assets under `docs/diagrams/` by the functionality they explain. Keep private design-only
+illustrations under ignored `plans/diagrams/`. Curated submission diagrams live with their labelled
+proposals in `docs/proposed-and-future-work/diagrams/`, outside the current-runtime gallery. Update
 incoming links and both the functional gallery and main diagram index when moving an illustration.
 
 Use Mermaid for editable component, sequence, state and relationship diagrams. Explain the diagram's
 question and important limitations in nearby text. Label transport and trust boundaries; distinguish
-durable storage, asynchronous work and external actors. Unimplemented application paths belong in local plans rather than current-flow diagrams. Keep each diagram readable at normal document width;
+durable storage, asynchronous work and external actors. Unimplemented application paths belong in private plans or explicitly labelled submission proposals,
+never in diagrams that claim to show current runtime behavior. Keep each diagram readable at normal document width;
 split independent flows instead of building one overloaded graph.
 
 Tables suit choices, ownership and troubleshooting. Numbered steps suit procedures. Use fenced

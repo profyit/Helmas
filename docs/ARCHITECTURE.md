@@ -1282,25 +1282,11 @@ availability. Sharing a SQL Server process means a server outage can affect both
 
 ## 12. Architecture decisions
 
-| Decision          | Choice                                         | Rationale and cost                                                                             |
-| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 01 Runtime        | .NET 10 / C# 14                                | Shared runtime/native tooling                                                                  |
-| 02 API            | Carter on Minimal APIs                         | Thin modular endpoints                                                                         |
-| 03 Structure      | Vertical slices, single Backend                | Cohesion without service/project proliferation                                                 |
-| 04 Data           | EF Core/SQL Server                             | Transactions/concurrency without repository duplication                                        |
-| 05 Validation     | FluentValidation and domain                    | Shared input rules; server-owned policy                                                        |
-| 06 Migrations     | EF; opt-in demo startup                        | Simple demo; separate production DDL deployment                                                |
-| 07 Intake         | Independent .NET Agent                         | [Implemented topology and ownership](#independent-agent-and-durable-queue)                     |
-| 08 Transport      | External REST, selected internal REST/gRPC     | [Contract, interoperability and deployment trade-offs](#transport-and-durability-rationale)    |
-| 09 Durability     | Agent database, leases and receipts            | [Local durability, duplicate delivery and scaling limits](#transport-and-durability-rationale) |
-| 10 Lifecycle      | Pure Stateless model                           | Explicit graph without I/O callbacks                                                           |
-| 11 Identity       | Identity and OpenIddict                        | Standard OIDC/JWT rather than custom tokens                                                    |
-| 12 Notifications  | Inbox/outbox, SignalR and ACK fallback         | Durable intent; at-least-once external delivery                                                |
-| 13 State          | Native signals/RxJS                            | Local ownership/cancellation                                                                   |
-| 14 UI             | Material/CDK, Community grid, Bootstrap grid   | Established controls without overlapping suites                                                |
-| 15 Hosting        | Compose and independent static origin          | Separate builds; explicit CORS/TLS                                                             |
-| 16 Assurance      | Domain, integration and browser tests          | Different proof per layer; OS behavior separate                                                |
-| 17 Issuer/routing | Fixed public issuer, trusted internal endpoint | Network location does not change token authority                                               |
+[Architecture decisions and alternatives](proposed-and-future-work/ARCHITECTURE_DECISIONS.md)
+documents the choices, rejected options and trade-offs required by the assignment, including two
+Agent runtime options and three topology options. Current runtime behavior remains described above.
+The [offline bonus](proposed-and-future-work/OFFLINE_TECHNICIAN_PROPOSAL.md) is a separate theoretical
+proposal; it does not change the implemented scope.
 
 The [quality review](QUALITY_REVIEW.md) owns durable execution/acceptance records.
 [Repository standards](REPOSITORY_GUIDANCE.md#guidance-and-ownership-index) own coding conventions and official

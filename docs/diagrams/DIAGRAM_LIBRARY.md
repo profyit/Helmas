@@ -38,3 +38,9 @@ light layouts. They contain no scripts, remote fonts or embedded screenshots. Me
 the existing renderer; crafted native layouts retain matching Mermaid in their owning Markdown.
 Execution evidence belongs in [quality review](../QUALITY_REVIEW.md) and the changelog, not in
 gallery captions.
+
+## Submission proposals
+
+Conceptual Agent alternatives and the offline bonus have a separate
+[proposal owner and diagram set](../proposed-and-future-work/PROPOSED_AND_FUTURE_WORK.md).
+They are explicitly labelled and excluded from the 88 current-runtime/guidance illustrations above.

@@ -31,6 +31,14 @@ not additional application requirements.
 | Why dependencies are used and where their versions are pinned                 | [Open-source solutions](OPEN_SOURCE_SOLUTIONS.md)                                                                                   |
 | Visual flows and editable diagram owners                                      | [Diagram library](diagrams/DIAGRAM_LIBRARY.md), [engineering guidance diagrams](diagrams/guidance/ENGINEERING_GUIDANCE_DIAGRAMS.md) |
 
+## Assignment decisions and future work
+
+| Need                                                                | Read                                                                                   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Understand the assignment submission boundary                       | [Submission companion](proposed-and-future-work/PROPOSED_AND_FUTURE_WORK.md)           |
+| Explain choices, Agent alternatives and trade-offs                  | [Architecture decisions](proposed-and-future-work/ARCHITECTURE_DECISIONS.md)           |
+| Read the short theoretical offline bonus: stack, rationale and flow | [Offline technician proposal](proposed-and-future-work/OFFLINE_TECHNICIAN_PROPOSAL.md) |
+
 ## Engineering rules and agent workflows
 
 | Need                                                                     | Canonical owner                                                                |
@@ -68,9 +76,10 @@ Profiles and skills retain their scope restrictions; selecting one does not laun
 | Dated review findings, corrections and verification outcomes                  | [Quality review](QUALITY_REVIEW.md)                     |
 | Substantive changes by date                                                   | [Changelog directory](../.github/changelog)             |
 
-Implementation plans and unimplemented designs live under ignored `plans/`; they are not
-distributed documentation. Do not depend on them for setup, rules
-or durable acceptance evidence.
+Detailed execution plans and private design notes live under ignored `plans/`; they are not
+distributed documentation. Do not depend on private notes for setup, rules or durable acceptance
+evidence. Curated assignment decisions and proposed bonus work belong in the separate, explicitly
+labelled [submission companion](proposed-and-future-work/PROPOSED_AND_FUTURE_WORK.md).
 
 When adding, moving or renaming a guide, update this index and its incoming links according to
 [documentation management](../.github/knowledge/documentation-management.md).

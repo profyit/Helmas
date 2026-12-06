@@ -47,7 +47,8 @@ instructions only point here; they do not create additional policy.
 - Separate original requirements, approved extensions, proposed decisions, implemented behavior and
   verified acceptance. Plans are not runtime evidence.
 - Keep guides, architecture and their Mermaid/SVG diagrams about current behavior and instructions.
-  Store unimplemented designs and implementation plans in ignored `plans/`. Put fix/review history and run results in the existing records,
+  Keep detailed execution plans in ignored `plans/`; curated assignment rationale and theoretical
+  bonus designs belong in `docs/proposed-and-future-work/`, with their status explicit. Put fix/review history and run results in the existing records,
   changelog and admitted error-memory lessons; follow documentation management for ownership.
 - Give documentation descriptive filenames that identify its subject, such as `docs/APPLICATION_SETUP.md`,
   `ANGULAR_DEVELOPMENT.md` or `DATABASE_DIAGRAMS.md`, rather than a generic `README.md`. Preserve
@@ -130,8 +131,8 @@ documentation corrections to Documentation Updater within the invoking user's sc
 - [Documentation maintenance](../.github/agents/documentation-maintainer.agent.md)
 
 Existing requirements and architecture/implementation plans retain ownership of application-specific
-decisions. Implementation plans and unimplemented designs live under ignored `plans/`; they are not
-distributed documentation. Keep durable verification and review evidence in `docs/QUALITY_REVIEW.md` and the changelog. These general standards do not choose an identity provider, database, framework version,
+decisions. Detailed implementation plans live under ignored `plans/`. Curated assignment rationale and
+clearly labelled future designs live in tracked `docs/proposed-and-future-work/`. Keep durable verification and review evidence in `docs/QUALITY_REVIEW.md` and the changelog. These general standards do not choose an identity provider, database, framework version,
 project topology or business workflow.
 
 ## Reusable project skills

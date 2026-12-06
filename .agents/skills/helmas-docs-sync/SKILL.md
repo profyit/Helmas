@@ -27,7 +27,8 @@ the relevant sections. Do not infer implemented behavior from an old plan or suc
 ## Update the explanation and its illustrations
 
 - Describe current behavior, responsibilities, operational instructions and actual failure handling.
-  Preserve current limits; move unimplemented designs and their illustrations to ignored `plans/`.
+  Preserve current limits. Follow documentation management for explicitly requested submission
+  proposals versus private execution plans; never present proposed behavior as implemented.
 - Relocate unique fix stories, bug disposition and dated execution evidence to the existing records
   named in documentation management. Do not copy already-preserved history or erase a failed result.
   Runtime logging instructions and business/migration history are current application concepts.

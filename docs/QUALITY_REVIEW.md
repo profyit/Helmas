@@ -1404,3 +1404,22 @@ expectation belongs to the retired SQLite-backed deployment assumption.
 QA-16 now documents the SQL-backed behavior and explicitly marks the existing automation as
 requiring a separate correction. This documentation audit did not weaken assertions or change test
 code, and the stale scenario must not be reported as current default-stack outage evidence.
+
+## Assignment rationale and offline bonus documentation — 6 December 2026
+
+- Read the supplied Hebrew assignment's DOCX body without modifying the source document. It requires
+  explicit architecture trade-offs, at least two Agent technology alternatives, and a high-level
+  theoretical offline description covering local storage, synchronization and conflicts.
+- Added three curated submission documents under `docs/proposed-and-future-work/`. Moved the two
+  conceptual Agent alternative SVGs from private plans, retained editable Mermaid, and added a short
+  offline stack/rationale/replay/conflict proposal with its own SVG. The offline prose is about 390
+  words; it does not claim implementation or publish detailed execution checklists.
+- Preserved current-runtime scope in the main architecture, with a stable link to the decision
+  rationale. Updated the documentation index, diagram library and placement guidance to distinguish
+  tracked assignment proposals from ignored detailed execution plans.
+- Verified local links/anchors across 53 Markdown files and XML/metadata across 93 SVGs. Parsed and
+  rendered all three proposal Mermaid sources with installed Mermaid CLI 12.2.0; rendered/inspected
+  the three final proposal SVGs with Edge/Playwright and checked outer text bounds. Formatting and
+  Git whitespace checks passed. Current-runtime gallery remains at 88 illustrations.
+- This was a documentation change. No application code, schema, package pins or running services
+  changed; no offline feature, provider acceptance or candidate human review was inferred from it.

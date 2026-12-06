@@ -20,7 +20,8 @@ editing/rendering steps within the named owners. Continue this guide's checks af
 - Keep guides, architecture and every diagram layer about current behavior/instructions. Move
   fix stories, review dates, bug IDs and run results to the existing plan/review/changelog owners;
   put reusable confirmed lessons in error memory. Check SVG metadata/badges as well as visible nodes.
-  Retain current limitations; move unimplemented designs to ignored `plans/` and dated evidence to records.
+  Retain current limitations. Follow documentation management for labelled submission proposals,
+  private execution plans and dated evidence records.
 - Keep incidents/results out of durable standards and apply error-memory admission rules rather than
   appending a transcript of every failure.
 - Update the monthly changelog when required and verify local Markdown links.
