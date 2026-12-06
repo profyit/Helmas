@@ -58,17 +58,21 @@ public static class AgentStorage
         exception is SqlException or SqliteException or DbUpdateException or RetryLimitExceededException;
 
     // SqlClient pool timeouts are untyped InvalidOperationExceptions. Classify them at
-    // the connection boundary without treating unrelated programming errors as retryable.
+    // the connection boundary, preserving provider exceptions for EF's database existence probes.
     private sealed class StorageConnectionInterceptor : DbConnectionInterceptor
     {
-        public override void ConnectionFailed(DbConnection connection, ConnectionErrorEventData eventData) =>
-            throw new IOException("Durable storage connection failed.", eventData.Exception);
+        public override void ConnectionFailed(DbConnection connection, ConnectionErrorEventData eventData)
+        {
+            if (eventData.Exception is InvalidOperationException)
+                throw new IOException("Durable storage connection failed.", eventData.Exception);
+        }
 
         public override Task ConnectionFailedAsync(DbConnection connection, ConnectionErrorEventData eventData,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new IOException("Durable storage connection failed.", eventData.Exception);
+            ConnectionFailed(connection, eventData);
+            return Task.CompletedTask;
         }
     }
 

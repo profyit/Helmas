@@ -30,12 +30,17 @@ Historical advice does not authorize validation or security bypasses.
 - A real shared-SQL outage returned 500 for intake; a partial fix then exposed a pool timeout that
   stopped the Agent. EF wraps transient provider errors in `InvalidOperationException`; SqlClient
   also uses that type without a provider inner exception for connection-pool timeouts.
-- Normalize failures through EF's connection-failed interceptor and recognize storage-backed
-  exception wrappers. Do not classify every `InvalidOperationException` as a storage failure or
+- Normalize untyped failures through EF's connection-failed interceptor and recognize storage-backed
+  exception wrappers. Preserve provider exceptions for EF's database-existence probes. Do not
+  classify every `InvalidOperationException` outside the connection boundary as a storage failure or
   match exception messages; unrelated programming errors must remain failures.
 - Evidence: real SQL interruption/recovery passes, endpoint regressions preserve 503 versus 500
   and receipt atomicity, and forwarding/cleanup regressions recover retained work after wrapped
   failures. Commands and initial failures are retained in [quality review](../../docs/QUALITY_REVIEW.md).
+- Fresh-catalog regression: wrapping SQL error 4060 prevented EF from creating the Agent database
+  on first startup. SQL fixtures must let the application create their uniquely named catalog;
+  precreating it masked this failure. Fresh creation/repeat startup and real synchronous/asynchronous
+  pool-exhaustion tests pass after preserving provider exception types.
 
 ### Resolve database providers after final host configuration — 2026-12-05
 

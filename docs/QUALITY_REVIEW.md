@@ -1,5 +1,25 @@
 # Quality review — findings and fix verification
 
+## Agent fresh SQL catalog startup — 6 December 2026
+
+- CI diagnostics showed Agent startup failing with SQL error 4060 for missing `FieldEventsAgent`.
+  The connection interceptor wrapped the provider exception in `IOException`, preventing EF's
+  database-existence probe from recognizing the missing catalog and creating it during migration.
+- The SQL fixture previously created its catalog before calling the application initializer, masking
+  the defect. Removing that precreation reproduced the exact exception in
+  `tests/TestResults/agent-fresh-sql-before`. Cleanup remains limited to each fixture's unique catalog
+  and tolerates a failed initializer that never created it.
+- Preserve typed provider exceptions in the interceptor; normalize only connection-boundary
+  `InvalidOperationException` failures. All seven SQL cases pass with application-owned fresh catalog
+  creation and repeat startup, including real synchronous/asynchronous pool exhaustion. Sixteen
+  persistence/recovery cases and six ingress endpoint cases also pass, retaining retryable storage
+  responses and server errors for unrelated programming failures. TRX evidence is under
+  `tests/TestResults/agent-fresh-sql-after` and `agent-fresh-sql-endpoints`.
+- `dotnet build FieldEventManagement.slnx -c Release --no-restore` passes with no warnings/errors;
+  `dotnet format FieldEventManagement.slnx --verify-no-changes --no-restore` passes.
+  GitHub-hosted CI has not been rerun with this fix; the local SQL tests use the existing trusted
+  server and uniquely named databases without restarting services or resetting shared data.
+
 ## Regular Agent SQL Server verification — 5 December 2026
 
 - Regular native/Docker Agent now selects `SqlServerAgentDbContext`, a separate SQL catalog and

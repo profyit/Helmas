@@ -41,7 +41,7 @@ public sealed class AgentSqlServerTests : IAsyncLifetime
             ?? throw new InvalidOperationException("Set Backend__SqlConnectionString to the trusted SQL test instance; only uniquely named fixture databases are created/removed.");
         var builder = new SqlConnectionStringBuilder(configured) { InitialCatalog = "master" };
         masterConnection = builder.ConnectionString;
-        await ExecuteMasterAsync("DECLARE @sql nvarchar(max)=N'CREATE DATABASE '+QUOTENAME(@name); EXEC sys.sp_executesql @sql;");
+        // Production startup must create the missing catalog, not just migrate existing tables.
         created = true;
         builder.InitialCatalog = databaseName;
         connectionString = builder.ConnectionString;
@@ -86,7 +86,7 @@ public sealed class AgentSqlServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DefaultProviderMigratesAndMeasuresActualSqlStorage()
+    public async Task DefaultProviderCreatesMissingDatabaseMigratesAndMeasuresActualSqlStorage()
     {
         await using var scope = services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
@@ -116,6 +116,31 @@ public sealed class AgentSqlServerTests : IAsyncLifetime
         var database = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
         Assert.Equal(2, await database.QueuedEvents.CountAsync(CancellationToken.None));
         Assert.Equal(2, await database.IngestionReceipts.CountAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExhaustedConnectionPoolRemainsClassifiedAsUnavailable(bool asynchronous)
+    {
+        var limited = new SqlConnectionStringBuilder(connectionString)
+        {
+            MaxPoolSize = 1,
+            ConnectTimeout = 1,
+            ApplicationName = databaseName
+        };
+        await using var occupied = new SqlConnection(limited.ConnectionString);
+        await occupied.OpenAsync(CancellationToken.None);
+        var builder = new DbContextOptionsBuilder<SqlServerAgentDbContext>();
+        AgentStorage.ConfigureSqlServer(builder, limited.ConnectionString);
+        await using var database = new SqlServerAgentDbContext(builder.Options);
+        IOException failure;
+        if (asynchronous)
+            failure = await Assert.ThrowsAsync<IOException>(() => database.Database.OpenConnectionAsync(CancellationToken.None));
+        else
+            failure = Assert.Throws<IOException>(() => database.Database.OpenConnection());
+        Assert.IsType<InvalidOperationException>(failure.InnerException);
+        Assert.True(AgentStorage.IsUnavailable(failure));
     }
 
     [Fact]
@@ -177,7 +202,7 @@ public sealed class AgentSqlServerTests : IAsyncLifetime
     {
         if (services is not null) await services.DisposeAsync();
         if (created)
-            await ExecuteMasterAsync("DECLARE @sql nvarchar(max)=N'ALTER DATABASE '+QUOTENAME(@name)+N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE '+QUOTENAME(@name); EXEC sys.sp_executesql @sql;");
+            await ExecuteMasterAsync("IF DB_ID(@name) IS NOT NULL BEGIN DECLARE @sql nvarchar(max)=N'ALTER DATABASE '+QUOTENAME(@name)+N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE '+QUOTENAME(@name); EXEC sys.sp_executesql @sql; END");
     }
 
     private async Task ExecuteMasterAsync(string text)
