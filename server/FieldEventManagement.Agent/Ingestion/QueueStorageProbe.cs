@@ -9,11 +9,13 @@ public interface IQueueStorageProbe { Task<StorageMeasurement> MeasureAsync(Canc
 
 public sealed class QueueStorageProbe(AgentDbContext database) : IQueueStorageProbe
 {
+    private const int SqlServerPageSizeBytes = 8192;
+
     public async Task<StorageMeasurement> MeasureAsync(CancellationToken cancellationToken)
     {
         if (database.Database.IsSqlServer())
             return await database.Database.SqlQuery<StorageMeasurement>($"""
-                SELECT SUM(CONVERT(bigint, files.size)) * 8192 AS StorageBytes,
+                SELECT SUM(CONVERT(bigint, files.size)) * {SqlServerPageSizeBytes} AS StorageBytes,
                     MIN(volumes.available_bytes) AS FreeDiskBytes
                 FROM sys.database_files AS files
                 CROSS APPLY sys.dm_os_volume_stats(DB_ID(), files.file_id) AS volumes

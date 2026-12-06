@@ -10,8 +10,8 @@ public sealed class QueueAuditConfiguration : IEntityTypeConfiguration<QueueAudi
         builder.ToTable("QueueAudits");
         builder.HasKey(value => value.Id);
         builder.Property(value => value.Action).HasConversion<int>();
-        builder.Property(value => value.Actor).HasMaxLength(128);
-        builder.Property(value => value.ErrorCode).HasMaxLength(128);
+        builder.Property(value => value.Actor).HasMaxLength(AgentStorageLimits.Actor);
+        builder.Property(value => value.ErrorCode).HasMaxLength(AgentStorageLimits.ErrorCode);
         builder.HasIndex(value => new { value.MessageId, value.AtUtc, value.Id });
         builder.HasOne<IngestionReceipt>().WithMany().HasForeignKey(value => value.MessageId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<QueueAuditActionLookup>().WithMany().HasForeignKey(value => value.Action).OnDelete(DeleteBehavior.Restrict);

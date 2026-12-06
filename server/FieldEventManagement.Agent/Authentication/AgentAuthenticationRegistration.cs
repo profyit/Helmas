@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using FieldEventManagement.Agent.Configuration;
 using FieldEventManagement.Agent.Operations;
+using FieldEventManagement.Agent.Persistence;
 using FieldEventManagement.Contracts;
 using Grpc.Health.V1;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,7 @@ namespace FieldEventManagement.Agent.Authentication;
 public static class AgentAuthenticationRegistration
 {
     public const string BackendClientName = "Backend";
+    public const string SourceRateLimitPolicy = "sources";
     public static void AddAgentAuthentication(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
@@ -39,7 +41,7 @@ public static class AgentAuthenticationRegistration
         value.ApiKeySha256.Length == IngestionLimits.Hash && value.ApiKeySha256.All(char.IsAsciiHexDigit)
         && !string.IsNullOrWhiteSpace(value.Id) && value.Id.Length <= MaximumOperatorIdCharacters;
 
-    private const int MaximumOperatorIdCharacters = 128;
+    private const int MaximumOperatorIdCharacters = AgentStorageLimits.Actor;
 
     private static void AddMachineClient(IServiceCollection services)
     {
@@ -137,7 +139,7 @@ public static class AgentAuthenticationRegistration
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy("sources", context =>
+            options.AddPolicy(SourceRateLimitPolicy, context =>
             {
                 var settings = context.RequestServices.GetRequiredService<IOptionsMonitor<SourceAuthenticationOptions>>()
                     .Get(SourceKeyAuthenticationHandler.SchemeName);

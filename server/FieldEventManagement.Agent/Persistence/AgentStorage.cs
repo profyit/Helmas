@@ -18,6 +18,9 @@ public sealed class AgentDatabaseOptions
 
 public static class AgentStorage
 {
+    private const int QueueWriteLockTimeoutMilliseconds = 5000;
+    private const int QueueWriteLockErrorNumber = 50001;
+
     public static void AddAgentStorage(this IServiceCollection services)
     {
         services.AddOptions<AgentDatabaseOptions>().BindConfiguration(AgentDatabaseOptions.SectionName)
@@ -68,11 +71,11 @@ public static class AgentStorage
         try
         {
             if (database.Database.IsSqlServer())
-                await database.Database.ExecuteSqlRawAsync("""
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
                     DECLARE @result int;
                     EXEC @result = sys.sp_getapplock @Resource=N'Helmas.Agent.Queue',
-                        @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=5000;
-                    IF @result < 0 THROW 50001, 'Agent queue write lock unavailable.', 1;
+                        @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout={QueueWriteLockTimeoutMilliseconds};
+                    IF @result < 0 THROW {QueueWriteLockErrorNumber}, 'Agent queue write lock unavailable.', 1;
                     """, cancellationToken);
             return transaction;
         }
