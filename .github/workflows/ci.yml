@@ -135,6 +135,21 @@ jobs:
       - run: dotnet restore FieldEventManagement.slnx --locked-mode
       - run: npm ci --prefix client
       - run: npx --prefix client playwright install --with-deps msedge
+      - name: Trust runner CA for Edge
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes libnss3-tools
+          browser_nssdb="$HOME/.pki/nssdb"
+          mkdir -p "$browser_nssdb"
+          if [[ ! -f "$browser_nssdb/cert9.db" ]]; then
+            certutil -N --empty-password -d "sql:$browser_nssdb"
+          fi
+          certutil -A -d "sql:$browser_nssdb" -n 'Field Events CI CA' -t 'C,,' -i certs/ca.crt
+          certutil -L -d "sql:$browser_nssdb" -n 'Field Events CI CA'
+      - name: Build production client for service-worker regression
+        run: npm run build --prefix client
       - name: Start isolated Compose stack
         run: |
           docker compose config --quiet

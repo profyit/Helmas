@@ -1,5 +1,21 @@
 # Quality review — findings and fix verification
 
+## Browser CI prerequisites — 6 December 2026
+
+- The supplied CI log showed all 22 non-provider browser cases failing before their application
+  assertions: the service-worker deployment fixture could not read the runner's production
+  `index.html`; the other cases failed with `ERR_CERT_AUTHORITY_INVALID` in Edge.
+- Integration jobs built the SPA only inside Docker and imported the runner CA only into system
+  trust. Added a runner-local `npm run build --prefix client` and an NSS CA import for the same
+  runner user that launches Edge, following Chromium's Linux certificate-store procedure.
+  Certificate validation and existing browser assertions remain enabled.
+- The production build passes and creates `index.html` and `ngsw.json`. Executed the workflow's
+  NSS provisioning commands in a disposable Debian Linux container with a read-only repository
+  mount (omitting `sudo` because the container runs as root); CA initialization/import/listing pass.
+  Prettier and `git diff --check` pass. No host certificate trust or shared services were changed.
+- The Linux check establishes NSS import, not actual Edge navigation on the Ubuntu runner;
+  GitHub-hosted browser execution remains pending. The user's package-lock edits were preserved.
+
 ## Agent fresh SQL catalog startup — 6 December 2026
 
 - CI diagnostics showed Agent startup failing with SQL error 4060 for missing `FieldEventsAgent`.
