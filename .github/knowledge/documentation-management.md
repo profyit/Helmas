@@ -6,15 +6,16 @@ history.
 
 ## Choose the canonical owner
 
-| Content                                              | Owner                                                                        | Keep out of it                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
-| Setup, commands, operation and troubleshooting       | `APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims |
-| System boundaries, contracts, rationale and flows    | Architecture                                                                 | Test counts and ongoing task updates            |
-| Engineering rules and official references            | Stack/clean-code standards                                                   | Individual implementation incidents             |
-| Task execution, pending work and acceptance evidence | Implementation plan                                                          | Competing permanent engineering policy          |
-| Substantive changes by date                          | Monthly changelog                                                            | A second setup or architecture guide            |
-| Confirmed reusable failures                          | Error memory                                                                 | Speculative review concerns and routine retries |
-| Entry/navigation and tool adapters                   | AGENTS and thin bridges                                                      | Copies of stack rules                           |
+| Content                                           | Owner                                                                             | Keep out of it                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Setup, commands, operation and troubleshooting    | `docs/APPLICATION_SETUP.md`; `client/ANGULAR_DEVELOPMENT.md` for workspace detail | Session transcripts and phase completion claims |
+| System boundaries, contracts, rationale and flows | Architecture                                                                      | Test counts and ongoing task updates            |
+| Engineering rules and official references         | Stack/clean-code standards                                                        | Individual implementation incidents             |
+| Task execution and pending work                   | Optional local implementation plans                                               | Competing permanent engineering policy          |
+| Durable verification and review evidence          | `docs/QUALITY_REVIEW.md`                                                          | Optional local task notes                       |
+| Substantive changes by date                       | Monthly changelog                                                                 | A second setup or architecture guide            |
+| Confirmed reusable failures                       | Error memory                                                                      | Speculative review concerns and routine retries |
+| Entry/navigation and tool adapters                | AGENTS and thin bridges                                                           | Copies of stack rules                           |
 
 [![Choose the documentation owner](../../docs/diagrams/guidance/documentation-ownership.svg)](../../docs/diagrams/guidance/documentation-ownership.svg)
 
@@ -40,11 +41,13 @@ flowchart TD
 
 - Give each policy/subject one canonical owner and link to it. Keep `AGENTS.md` as the entry index
   and tool adapters thin; never copy rules between owners.
-- Use descriptive subject-based filenames for owned documentation: `APPLICATION_SETUP.md`,
+- Use descriptive subject-based filenames for owned documentation: `docs/APPLICATION_SETUP.md`,
   `ANGULAR_DEVELOPMENT.md` and `<SUBJECT>_DIAGRAMS.md` identify their purpose without opening them.
   Do not create generic `README.md` guides/indexes unless a concrete tool or submission requirement
   mandates that exact name. Preserve discovery filenames such as `AGENTS.md` and `SKILL.md` and
   generated/vendor files. A convention alone does not require a duplicate README navigation stub.
+- Keep [the documentation index](../../docs/DOCUMENTATION_INDEX.md) current when adding, moving or
+  renaming a guide; use it for navigation while canonical owners retain their rules.
 - Preserve established locations and existing user documents. Update incoming links in the same
   change as a move/rename; do not create parallel copies.
 - Current guides contain durable rules/procedures; architecture records contain decisions and
@@ -65,8 +68,9 @@ An SVG's title, description, badges, nodes, arrows and reading guide follow the 
 owning Markdown and editable Mermaid. Draw the current flow, including its actual failure handling;
 do not keep obsolete failure paths as the application's diagram after the behavior changes.
 
-Put task progress and exact verification in `IMPLEMENTATION_PLAN.md`, review findings and their
-disposition in the existing `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
+Keep optional task plans in root `IMPLEMENTATION_PLAN.md` and `OFFLINE_IMPLEMENTATION_PLAN.md`;
+both are ignored local files and may be absent from a fresh clone. Put durable verification, review
+findings and their disposition in `docs/QUALITY_REVIEW.md`, substantive dated changes in the monthly
 changelog, and significant reusable failure-prevention lessons in error memory under its admission
 policy. When cleaning a guide, move unique records to these owners before removing them. Do not
 duplicate records already preserved there. A concise navigation link to the record is sufficient;

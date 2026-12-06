@@ -1,12 +1,14 @@
 # Field Event Management — system architecture
 
+Find related guides and engineering rules in the [documentation index](DOCUMENTATION_INDEX.md).
+
 Field Event Management turns external reports into auditable field work. Dispatchers assign and
 coordinate events; technicians perform the work. Live updates, a persistent inbox and browser push
 keep both roles informed.
 
-This document describes responsibilities, contracts, data ownership and runtime flows. Execution
-history belongs to the [implementation plan](IMPLEMENTATION_PLAN.md). Setup and operating commands
-belong to the [application setup guide](APPLICATION_SETUP.md).
+This document describes responsibilities, contracts, data ownership and runtime flows. Durable
+verification belongs to the [quality review](QUALITY_REVIEW.md) and changelog; optional execution
+plans remain local. Setup and operating commands belong to the [application setup guide](APPLICATION_SETUP.md).
 
 ## Architecture at a glance
 
@@ -28,9 +30,9 @@ The Windows standalone presentation package is an isolated POC alternative: Back
 `SqliteAppDbContext` and separate SQLite migrations, and serves the compiled Angular client.
 Agent also selects its own SQLite queue in this POC. Files live in the extracted package's `data` directory;
 SQL Server remains the default for native development and Docker. The diagrams below describe
-that default deployment. See [standalone instructions](scripts/windows-standalone/WINDOWS_START.md).
+that default deployment. See [standalone instructions](../scripts/windows-standalone/WINDOWS_START.md).
 
-Diagrams below use [standalone SVG illustrations](docs/diagrams/DIAGRAM_LIBRARY.md) with titles
+Diagrams below use [standalone SVG illustrations](diagrams/DIAGRAM_LIBRARY.md) with titles
 and reading guides. Open an illustration for its full-size view; expand **View editable Mermaid
 source** to inspect or edit the underlying diagram.
 
@@ -58,7 +60,7 @@ source** to inspect or edit the underlying diagram.
 
 ## 1. System context
 
-[![System context](docs/diagrams/system/system-context.svg)](docs/diagrams/system/system-context.svg)
+[![System context](diagrams/system/system-context.svg)](diagrams/system/system-context.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -143,7 +145,7 @@ idempotent; they do not make external delivery exactly once.
 
 ### Network topology and trust
 
-[![Network topology and trust](docs/diagrams/system/network-topology.svg)](docs/diagrams/system/network-topology.svg)
+[![Network topology and trust](diagrams/system/network-topology.svg)](diagrams/system/network-topology.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -199,9 +201,8 @@ Helmas/
 ├── .git/                              Git metadata
 ├── .github/                           Guidance, workflow and changelog
 ├── AGENTS.md                          Agent entry point
-├── ARCHITECTURE.md                     System design
-├── IMPLEMENTATION_PLAN.md              Execution and verification record
-├── APPLICATION_SETUP.md                          Setup and operation
+├── IMPLEMENTATION_PLAN.md              Optional local execution plan (ignored)
+├── OFFLINE_IMPLEMENTATION_PLAN.md      Optional local offline plan (ignored)
 ├── FieldEventManagement.slnx           .NET hosts and tests
 ├── server/
 │   ├── FieldEventManagement.Backend/   Business and identity host
@@ -213,7 +214,11 @@ Helmas/
 │   ├── angular.json
 │   ├── nginx.conf
 │   └── Dockerfile
-├── docs/diagrams/                      SVG illustrations grouped by functionality
+├── docs/                              Guides, architecture and diagrams
+│   ├── ARCHITECTURE.md                 System design
+│   ├── APPLICATION_SETUP.md            Setup and operation
+│   ├── REPOSITORY_GUIDANCE.md          Agent working rules and guidance index
+│   └── diagrams/                      SVG illustrations grouped by functionality
 ├── tests/                             Host-specific .NET test projects
 └── compose.yaml                       Service orchestration
 ```
@@ -231,7 +236,7 @@ Account UI is Angular without Razor or SPA middleware.
 Hosts use standard appsettings, environment variants, environment variables and validated options.
 Angular CLI environments contain public URLs, identity settings and client timing budgets. Secrets remain outside source/images. Exact
 versions belong to package metadata, lock files and the
-[dependency inventory](docs/dependency-inventory.json).
+[dependency inventory](dependency-inventory.json).
 
 | Resource               | Purpose                                               | Persistence requirement                  |
 | ---------------------- | ----------------------------------------------------- | ---------------------------------------- |
@@ -251,7 +256,7 @@ initializes ownership; application processes run as non-root.
 
 ### Internal responsibilities
 
-[![Backend responsibilities](docs/diagrams/system/backend-responsibilities.svg)](docs/diagrams/system/backend-responsibilities.svg)
+[![Backend responsibilities](diagrams/system/backend-responsibilities.svg)](diagrams/system/backend-responsibilities.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -293,7 +298,7 @@ through SQL, HTTP and gRPC; external calls occur outside business transactions.
 
 ### API surface
 
-The [OpenAPI contract](server/contracts/backend-openapi.json) owns concrete REST schemas and
+The [OpenAPI contract](../server/contracts/backend-openapi.json) owns concrete REST schemas and
 generated client operations.
 
 | Surface                                                       | Access                       | Purpose                                                     |
@@ -330,7 +335,7 @@ failure. Errors exclude private payloads and stack traces.
 event/request versions. Unused fields are rejected. Safe result IDs and completion code identify
 what committed; clients refresh authoritative current state.
 
-[![Workflow command and replay](docs/diagrams/events/workflow-command.svg)](docs/diagrams/events/workflow-command.svg)
+[![Workflow command and replay](diagrams/events/workflow-command.svg)](diagrams/events/workflow-command.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -398,7 +403,7 @@ operation.
 SQL Server queue and the hosted forwarding worker. The source's request completes after local commit;
 delivery to the Backend happens separately.
 
-[![Agent A / Store and forward](docs/diagrams/ingestion/agent-store-and-forward.svg)](docs/diagrams/ingestion/agent-store-and-forward.svg)
+[![Agent A / Store and forward](diagrams/ingestion/agent-store-and-forward.svg)](diagrams/ingestion/agent-store-and-forward.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -461,7 +466,7 @@ bounded demo; it does not provide replicated queue storage or Agent high availab
 immediately, holding the source request open until the Backend has committed. It owns no durable
 backlog.
 
-[![Agent B / Synchronous relay](docs/diagrams/ingestion/agent-synchronous-relay.svg)](docs/diagrams/ingestion/agent-synchronous-relay.svg)
+[![Agent B / Synchronous relay](diagrams/ingestion/agent-synchronous-relay.svg)](diagrams/ingestion/agent-synchronous-relay.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -521,7 +526,7 @@ RabbitMQ with persistent messages, durable queues,
 are separate. This design does not assume that every MQTT configuration provides equivalent
 persistence or acknowledgement semantics.
 
-[![Agent C / Broker and consumers](docs/diagrams/ingestion/agent-broker-consumers.svg)](docs/diagrams/ingestion/agent-broker-consumers.svg)
+[![Agent C / Broker and consumers](diagrams/ingestion/agent-broker-consumers.svg)](diagrams/ingestion/agent-broker-consumers.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -635,7 +640,7 @@ supplied by the current skeletons.
 payloads cannot impersonate another source. Digests, constant-time comparison and body/rate limits
 protect admission. `POST /api/v1/source/auth` probes authentication without accepting work.
 
-[![Durable admission](docs/diagrams/ingestion/durable-admission.svg)](docs/diagrams/ingestion/durable-admission.svg)
+[![Durable admission](diagrams/ingestion/durable-admission.svg)](diagrams/ingestion/durable-admission.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -681,12 +686,12 @@ not turn domain classifications into strings or require a change to the existing
 | `MessageId`                   | Agent-to-Backend delivery identity                |
 | SHA-256 canonical fingerprint | Detect changed content under an existing identity |
 
-Shared v1 normalization and [canonical vectors](server/contracts/canonical-v1-vectors.json) define
+Shared v1 normalization and [canonical vectors](../server/contracts/canonical-v1-vectors.json) define
 representation/validation. Timestamps require explicit offsets and at most millisecond precision.
 Coordinates form a bounded pair with at most six decimals; priorities are the four defined values.
 Edge whitespace is rejected without implicit Unicode normalization of source identifiers.
 
-[![Canonical identity and ingestion](docs/diagrams/ingestion/ingestion-identity.svg)](docs/diagrams/ingestion/ingestion-identity.svg)
+[![Canonical identity and ingestion](diagrams/ingestion/ingestion-identity.svg)](diagrams/ingestion/ingestion-identity.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -712,7 +717,7 @@ of persistence.
 
 ### Queue recovery and policy
 
-[![Queue recovery and delivery](docs/diagrams/ingestion/queue-recovery.svg)](docs/diagrams/ingestion/queue-recovery.svg)
+[![Queue recovery and delivery](diagrams/ingestion/queue-recovery.svg)](diagrams/ingestion/queue-recovery.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -751,7 +756,7 @@ respecting `Retry-After`. Permanent/exhausted failures remain dead letters.
 | Intake body                       | 32 KiB                     |
 | Delivered retention / cleanup     | 7 days / 5 minutes         |
 
-[Agent settings](server/FieldEventManagement.Agent/appsettings.json) own these values. Capacity
+[Agent settings](../server/FieldEventManagement.Agent/appsettings.json) own these values. Capacity
 checks share admission's transaction. Cleanup preserves receipt tombstones for the demo lifetime.
 Operator endpoints under `/api/v1/operations/queue` expose `/summary`, `/dead-letters` and
 `/{id}/replay`, retaining original IDs and validation. Agent database and SQL Server do not share a
@@ -763,7 +768,7 @@ distributed transaction.
 
 ### Event lifecycle
 
-[![Event lifecycle](docs/diagrams/events/event-lifecycle.svg)](docs/diagrams/events/event-lifecycle.svg)
+[![Event lifecycle](diagrams/events/event-lifecycle.svg)](diagrams/events/event-lifecycle.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -815,7 +820,7 @@ old-owner access. Notification links are reauthorized/redacted and cannot grant 
 
 ### Assignment requests
 
-[![Assignment requests](docs/diagrams/events/assignment-requests.svg)](docs/diagrams/events/assignment-requests.svg)
+[![Assignment requests](diagrams/events/assignment-requests.svg)](diagrams/events/assignment-requests.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -846,13 +851,13 @@ overwrite ownership.
 
 ## 6. Data model and persistence
 
-The [database guide](docs/DATABASE.md) explains each SQL Server/Agent database table's role, keys,
+The [database guide](DATABASE.md) explains each SQL Server/Agent database table's role, keys,
 relationships, constraints, retention and physical columns. This section keeps the logical
 relationship overview; the guide includes the Identity/OpenIddict and classification tables.
 
 ### Business relationship map
 
-[![Business data relationships](docs/diagrams/database/business-data-model.svg)](docs/diagrams/database/business-data-model.svg)
+[![Business data relationships](diagrams/database/business-data-model.svg)](diagrams/database/business-data-model.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -914,7 +919,7 @@ identity. Domain FK deletion restrictions preserve audit history.
 
 ### Independent Agent schema
 
-[![Agent queue and receipt schema](docs/diagrams/database/agent-data-model.svg)](docs/diagrams/database/agent-data-model.svg)
+[![Agent queue and receipt schema](diagrams/database/agent-data-model.svg)](diagrams/database/agent-data-model.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -975,7 +980,7 @@ ASP.NET Identity owns users/roles; embedded OpenIddict supplies OAuth/OIDC and J
 Angular owns account views. Backend account APIs protect cookie-based credential submission and
 logout with CSRF checks.
 
-[![Human authentication](docs/diagrams/authentication/human-authentication.svg)](docs/diagrams/authentication/human-authentication.svg)
+[![Human authentication](diagrams/authentication/human-authentication.svg)](diagrams/authentication/human-authentication.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1060,7 +1065,7 @@ old-owner notices can omit EventId to avoid stale private links.
 
 ### Live delivery and ACK fallback
 
-[![Live delivery and push fallback](docs/diagrams/notifications/notification-fallback.svg)](docs/diagrams/notifications/notification-fallback.svg)
+[![Live delivery and push fallback](diagrams/notifications/notification-fallback.svg)](diagrams/notifications/notification-fallback.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1116,7 +1121,7 @@ Presence tracks multiple connection IDs/user. Eligibility requires a current use
 token; five-second monitoring complements disconnect/expiry. The last eligible connection leaving
 means offline. In-memory presence resets on restart and is neither distributed nor receipt proof.
 
-[![Push subscription lifecycle](docs/diagrams/notifications/push-subscription.svg)](docs/diagrams/notifications/push-subscription.svg)
+[![Push subscription lifecycle](diagrams/notifications/push-subscription.svg)](diagrams/notifications/push-subscription.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1193,7 +1198,7 @@ storage is unavailable.
 
 ### Snapshot reconciliation
 
-[![Snapshot reconciliation](docs/diagrams/client/snapshot-reconciliation.svg)](docs/diagrams/client/snapshot-reconciliation.svg)
+[![Snapshot reconciliation](diagrams/client/snapshot-reconciliation.svg)](diagrams/client/snapshot-reconciliation.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1262,7 +1267,7 @@ access. Comment completion clears an unchanged submitted draft while preserving 
 
 EF Core owns database retries. Each worker handles SQL, update and retry-exhaustion exceptions at its storage boundary, logs the failure and waits before polling again. Unrelated exceptions propagate; shutdown cancellation exits the loop. Durable work remains in SQL.
 
-[![Hosted storage recovery](docs/diagrams/background-jobs/sql-retry-exhaustion.svg)](docs/diagrams/background-jobs/sql-retry-exhaustion.svg)
+[![Hosted storage recovery](diagrams/background-jobs/sql-retry-exhaustion.svg)](diagrams/background-jobs/sql-retry-exhaustion.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1285,7 +1290,7 @@ flowchart TB
 
 RevokeAsync runs inside the EF execution strategy, clears tracking on each attempt and holds binding/range locks through eligibility and disabling. EnrollAsync uses the same isolation. The unsubscribe response describes the committed decision; it cannot reserve the endpoint against future enrollment.
 
-[![Push binding coordination](docs/diagrams/notifications/push-enrollment-race.svg)](docs/diagrams/notifications/push-enrollment-race.svg)
+[![Push binding coordination](diagrams/notifications/push-enrollment-race.svg)](diagrams/notifications/push-enrollment-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1309,7 +1314,7 @@ flowchart TB
 
 EventActions captures the target before opening Material dialogs. takeUntilDestroyed releases pending dialog subscriptions. A cancelled dialog or destroyed owner sends no command. Confirmed actions submit the captured ID and expectedVersion; Backend remains responsible for authorization and stale-version rejection.
 
-[![Reviewed command targets](docs/diagrams/client/dialog-version-race.svg)](docs/diagrams/client/dialog-version-race.svg)
+[![Reviewed command targets](diagrams/client/dialog-version-race.svg)](diagrams/client/dialog-version-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1332,7 +1337,7 @@ flowchart TB
 
 Signal Forms keeps the editable draft. EventActions captures its submitted text, then awaits EventCommands. On success, commentModel.update compares the current text with that submitted value. Later edits survive; rejected or uncertain results retain the draft.
 
-[![Pending comment drafts](docs/diagrams/client/comment-draft-race.svg)](docs/diagrams/client/comment-draft-race.svg)
+[![Pending comment drafts](diagrams/client/comment-draft-race.svg)](diagrams/client/comment-draft-race.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1353,7 +1358,7 @@ flowchart TB
 
 ### App-shell versions and caching
 
-[![App-shell updates and caching](docs/diagrams/client/app-shell-updates.svg)](docs/diagrams/client/app-shell-updates.svg)
+[![App-shell updates and caching](diagrams/client/app-shell-updates.svg)](diagrams/client/app-shell-updates.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1409,6 +1414,17 @@ elapsed time and outcome without secrets/private bodies. Health checks separate 
 persistence/schema readiness. Agent backlog and Backend reachability are separate diagnostics so
 upstream outage does not disable local intake.
 
+Both server hosts use OpenTelemetry 1.21.0 for inbound HTTP and outbound HttpClient spans,
+HTTP/runtime metrics and domain spans/meters. Backend instruments workflow commands, outbox
+dispatch and push delivery; Agent instruments queue forwarding. Host-owned backlog gauges report
+unfinished rows and stop reading before host disposal. Development exports spans/metrics to the
+console. Setting `OTEL_EXPORTER_OTLP_ENDPOINT` enables OTLP traces, metrics and scoped logs;
+otherwise no OTLP exporter is registered. Existing JSON console logging remains. Standard OTEL
+resource variables override host service identity. Health requests retain metrics but omit spans.
+Worker traces are independent of the original request because trace context is not stored in the
+durable rows. Angular instrumentation, collector hosting and dashboards are outside this POC.
+See [telemetry setup](APPLICATION_SETUP.md#opentelemetry-basic-poc).
+
 Horizontal scaling requires shared presence/SignalR fan-out and reviewed concurrency/ capacity
 policy. Production also needs backups/restoration, key rotation, alerting and retention/privacy
 policy. There is no HA or protection against physical Agent disk loss, nor a universal push
@@ -1440,7 +1456,7 @@ Backend. The existing command owner retains one uncertain request in memory; it 
 offline queue. The following design proposes a future technician capability without changing that
 implementation status.
 
-[![Offline technician synchronization](docs/diagrams/offline/offline-technician-design.svg)](docs/diagrams/offline/offline-technician-design.svg)
+[![Offline technician synchronization](diagrams/offline/offline-technician-design.svg)](diagrams/offline/offline-technician-design.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -1482,11 +1498,11 @@ identifies a browser installation, not a person or a trusted authorization crede
 | Pending action records   | Stable `operationId`, event ID, command kind and action/text, expected version when ready, predecessor ID, enqueue time, local sequence, queue state, retry count/due time and safe last result code | Durable user intent, separate from downloaded server truth. Never store passwords, access/refresh tokens, cookies or VAPID material in this database.                                                                                 |
 
 Field names were checked against the generated
-[EventSummary](client/src/app/api/generated/model/eventSummary.ts),
-[EventDetail](client/src/app/api/generated/model/eventDetail.ts),
-[HistoryEntry](client/src/app/api/generated/model/historyEntry.ts),
-[CommentSummary](client/src/app/api/generated/model/commentSummary.ts) and
-[EventCommand](client/src/app/api/generated/model/eventCommand.ts) contracts. They are a
+[EventSummary](../client/src/app/api/generated/model/eventSummary.ts),
+[EventDetail](../client/src/app/api/generated/model/eventDetail.ts),
+[HistoryEntry](../client/src/app/api/generated/model/historyEntry.ts),
+[CommentSummary](../client/src/app/api/generated/model/commentSummary.ts) and
+[EventCommand](../client/src/app/api/generated/model/eventCommand.ts) contracts. They are a
 proposed selection for IndexedDB, not new API responses or a copy of the server database. Inbox
 ACK/read markers, available-event discovery, assignment requests/decisions, dispatcher dashboards
 and other technicians' presence/workloads remain online-only in the initial design.
@@ -1594,11 +1610,11 @@ unimplemented.
 #### Technical stack and code integration
 
 The technical illustrations distinguish existing code from proposed offline additions. Version
-labels come from [client/package.json](client/package.json),
-[Directory.Packages.props](Directory.Packages.props), [global.json](global.json) and the checked-in
+labels come from [client/package.json](../client/package.json),
+[Directory.Packages.props](../Directory.Packages.props), [global.json](../global.json) and the checked-in
 Dockerfiles/Compose configuration; they are repository pins, not a claim about the newest releases.
 
-[![Offline integration stack and package owners](docs/diagrams/offline/offline-technical-stack.svg)](docs/diagrams/offline/offline-technical-stack.svg)
+[![Offline integration stack and package owners](diagrams/offline/offline-technical-stack.svg)](diagrams/offline/offline-technical-stack.svg)
 
 <details>
 <summary>View editable Mermaid source: stack and ownership</summary>
@@ -1637,23 +1653,23 @@ flowchart TD
 
 </details>
 
-| Layer                         | Existing technology and code owner                                                                                                                                                                                                                                                                                                                                                  | Proposed offline integration                                                                                                                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Views and local state         | Angular/Material/Router **22.3.0**, TypeScript **6.0.3**, RxJS **7.8.2**; [EventDetail](client/src/app/events/event-detail/event-detail.ts), [EventStore](client/src/app/events/event-store.ts), [EventCommands](client/src/app/events/event-commands.ts)                                                                                                                           | Add downloaded-snapshot and pending-overlay state without treating a local transition as confirmed. Current `EventCommands` is not an offline queue.                                                                      |
-| HTTP contracts                | Angular `HttpClient` and generated [EventsService](client/src/app/api/generated/api/events.service.ts)/[WorkflowService](client/src/app/api/generated/api/workflow.service.ts)                                                                                                                                                                                                      | Reuse the existing authenticated read and command contracts; do not hand-edit generated SDK files or send technician commands through the Agent.                                                                          |
-| Local persistence             | Native browser IndexedDB is **not currently used**; neither Dexie nor `idb` is installed                                                                                                                                                                                                                                                                                            | Candidate implementation uses native IndexedDB transactions for snapshots, queue and recovery metadata. Cross-tab ownership/fallback must be chosen and tested before implementation; no coordination package is assumed. |
-| Authentication                | `angular-oauth2-oidc` **22.0.2**, OpenIddict **7.9.0**, ASP.NET Core Identity **10.0.15**; [AuthService](client/src/app/authentication/auth.service.ts), [RedirectStorage](client/src/app/authentication/redirect-storage.ts)                                                                                                                                                       | Same-user online reauthentication before replay. Keep tokens in memory; only existing nonce/PKCE redirect correlation uses sessionStorage. No token persistence in IndexedDB.                                             |
-| API and domain                | ASP.NET Core **10.0.15**, Carter **10.0.0**, FluentValidation **12.2.0**, Stateless **5.21.0**; [WorkflowEndpoints](server/FieldEventManagement.Backend/Features/Workflow/WorkflowEndpoints.cs), [EventCommandService](server/FieldEventManagement.Backend/Features/Workflow/EventCommandService.cs), [FieldEvent](server/FieldEventManagement.Backend/Domain/Events/FieldEvent.cs) | Existing validation, resource access, lifecycle rules and opaque version fencing decide whether a replay is accepted. An offline overlay cannot bypass them.                                                              |
-| Persistence and replay safety | EF Core SQL Server **10.0.15**, SQL Server **2022 CU28**; [AppDbContext](server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), `CommandReceipts`, event rowversion and transactional audit/outbox writes                                                                                                                                                                | Recover an uncertain command by resubmitting the same actor/operation/payload/version; a matching stored receipt prevents a second business effect.                                                                       |
-| Live refresh                  | `@microsoft/signalr` **10.0.11**; [EventConnection](client/src/app/events/event-connection.ts) and Backend outbox/hub                                                                                                                                                                                                                                                               | Live hints trigger authorized snapshot refresh after synchronization; they do not replace replay receipts or prove command success.                                                                                       |
-| Worker and hosting            | `@angular/service-worker` **22.3.0**, Node build image **24.21.0**, Nginx **1.28.0**; [worker configuration](client/ngsw-config.json), [client Dockerfile](client/Dockerfile)                                                                                                                                                                                                       | Keep app-shell updates separate from IndexedDB schema/data migration. `dataGroups` remains empty today; no private response cache or background replay is implemented.                                                    |
-| Verification                  | Vitest **5.1.2**, Playwright **1.65.1**, xUnit **2.9.3**                                                                                                                                                                                                                                                                                                                            | Future tests must cover durable browser transactions and crashes in addition to existing server command replay tests. Installed test tools do not establish offline acceptance.                                           |
+| Layer                         | Existing technology and code owner                                                                                                                                                                                                                                                                                                                                                           | Proposed offline integration                                                                                                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Views and local state         | Angular/Material/Router **22.3.0**, TypeScript **6.0.3**, RxJS **7.8.2**; [EventDetail](../client/src/app/events/event-detail/event-detail.ts), [EventStore](../client/src/app/events/event-store.ts), [EventCommands](../client/src/app/events/event-commands.ts)                                                                                                                           | Add downloaded-snapshot and pending-overlay state without treating a local transition as confirmed. Current `EventCommands` is not an offline queue.                                                                      |
+| HTTP contracts                | Angular `HttpClient` and generated [EventsService](../client/src/app/api/generated/api/events.service.ts)/[WorkflowService](../client/src/app/api/generated/api/workflow.service.ts)                                                                                                                                                                                                         | Reuse the existing authenticated read and command contracts; do not hand-edit generated SDK files or send technician commands through the Agent.                                                                          |
+| Local persistence             | Native browser IndexedDB is **not currently used**; neither Dexie nor `idb` is installed                                                                                                                                                                                                                                                                                                     | Candidate implementation uses native IndexedDB transactions for snapshots, queue and recovery metadata. Cross-tab ownership/fallback must be chosen and tested before implementation; no coordination package is assumed. |
+| Authentication                | `angular-oauth2-oidc` **22.0.2**, OpenIddict **7.9.0**, ASP.NET Core Identity **10.0.15**; [AuthService](../client/src/app/authentication/auth.service.ts), [RedirectStorage](../client/src/app/authentication/redirect-storage.ts)                                                                                                                                                          | Same-user online reauthentication before replay. Keep tokens in memory; only existing nonce/PKCE redirect correlation uses sessionStorage. No token persistence in IndexedDB.                                             |
+| API and domain                | ASP.NET Core **10.0.15**, Carter **10.0.0**, FluentValidation **12.2.0**, Stateless **5.21.0**; [WorkflowEndpoints](../server/FieldEventManagement.Backend/Features/Workflow/WorkflowEndpoints.cs), [EventCommandService](../server/FieldEventManagement.Backend/Features/Workflow/EventCommandService.cs), [FieldEvent](../server/FieldEventManagement.Backend/Domain/Events/FieldEvent.cs) | Existing validation, resource access, lifecycle rules and opaque version fencing decide whether a replay is accepted. An offline overlay cannot bypass them.                                                              |
+| Persistence and replay safety | EF Core SQL Server **10.0.15**, SQL Server **2022 CU28**; [AppDbContext](../server/FieldEventManagement.Backend/Persistence/AppDbContext.cs), `CommandReceipts`, event rowversion and transactional audit/outbox writes                                                                                                                                                                      | Recover an uncertain command by resubmitting the same actor/operation/payload/version; a matching stored receipt prevents a second business effect.                                                                       |
+| Live refresh                  | `@microsoft/signalr` **10.0.11**; [EventConnection](../client/src/app/events/event-connection.ts) and Backend outbox/hub                                                                                                                                                                                                                                                                     | Live hints trigger authorized snapshot refresh after synchronization; they do not replace replay receipts or prove command success.                                                                                       |
+| Worker and hosting            | `@angular/service-worker` **22.3.0**, Node build image **24.21.0**, Nginx **1.28.0**; [worker configuration](../client/ngsw-config.json), [client Dockerfile](../client/Dockerfile)                                                                                                                                                                                                          | Keep app-shell updates separate from IndexedDB schema/data migration. `dataGroups` remains empty today; no private response cache or background replay is implemented.                                                    |
+| Verification                  | Vitest **5.1.2**, Playwright **1.65.1**, xUnit **2.9.3**                                                                                                                                                                                                                                                                                                                                     | Future tests must cover durable browser transactions and crashes in addition to existing server command replay tests. Installed test tools do not establish offline acceptance.                                           |
 
 The .NET ingestion Agent remains the independent **external-report ingestion** process. Its existing
 EF Core Agent queue is not browser storage and cannot retain actions on a disconnected technician's
 device. Human reads, workflow commands and replay use Backend directly over the existing HTTPS API.
 
-[![Offline command replay through existing code](docs/diagrams/offline/offline-command-replay.svg)](docs/diagrams/offline/offline-command-replay.svg)
+[![Offline command replay through existing code](diagrams/offline/offline-command-replay.svg)](diagrams/offline/offline-command-replay.svg)
 
 <details>
 <summary>View editable Mermaid source: technical command and recovery flow</summary>
@@ -1723,6 +1739,7 @@ transaction are independent: neither HTTP nor a local snapshot provides a cross-
 | 16 Assurance      | Domain, integration and browser tests          | Different proof per layer; OS behavior separate                                                |
 | 17 Issuer/routing | Fixed public issuer, trusted internal endpoint | Network location does not change token authority                                               |
 
-The [plan](IMPLEMENTATION_PLAN.md) owns execution/acceptance records.
-[Repository standards](AGENTS.md#guidance-and-ownership-index) own coding conventions and official
-framework references. Operating procedures remain in the README.
+The [quality review](QUALITY_REVIEW.md) owns durable execution/acceptance records; optional local
+plans may contain additional task notes.
+[Repository standards](REPOSITORY_GUIDANCE.md#guidance-and-ownership-index) own coding conventions and official
+framework references. Operating procedures remain in the [setup guide](APPLICATION_SETUP.md).

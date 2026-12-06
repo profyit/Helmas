@@ -9,7 +9,7 @@ Read [AGENTS.md](../../../AGENTS.md), relevant
 [error memory](../../../.github/memory/errors.md), then the contract sections of the
 [.NET](../../../.github/knowledge/standards/dotnet-standards.md) and
 [Angular](../../../.github/knowledge/standards/angular-standards.md) standards. The
-[generation instructions](../../../APPLICATION_SETUP.md#verification) own the executable procedure.
+[generation instructions](../../../docs/APPLICATION_SETUP.md#verification) own the executable procedure.
 
 ## Trace the change across owners
 

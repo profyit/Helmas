@@ -69,6 +69,6 @@
 <text x="70" y="1823" font-size="21" fill="#334155" font-weight="400">If a response is lost, replay the original frozen request; do not replace its version or UUID.</text>
 <text x="70" y="1852" font-size="21" fill="#334155" font-weight="400">After acceptance, fetch authoritative event/history/comments before preparing the next intent.</text>
 <text x="70" y="1881" font-size="21" fill="#334155" font-weight="400">SignalR is an invalidation hint. Browser background execution is not assumed.</text>
-<text x="48" y="1941" font-size="16" fill="#64748b" font-weight="400">Source: ARCHITECTURE.md / Technical stack and code integration; package pins from repository manifests</text>
+<text x="48" y="1941" font-size="16" fill="#64748b" font-weight="400">Source: docs/ARCHITECTURE.md / Technical stack and code integration; package pins from repository manifests</text>
 </g>
 </svg>

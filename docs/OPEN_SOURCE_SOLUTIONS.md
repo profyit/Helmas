@@ -2,8 +2,8 @@
 
 This guide inventories the open-source solutions used by the .NET server and the Angular client,
 explains how each one is used in this repository, and records why it was chosen. Overall system
-design and decision records live in [ARCHITECTURE.md](../ARCHITECTURE.md); setup and operation
-commands live in [APPLICATION_SETUP.md](../APPLICATION_SETUP.md). This guide owns only the
+design and decision records live in [docs/ARCHITECTURE.md](ARCHITECTURE.md); setup and operation
+commands live in [docs/APPLICATION_SETUP.md](APPLICATION_SETUP.md). This guide owns only the
 third-party component inventory. When a solution is added, replaced or removed, update its pin and
 this guide in the same change.
 
@@ -157,6 +157,21 @@ the solutions below are grouped by the responsibility they serve.
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | gRPC (`Grpc.AspNetCore`, `Grpc.Net.ClientFactory`, health-check packages) | The Backend exposes `IngestionGrpcService`; the Agent registers a typed `IngestionClient` plus a health client ([DurableQueueRegistration.cs](../server/FieldEventManagement.Agent/Configuration/DurableQueueRegistration.cs)) | Typed, contract-first binary delivery for machine ingestion with generated stubs and standard health probing |
 | `Grpc.Tools` + Google.Protobuf                                            | [ingestion.proto](../server/contracts/ingestion.proto) is compiled into shared C# for both processes (`PrivateAssets="all"` on the tooling package)                                                                            | The protobuf file owns the ingestion contract once; neither side hand-writes message classes                 |
+
+### Observability
+
+Both server projects pin these packages to 1.21.0 in
+[Directory.Packages.props](../Directory.Packages.props).
+
+| Solution                                                                            | How it is used here                                                      | Why it is used                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `OpenTelemetry.Extensions.Hosting`                                                  | Host lifecycle, resource identity and tracing/metrics/logging providers  | Standard SDK integration without a shared hosting abstraction |
+| `OpenTelemetry.Instrumentation.AspNetCore` and `OpenTelemetry.Instrumentation.Http` | Inbound HTTP and outbound HttpClient spans/metrics                       | Framework instrumentation and W3C propagation                 |
+| `OpenTelemetry.Exporter.Console`                                                    | Development spans and metrics                                            | Local inspection without a collector                          |
+| `OpenTelemetry.Exporter.OpenTelemetryProtocol`                                      | Traces, metrics and scoped logs when the standard endpoint is configured | Optional export to an existing observability backend          |
+
+Domain counters, duration histograms and backlog gauges use `System.Diagnostics` APIs.
+See [configuration and signal names](APPLICATION_SETUP.md#opentelemetry-basic-poc).
 
 ### Realtime and notifications
 

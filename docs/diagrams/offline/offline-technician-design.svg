@@ -96,6 +96,6 @@
 <text x="72" y="1718" font-size="21" fill="#334155" font-weight="400">Same-user partitions are not encryption. Logout clears private local work.</text>
 <text x="72" y="1747" font-size="21" fill="#334155" font-weight="400">Offline restart stays locked until online login; remote revocation cannot be learned instantly.</text>
 <text x="72" y="1776" font-size="21" fill="#334155" font-weight="400">Storage / expiry limits and crash, conflict, access-loss and quota tests precede implementation.</text>
-<text x="48" y="1860" font-size="17" fill="#64748b" font-weight="400">Source: ARCHITECTURE.md / Offline technician synchronization — future design</text>
+<text x="48" y="1860" font-size="17" fill="#64748b" font-weight="400">Source: docs/ARCHITECTURE.md / Offline technician synchronization — future design</text>
 </g>
 </svg>

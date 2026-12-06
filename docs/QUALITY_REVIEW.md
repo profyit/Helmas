@@ -66,14 +66,14 @@ That recheck did not reproduce new live failures. The later fix pass is recorded
 The trigger descriptions below preserve the **pre-fix failure paths**. They do not
 describe the corrected current implementation. See
 [fix verification](#fix-verification--3-december-2026) and the
-[owning implementation record](../IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026).
+owning implementation record (local-only `IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026`).
 
 This report records the review performed using the repository's
 [server](../.github/agents/server-architect.agent.md),
 [client](../.github/agents/client-architect.agent.md),
 [code](../.github/agents/code-review.agent.md) and
 [documentation](../.github/agents/documentation-maintainer.agent.md) review guides. It is a work
-record, not a change to the [architecture](../ARCHITECTURE.md).
+record, not a change to the [architecture](ARCHITECTURE.md).
 
 The findings are derived from source inspection. The failure scenarios below were not independently
 reproduced with live SQL outages or browser interactions during this review. No application files or
@@ -232,12 +232,12 @@ review result, not proof that the entire system is defect-free.
       enrollment/unsubscribe races beyond the scoped SQL tests.
 
 Exact commands, outcomes, additional standards fixes and the unrelated working-tree client test
-failure are recorded in the [implementation plan](../IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026).
+failure are recorded in the implementation plan (local-only `IMPLEMENTATION_PLAN.md#seven-standards-review-fixes--3-december-2026`).
 The earlier check counts above remain historical review evidence.
 
 ## Current flow documentation
 
-Current recovery and concurrency diagrams live in the [architecture](../ARCHITECTURE.md#concurrency-and-recovery-flows). This review record preserves the original findings and fix evidence; guide and SVG content describes the application's current behavior.
+Current recovery and concurrency diagrams live in the [architecture](ARCHITECTURE.md#concurrency-and-recovery-flows). This review record preserves the original findings and fix evidence; guide and SVG content describes the application's current behavior.
 
 ## Coverage and test quality audit — 4 December 2026
 

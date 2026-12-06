@@ -56,3 +56,7 @@ logs/
 .DS_Store
 Thumbs.db
 ~$*
+
+# Local implementation plans
+/IMPLEMENTATION_PLAN.md
+/OFFLINE_IMPLEMENTATION_PLAN.md

@@ -4,9 +4,9 @@ The `field-event-management-client` workspace is the independent Angular fronten
 Management. It contains dispatcher/technician workspaces, account screens, event detail, inbox and
 browser notification preferences.
 
-Start with the [root setup guide](../APPLICATION_SETUP.md#run-the-stack) for credentials, certificates and
+Start with the [setup guide](../docs/APPLICATION_SETUP.md#run-the-stack) for credentials, certificates and
 running Backend/Agent services. See the
-[system architecture](../ARCHITECTURE.md#9-angular-application) for application boundaries and the
+[system architecture](../docs/ARCHITECTURE.md#9-angular-application) for application boundaries and the
 [Angular standards](../.github/knowledge/standards/angular-standards.md) for implementation rules.
 
 For a computer without Docker or WSL, use the [native Windows installation](../docs/WINDOWS_NATIVE.md).
@@ -172,14 +172,14 @@ not become server filters.
 
 Dialog confirmations retain the reviewed event ID/version and stop waiting when their owning view
 is destroyed. Comment success clears only the draft that was submitted, preserving newer edits.
-See the [concurrency flows](../ARCHITECTURE.md#concurrency-and-recovery-flows) for dialog lifetime and
+See the [concurrency flows](../docs/ARCHITECTURE.md#concurrency-and-recovery-flows) for dialog lifetime and
 pending-draft behavior.
 
 ## Generated API client
 
 The source of truth is [Backend OpenAPI](../server/contracts/backend-openapi.json). Do not duplicate
 its DTOs or edit generated output. From repository root, export the running Backend contract as
-described in [verification](../APPLICATION_SETUP.md#verification). Then, from this workspace:
+described in [verification](../docs/APPLICATION_SETUP.md#verification). Then, from this workspace:
 
 ```powershell
 npm run generate:api
@@ -226,7 +226,7 @@ belong in the [quality review](../docs/QUALITY_REVIEW.md#coverage-and-test-quali
 Unit tests are colocated `.spec.ts` files. Browser scenarios live in `e2e/`, using
 [playwright.config.ts](playwright.config.ts) and installed Edge. There is no configured `ng e2e`
 target. Supply the accounts, source key and trusted CA process settings from the
-[root browser instructions](../APPLICATION_SETUP.md#verification).
+[browser instructions](../docs/APPLICATION_SETUP.md#verification).
 
 For routine smoke/regression, use the selected groups in the
 [application QA plan](../docs/QA_TEST_PLAN.md#smoke-and-routine-regression). The broad command above
@@ -267,10 +267,10 @@ not provide offline domain synchronization.
 
 Enable push through an explicit user gesture and keep provider checks separate from deterministic
 browser tests. A live inbox ACK can suppress push fallback; a provider receipt does not prove an OS
-toast. Follow the [push procedure](../APPLICATION_SETUP.md#browser-push-and-presence) for OS permission and
+toast. Follow the [push procedure](../docs/APPLICATION_SETUP.md#browser-push-and-presence) for OS permission and
 physical-click checks.
 
-The separate [fully exited Edge scenario](../APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows) is
+The separate [fully exited Edge scenario](../docs/APPLICATION_SETUP.md#fully-exited-edge-acceptance-on-windows) is
 tagged `@provider @closed-browser @manual`. Select `closed-browser-push.spec.ts` explicitly; it
 requires foreground user permission setup and human receipt/click confirmations. It is not part of
 the full non-provider command above. A pending or failed manual gate is not delivery acceptance.

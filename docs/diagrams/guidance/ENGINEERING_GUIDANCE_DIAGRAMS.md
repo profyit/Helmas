@@ -6,9 +6,10 @@ See the [diagram library](../DIAGRAM_LIBRARY.md) for all functional groups. Each
 text, an accessible title/description and a reading guide. Its owning Markdown retains the editable
 Mermaid source where applicable; database field cards are native SVG.
 
-Application behavior is owned by [architecture](../../../ARCHITECTURE.md), operations by the
-[root guide](../../../APPLICATION_SETUP.md), database definitions by the [database guide](../../../docs/DATABASE.md),
-and engineering rules by [AGENTS.md](../../../AGENTS.md). Follow the SVG source footer to its owner.
+Application behavior is owned by [architecture](../../ARCHITECTURE.md), operations by the
+[setup guide](../../APPLICATION_SETUP.md), database definitions by the [database guide](../../../docs/DATABASE.md),
+and engineering rules by [repository guidance](../../REPOSITORY_GUIDANCE.md).
+Start at [AGENTS.md](../../../AGENTS.md) for task routing. Follow the SVG source footer to its owner.
 
 | Diagram                                                           | Reading guide                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

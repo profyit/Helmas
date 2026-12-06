@@ -5,14 +5,38 @@ using Microsoft.EntityFrameworkCore;
 namespace FieldEventManagement.Agent.Infrastructure;
 
 /// <summary>Publishes the unfinished queue row count whenever the metrics reader collects.</summary>
-public sealed class QueueBacklogGauge(IServiceScopeFactory scopes)
+public sealed class QueueBacklogGauge : IDisposable
 {
-    private readonly ObservableGauge<long> gauge = TelemetryRegistration.Meter.CreateObservableGauge(
-        "queue.backlog", () => Measure(scopes));
+    private readonly object gate = new();
+    private readonly IServiceScopeFactory scopes;
+    private bool disposed;
+    private readonly Meter meter = new(TelemetryRegistration.MeterName);
 
-    public ObservableGauge<long> Gauge => gauge;
+    public QueueBacklogGauge(IServiceScopeFactory scopes)
+    {
+        this.scopes = scopes;
+        Gauge = meter.CreateObservableGauge("queue.backlog", Measure);
+    }
 
-    private static Measurement<long>[] Measure(IServiceScopeFactory scopes)
+    public ObservableGauge<long> Gauge { get; }
+
+    public void Dispose()
+    {
+        // Wait for any active database read before the host disposes its services.
+        lock (gate) disposed = true;
+        meter.Dispose();
+    }
+
+    private Measurement<long>[] Measure()
+    {
+        lock (gate)
+        {
+            if (disposed) return [];
+            return ReadBacklog();
+        }
+    }
+
+    private Measurement<long>[] ReadBacklog()
     {
         try
         {

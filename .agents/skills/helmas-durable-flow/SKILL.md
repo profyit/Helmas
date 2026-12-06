@@ -8,7 +8,7 @@ description: Trace and change Helmas durable intake, queue forwarding, workflow 
 Read [AGENTS.md](../../../AGENTS.md), search
 [error memory](../../../.github/memory/errors.md) by the failure mechanism, and load the transaction,
 retry and concurrency sections of [.NET standards](../../../.github/knowledge/standards/dotnet-standards.md).
-Use [architecture](../../../ARCHITECTURE.md) for the intended acknowledgement/ownership boundary.
+Use [architecture](../../../docs/ARCHITECTURE.md) for the intended acknowledgement/ownership boundary.
 
 ## Choose the path being investigated
 

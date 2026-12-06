@@ -15,9 +15,9 @@ Existing SQL Server databases and migrations retain their provider and schema.
 
 This guide documents the checked-in EF models and migration snapshots, not a live database
 inspection. They define **34 Backend tables and 5 Agent tables**, plus the EF migration-history
-table created separately in each database. The [architecture](../ARCHITECTURE.md) owns application
+table created separately in each database. The [architecture](ARCHITECTURE.md) owns application
 boundaries and flow decisions; this guide owns the detailed database dictionary. The
-[setup guide](../APPLICATION_SETUP.md#native-development) owns connection and migration commands.
+[setup guide](APPLICATION_SETUP.md#native-development) owns connection and migration commands.
 
 The [database illustration gallery](diagrams/database/DATABASE_DIAGRAMS.md) includes eight relationship/flow
 diagrams and one full-column SVG card for every mapped table. Table cards appear inside the
@@ -348,7 +348,7 @@ Enrollment and revocation run in serializable SQL transactions owned by the EF e
 Revocation holds its transaction through binding changes, the remaining-eligibility check and the
 subscription-disable decision. The unsubscribe response describes the committed decision; it does
 not reserve the endpoint against later enrollment. See the
-[push binding coordination flow](../ARCHITECTURE.md#push-binding-coordination).
+[push binding coordination flow](ARCHITECTURE.md#push-binding-coordination).
 
 ### NotificationDeliveries
 
@@ -552,7 +552,7 @@ decision. The `(MessageId, AtUtc, Id)` index supports a stable history. Because 
 updates/deletes; this is an operational ledger, distinct from SQL business `EventHistory`.
 
 The two remaining Agent tables, `QueueStatuses` and `QueueAuditActions`, are described in the
-[classification dictionary](#sqlite-lookups).
+[classification dictionary](#agent-lookups).
 
 ---
 
@@ -577,7 +577,7 @@ idempotent ingestion handles the gap; it does not create distributed exactly-onc
 WAL supports its local store, but does not provide replication, backups or disk loss
 recovery. SQL execution retries are bounded. Outbox, push-delivery and presence workers handle
 classified storage failures, including exhausted EF retries, retain durable work and resume polling.
-See the [hosted storage recovery flow](../ARCHITECTURE.md#hosted-storage-recovery) for the boundary
+See the [hosted storage recovery flow](ARCHITECTURE.md#hosted-storage-recovery) for the boundary
 between retryable storage failures, shutdown cancellation and unrelated exceptions.
 
 ---
@@ -598,7 +598,7 @@ a transaction-owned exclusive application lock before reads, matching SQLite's s
 admission/claim semantics. Agent operation failures are retried by source callers or worker polling;
 implicit EF execution retries are disabled around these explicit transactions.
 
-Use the [root migration instructions](../APPLICATION_SETUP.md#native-development) and standard EF commands;
+Use the [root migration instructions](APPLICATION_SETUP.md#native-development) and standard EF commands;
 check both contexts for pending model changes when the model changes. Do not edit applied migrations
 or delete a database/volume to conceal a startup error. Lookup membership, indexes, filtered unique
 constraints and data conversions belong in reviewed migrations, not manual repair scripts.

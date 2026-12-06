@@ -271,7 +271,7 @@ npm exec -- ng serve --configuration production --host localhost --port 4200 --s
 ```
 
 Set Backend's `Push:Enabled`, `Push:Subject`, `Push:PublicKey` and `Push:PrivateKey` using the
-[push guide](../APPLICATION_SETUP.md#browser-push-and-presence), then restart Backend and enable
+[push guide](APPLICATION_SETUP.md#browser-push-and-presence), then restart Backend and enable
 notifications in the browser. Internet access to its push provider is required. Delivery with every
 browser process closed remains unverified. This CLI server is for local checks, not production hosting.
 
@@ -286,7 +286,7 @@ browser process closed remains unverified. This CLI server is for local checks, 
   `TrustServerCertificate=False`.
 - **HTTPS error:** run `dotnet dev-certs https --check --trust`; check the PEM/key pair.
 - **Agent authentication error:** match the seeded client ID/secret to `MachineAuthentication`.
-- **Port conflict:** use the [native configuration guide](../APPLICATION_SETUP.md#native-development)
+- **Port conflict:** use the [native configuration guide](APPLICATION_SETUP.md#native-development)
   to update matching origins, issuer, redirects and client URLs together.
 
 ## Standalone POC alternative

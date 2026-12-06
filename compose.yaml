@@ -7,30 +7,23 @@ x-dotnet-environment: &dotnet-environment
   SSL_CERT_FILE: /https/ca.crt
 
 services:
-  volume-permissions:
+  startup-setup:
     image: mcr.microsoft.com/dotnet/aspnet:10.0.15
     user: root
     entrypoint:
-      [
-        "/bin/sh",
-        "-ec",
-        "chown $$APP_UID:$$APP_UID /agent-data /backend-keys /backend-identity-keys; chmod 700 /agent-data /backend-keys /backend-identity-keys",
-      ]
+      - /bin/sh
+      - -ec
+      - |
+        chown $$APP_UID:$$APP_UID /agent-data /backend-keys /backend-identity-keys
+        chmod 700 /agent-data /backend-keys /backend-identity-keys
+        cp /input/sql-server.crt /input/sql-server.key /input/ca.crt /output/
+        chown -R 10001:0 /output
+        chmod 700 /output
+        chmod 600 /output/*
     volumes:
       - agent-data:/agent-data
       - backend-keys:/backend-keys
       - backend-identity-keys:/backend-identity-keys
-
-  sql-certificates:
-    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
-    user: root
-    entrypoint:
-      [
-        "/bin/bash",
-        "-ec",
-        "cp /input/sql-server.crt /input/sql-server.key /input/ca.crt /output/; chown -R 10001:0 /output; chmod 700 /output; chmod 600 /output/*",
-      ]
-    volumes:
       - ./certs/sql-server.crt:/input/sql-server.crt:ro
       - ./certs/sql-server.key:/input/sql-server.key:ro
       - ./certs/ca.crt:/input/ca.crt:ro
@@ -42,10 +35,10 @@ services:
     environment:
       ACCEPT_EULA: Y
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in APPLICATION_SETUP.md}
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in docs/APPLICATION_SETUP.md}
       SSL_CERT_FILE: /var/opt/mssql/tls/ca.crt
     depends_on:
-      sql-certificates: { condition: service_completed_successfully }
+      startup-setup: { condition: service_completed_successfully }
     ports: ["127.0.0.1:14333:1433"]
     healthcheck:
       test:
@@ -74,7 +67,7 @@ services:
       Authentication__Issuer: ${OIDC_ISSUER:-https://localhost:5001/}
       Authentication__SpaClientId: ${DEMO_SPA_CLIENT_ID:?Set DEMO_SPA_CLIENT_ID in .env}
       Authentication__SpaOrigin: https://localhost:${CLIENT_HTTPS_PORT:-4200}
-      Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in APPLICATION_SETUP.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
+      Backend__SqlConnectionString: Server=sql-server;Database=FieldEvents;User ID=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env as documented in docs/APPLICATION_SETUP.md};Encrypt=True;TrustServerCertificate=False;Connect Timeout=5
       Database__ApplyMigrationsOnStartup: "true"
       Push__Enabled: ${PUSH_ENABLED:-false}
       Push__Subject: ${PUSH_SUBJECT:-}
@@ -103,7 +96,7 @@ services:
       - backend-identity-keys:/home/app/.dotnet/corefx/cryptography/x509stores/my
     depends_on:
       sql-server: { condition: service_healthy }
-      volume-permissions: { condition: service_completed_successfully }
+      startup-setup: { condition: service_completed_successfully }
 
   agent:
     build:
@@ -131,7 +124,7 @@ services:
       - agent-data:/app/data
     depends_on:
       sql-server: { condition: service_healthy }
-      volume-permissions: { condition: service_completed_successfully }
+      startup-setup: { condition: service_completed_successfully }
 
   client:
     build: { context: client }

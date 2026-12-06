@@ -125,7 +125,7 @@ jobs:
           openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname localhost certs/server.crt
           openssl verify -CAfile certs/ca.crt -purpose sslserver -verify_hostname sql-server certs/sql-server.crt
           chmod 644 certs/ca.crt certs/server.crt certs/sql-server.crt
-          runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh volume-permissions -c 'printf "%s" "$APP_UID"')"
+          runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh startup-setup -c 'printf "%s" "$APP_UID"')"
           [[ "$runtime_uid" =~ ^[0-9]+$ ]]
           sudo chgrp "$runtime_uid" certs/server.key
           chmod 640 certs/server.key

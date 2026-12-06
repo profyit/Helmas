@@ -39,7 +39,7 @@ and verify the RFC 8292 VAPID signature/claims with framework crypto APIs; corru
 ## Prerequisites and safe execution
 
 Use pinned SDK/Node versions and trusted certificates from the
-[application setup guide](../APPLICATION_SETUP.md#verification). Restore packages with the existing
+[application setup guide](../docs/APPLICATION_SETUP.md#verification). Restore packages with the existing
 commands. SQL integration requires `Backend__SqlConnectionString` in the test process, permission to
 create/remove uniquely named test databases, configured machine credentials and the running services
 for deployment tests. Never print credentials or save them in reports. Native Windows setup is

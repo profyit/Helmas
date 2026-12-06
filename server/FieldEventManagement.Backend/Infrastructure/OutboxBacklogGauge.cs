@@ -6,14 +6,38 @@ using Microsoft.EntityFrameworkCore;
 namespace FieldEventManagement.Backend.Infrastructure;
 
 /// <summary>Publishes the unfinished outbox row count whenever the metrics reader collects.</summary>
-public sealed class OutboxBacklogGauge(IServiceScopeFactory scopes)
+public sealed class OutboxBacklogGauge : IDisposable
 {
-    private readonly ObservableGauge<long> gauge = TelemetryRegistration.Meter.CreateObservableGauge(
-        "outbox.backlog", () => Measure(scopes));
+    private readonly object gate = new();
+    private readonly IServiceScopeFactory scopes;
+    private bool disposed;
+    private readonly Meter meter = new(TelemetryRegistration.MeterName);
 
-    public ObservableGauge<long> Gauge => gauge;
+    public OutboxBacklogGauge(IServiceScopeFactory scopes)
+    {
+        this.scopes = scopes;
+        Gauge = meter.CreateObservableGauge("outbox.backlog", Measure);
+    }
 
-    private static Measurement<long>[] Measure(IServiceScopeFactory scopes)
+    public ObservableGauge<long> Gauge { get; }
+
+    public void Dispose()
+    {
+        // Wait for any active database read before the host disposes its services.
+        lock (gate) disposed = true;
+        meter.Dispose();
+    }
+
+    private Measurement<long>[] Measure()
+    {
+        lock (gate)
+        {
+            if (disposed) return [];
+            return ReadBacklog();
+        }
+    }
+
+    private Measurement<long>[] ReadBacklog()
     {
         try
         {

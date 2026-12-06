@@ -7,8 +7,8 @@ text, an accessible title/description and a reading guide. Its owning Markdown r
 Mermaid source where applicable; database field cards are native SVG.
 
 All offline diagrams describe future designs, not implemented runtime behavior. The
-[full implementation plan](../../../OFFLINE_IMPLEMENTATION_PLAN.md) owns the expanded target;
-[architecture](../../../ARCHITECTURE.md#offline-technician-synchronization--future-design) owns the
+full implementation plan (local-only `OFFLINE_IMPLEMENTATION_PLAN.md`) owns the expanded target;
+[architecture](../../ARCHITECTURE.md#offline-technician-synchronization--future-design) owns the
 original technician foundation.
 
 | Diagram                                                                   | Reading guide                                                                                                                                                                                                                                                                                                                             |

@@ -3,7 +3,7 @@
 Windows x64 with a browser. No Docker, SQL Server, Node or .NET installation is needed.
 Use this package for a local presentation, under one Windows account.
 
-`Source` contains the project source, tests, migrations and build instructions in `Source\APPLICATION_SETUP.md`.
+`Source` contains the project source, tests, migrations and build instructions in `Source\docs\APPLICATION_SETUP.md`.
 Rebuilding needs the documented SDK/Node tools; running this ZIP does not. Local secrets and build outputs are excluded.
 
 1. Right-click the downloaded ZIP → **Properties → Unblock**, if shown. Extract it to a writable folder.

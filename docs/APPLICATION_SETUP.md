@@ -1,9 +1,11 @@
 # Field Event Management
 
+Find related guides in the [documentation index](DOCUMENTATION_INDEX.md).
+
 Independent .NET 10 Backend and event-ingestion Agent under `server/`, plus the Angular 22
 application under `client/`. Repository-wide guidance, Git, CI and build metadata remain at root.
 Design: [architecture](ARCHITECTURE.md). Execution and acceptance:
-[implementation plan](IMPLEMENTATION_PLAN.md).
+implementation plan (local-only `IMPLEMENTATION_PLAN.md`).
 
 ## What the application provides
 
@@ -26,7 +28,7 @@ commands and SignalR. See the
 [routing table and responsibility explanation](ARCHITECTURE.md#when-requests-use-the-agent-or-call-backend-directly)
 for when each path applies and what remains available during a Backend outage.
 
-The [diagram library](docs/diagrams/DIAGRAM_LIBRARY.md) provides full-size SVGs and reading guides.
+The [diagram library](diagrams/DIAGRAM_LIBRARY.md) provides full-size SVGs and reading guides.
 Push with every browser process exited remains unverified. Event notification clicks open the
 particular event in the role's workspace after sign-in
 and a current authorization check. Notifications without an event retain the inbox fallback.
@@ -37,24 +39,24 @@ For a Windows x64 presentation, build a self-contained ZIP with
 `powershell.exe -ExecutionPolicy RemoteSigned -File scripts/Build-Standalone.ps1`.
 Send the ZIP from `artifacts/standalone/Helmas-POC-yyyy-MM-dd`, extract it and run `Start.cmd`.
 Each ZIP includes a `Source` folder with current project source, tests, migrations and build scripts.
-See the [short standalone instructions](scripts/windows-standalone/WINDOWS_START.md).
+See the [short standalone instructions](../scripts/windows-standalone/WINDOWS_START.md).
 Only this POC profile uses SQLite for both Backend and Agent; ordinary native and Docker setups
 use SQL Server for both apps. The recipient needs no SDK, Node, SQL Server or Docker.
 
 | Goal                                 | Guide                                                                                                         |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Start a checkout                     | [Prerequisites](#prerequisites), then [run the stack](#run-the-stack)                                         |
-| Run without Docker or WSL            | [Native Windows installation](docs/WINDOWS_NATIVE.md)                                                         |
-| Debug application code               | [Native development](#native-development) and [client guide](client/ANGULAR_DEVELOPMENT.md)                   |
+| Run without Docker or WSL            | [Native Windows installation](WINDOWS_NATIVE.md)                                                              |
+| Debug application code               | [Native development](#native-development) and [client guide](../client/ANGULAR_DEVELOPMENT.md)                |
 | Sign in or configure credentials     | [Authentication](#authentication)                                                                             |
 | Submit or recover a report           | [Agent intake and operations](#durable-agent-intake-and-operations)                                           |
 | Run checks or regenerate the SDK     | [Verification](#verification)                                                                                 |
-| Plan or execute application QA       | [QA test plan and agent workflow](docs/QA_TEST_PLAN.md)                                                       |
+| Plan or execute application QA       | [QA test plan and agent workflow](QA_TEST_PLAN.md)                                                            |
 | Configure browser notifications      | [Push and presence](#browser-push-and-presence)                                                               |
 | Demonstrate the workflow             | [Demo sequence](#demo-sequence-and-reproducible-acceptance)                                                   |
 | Diagnose a failure                   | [Health](#health-and-configuration-diagnostics) and [troubleshooting](#shell-equivalents-and-troubleshooting) |
-| Read execution results               | [Implementation plan](IMPLEMENTATION_PLAN.md)                                                                 |
-| Understand databases and table roles | [Database guide and column reference](docs/DATABASE.md)                                                       |
+| Read execution results               | Implementation plan (local-only `IMPLEMENTATION_PLAN.md`)                                                     |
+| Understand databases and table roles | [Database guide and column reference](DATABASE.md)                                                            |
 
 ## Prerequisites
 
@@ -62,7 +64,7 @@ use SQL Server for both apps. The recipient needs no SDK, Node, SQL Server or Do
   downloaded by repository setup.
 - Node 24.21.0 with npm 11, and PowerShell 7.4 or later.
 - For Compose: Docker Desktop with Linux containers for SQL Server Developer and the application.
-- For Windows without Docker/WSL: follow the [native installation](docs/WINDOWS_NATIVE.md), using
+- For Windows without Docker/WSL: follow the [native installation](WINDOWS_NATIVE.md), using
   the SQL Server instance already installed on the computer and the SDK HTTPS certificate tools.
 - For Compose certificates: OpenSSL 3 (Git for Windows includes it in
   `C:\Program Files\Git\usr\bin`; add that directory to this terminal's PATH if `openssl version` is
@@ -72,11 +74,11 @@ use SQL Server for both apps. The recipient needs no SDK, Node, SQL Server or Do
 ## Run the stack
 
 This section starts the Docker Compose stack. If Docker is unavailable, use the independent
-[native Windows procedure](docs/WINDOWS_NATIVE.md); it covers selecting an existing SQL instance,
+[native Windows procedure](WINDOWS_NATIVE.md); it covers selecting an existing SQL instance,
 HTTPS, credentials, migrations, startup and optional local service-worker/push configuration without
 Docker or WSL.
 
-[![Start the local stack](docs/diagrams/operations/start-stack.svg)](docs/diagrams/operations/start-stack.svg)
+[![Start the local stack](diagrams/operations/start-stack.svg)](diagrams/operations/start-stack.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -168,10 +170,11 @@ docker compose stop
 ```
 
 `stop` preserves SQL/Agent/key volumes. No automatic reset or data deletion is performed. Brokers
-are not needed or started by this bootstrap configuration. Compose's one-shot `volume-permissions`
-service gives the image's non-root `APP_UID` ownership of the Agent data and Backend key
-directories. SQL startup waits for certificate provisioning; Backend waits for SQL's encrypted
-health probe. These services preserve existing volume contents.
+are not needed or started by this bootstrap configuration. Compose's one-shot `startup-setup`
+service prepares Agent/Backend volume ownership and copies SQL TLS certificates with restricted
+SQL-user permissions. SQL Server, Backend and Agent wait for setup to complete; Backend and Agent
+also wait for SQL's encrypted health probe. The application containers remain non-root, and
+existing data/key volumes are preserved. A successful exited setup container is expected.
 
 ## Native development
 
@@ -179,7 +182,7 @@ The Agent's Visual Studio / `dotnet run` **https** profile uses `https://localho
 so it can run beside the Docker Agent on 5002. Use 5003 when sending reports to the native Agent.
 
 For a machine with no Docker or WSL, start with the complete
-[native Windows installation](docs/WINDOWS_NATIVE.md). The commands below also support debugging
+[native Windows installation](WINDOWS_NATIVE.md). The commands below also support debugging
 native .NET processes against an existing Compose SQL instance.
 
 Restore the pinned EF tool with `dotnet tool restore`. Configure Backend through user secrets or
@@ -304,7 +307,7 @@ intake with the same source key.
 
 ## Durable Agent intake and operations
 
-[![Source intake and durable delivery](docs/diagrams/ingestion/source-intake.svg)](docs/diagrams/ingestion/source-intake.svg)
+[![Source intake and durable delivery](diagrams/ingestion/source-intake.svg)](diagrams/ingestion/source-intake.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -348,8 +351,8 @@ The authenticated key determines SourceId; a body cannot override it. Priority i
 3=High, 4=Critical. Coordinates are optional together, within latitude/longitude ranges and at most
 six decimal places. Timestamp requires an explicit offset/UTC and at most three fractional digits.
 Type/title are required; identifiers reject edge whitespace and compare case-sensitively. Text
-preserves Unicode and whitespace. See shared [limits](server/contracts/IngestionLimits.cs) and
-[canonical vectors](server/contracts/canonical-v1-vectors.json).
+preserves Unicode and whitespace. See shared [limits](../server/contracts/IngestionLimits.cs) and
+[canonical vectors](../server/contracts/canonical-v1-vectors.json).
 
 HTTP **202** contains `messageId` (UUIDv7) and `acceptedAtUtc` only after the Agent database receipt and
 payload commit together. Identical external identity/payload returns the original receipt, even
@@ -461,15 +464,15 @@ when checking transport parity.
 
 `Mqtt` and `Amqp` are named standard options with `Enabled=false`. Enabling either fails startup
 explicitly: there is no listener, broker-client dependency or pretend ACK.
-[BrokerMessageMapping](server/FieldEventManagement.Agent/Sources/Brokers/BrokerMessageMapping.cs)
+[BrokerMessageMapping](../server/FieldEventManagement.Agent/Sources/Brokers/BrokerMessageMapping.cs)
 validates the same JSON event shape and replaces any supplied SourceId with the broker-authenticated
 ACL identity. A producer must preserve a stable external ID across retransmission; MQTT/AMQP
 delivery tags are not business identities.
 
 The opt-in `future-brokers` Compose profile contains Mosquitto 2.0.22 and RabbitMQ 4.2.0-management;
 the default stack starts neither. It publishes no host ports. Standard
-[Mosquitto configuration](brokers/mosquitto.conf), [ACL](brokers/mosquitto.acl) and
-[RabbitMQ configuration](brokers/rabbitmq.conf) require mutual TLS. Issue broker server certificates
+[Mosquitto configuration](../brokers/mosquitto.conf), [ACL](../brokers/mosquitto.acl) and
+[RabbitMQ configuration](../brokers/rabbitmq.conf) require mutual TLS. Issue broker server certificates
 with the matching broker DNS SANs and source client certificates before connecting; the default
 application certificate is not claimed to cover broker hostnames. Mount only public CA/server
 certificate/server key, never CA private keys. Provision source client certificates and dedicated
@@ -517,7 +520,7 @@ test client, not a global TLS bypass. The gRPC fixture is not Backend ingestion 
 ### Coverage and test quality
 
 For test-type selectors, visual HTML/SVG reports and the reusable coverage agent, use the
-[testing guide](tests/TESTING_GUIDE.md). Test-owned commands and classification live there; CI keeps
+[testing guide](../tests/TESTING_GUIDE.md). Test-owned commands and classification live there; CI keeps
 unit, component, persistence, compatibility and provider results separate.
 
 The checked-in `.runsettings` enables the Microsoft Code Coverage collector already supplied by
@@ -552,10 +555,10 @@ For full .NET coverage, supply the [integration prerequisites](#provider-and-dep
 the solution without that filter, still passing `.runsettings`. Coverage measures executed lines
 and branches, not whether assertions are correct. It does not combine with browser acceptance or
 physical Web Push delivery into one percentage. Current measurements and the test-quality audit
-are recorded in [the quality review](docs/QUALITY_REVIEW.md#coverage-and-test-quality-audit--4-december-2026).
+are recorded in [the quality review](QUALITY_REVIEW.md#coverage-and-test-quality-audit--4-december-2026).
 
 Angular's normal `npm test` and `npm run verify` also collect coverage. See the
-[client coverage instructions](client/ANGULAR_DEVELOPMENT.md#coverage-reports). CI publishes
+[client coverage instructions](../client/ANGULAR_DEVELOPMENT.md#coverage-reports). CI publishes
 coverage artifacts and percentage summaries. No arbitrary minimum threshold is enforced; uncovered
 behavior remains visible rather than being excluded to raise the reported percentage.
 
@@ -570,9 +573,9 @@ dotnet test tests/FieldEventManagement.Backend.Tests -c Release --filter FullyQu
 ```
 
 The production Angular client is generated from the checked-in
-[`server/contracts/backend-openapi.json`](server/contracts/backend-openapi.json) using OpenAPI
+[`server/contracts/backend-openapi.json`](../server/contracts/backend-openapi.json) using OpenAPI
 Generator 7.27.0 pinned by image digest and standard
-[`client/openapi-generator-config.json`](client/openapi-generator-config.json). From repository
+[`client/openapi-generator-config.json`](../client/openapi-generator-config.json). From repository
 root, with Backend running, refresh the real export and regenerate:
 
 ```powershell
@@ -581,7 +584,7 @@ npm run generate:api --prefix client
 npm run verify --prefix client
 ```
 
-The separate standard [`compose.openapi.yaml`](compose.openapi.yaml) runs only the CLI generator,
+The separate standard [`compose.openapi.yaml`](../compose.openapi.yaml) runs only the CLI generator,
 without application secrets, TLS keys or runtime services. It mounts the public spec/config
 read-only and only the generated output writable; the tool container has no network. Windows uses
 Docker's default root ownership for these build artifacts. On Linux, match the host UID/GID so
@@ -629,7 +632,7 @@ concurrency, rollback, ownership constraints, real identity/protected probes, he
 deep links/manifest and TLS rejection. Production browser scenarios exercise the source-to-workspace
 business flow.
 
-Use the selected [routine QA groups](docs/QA_TEST_PLAN.md#smoke-and-routine-regression) against the
+Use the selected [routine QA groups](QA_TEST_PLAN.md#smoke-and-routine-regression) against the
 running production stack after the production build (`npm run build --prefix client`) and certificate
 setup. Set `FIELD_EVENTS_CLIENT_URL` for a
 different client port. Browser checks cover connection, SPA deep links, keyboard entry,
@@ -692,6 +695,38 @@ HTTP logging records method, status and duration with framework scopes; it exclu
 query strings, bodies and credential headers. Unexpected-error logs record exception type and trace
 ID rather than private exception messages. Detailed Agent probes are absent in Production.
 
+### OpenTelemetry (basic POC)
+
+Both server hosts collect request/HttpClient spans, runtime/HTTP metrics and application telemetry.
+Development prints spans and metrics with the official console exporters. Existing JSON console
+logs and Warning-level defaults remain; enable a category at Information only when needed.
+Production has no telemetry exporter until an OTLP endpoint is configured.
+
+To send traces, metrics and logs to an existing local collector, set these standard variables in
+PowerShell before starting either host from the repository root:
+
+```powershell
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4318'
+$env:OTEL_EXPORTER_OTLP_PROTOCOL = 'http/protobuf'
+# Start Backend or Agent with your existing launch command in this shell.
+```
+
+The endpoint and protocol must match your collector. Unset `OTEL_EXPORTER_OTLP_ENDPOINT` to
+turn off OTLP export. Each host defaults to its application name as `service.name`; standard
+`OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` can override resource identity. Keep collector
+credentials outside source control and use trusted HTTPS for remote collectors. No collector,
+dashboard or browser instrumentation is bundled. See the official
+[OTLP exporter guidance](https://opentelemetry.io/docs/languages/dotnet/exporters/#otlp).
+
+Backend application telemetry includes `workflow.command`, `outbox.dispatch`, `push.delivery`,
+`workflow.commands`, `push.deliveries`, `push.delivery.duration` (seconds) and `outbox.backlog`.
+Agent telemetry includes `queue.forward`, `queue.forwardings`, `queue.dead_letters` and
+`queue.backlog`. Backlog collection reads the database and omits a measurement when unavailable.
+Tags use command kinds, transport and outcomes; payloads and user/event IDs are excluded from
+application metrics. `/health` spans are filtered while health request metrics remain.
+Background work starts its own trace; context is not persisted across queue/outbox storage.
+gRPC delivery uses HttpClient instrumentation without additional RPC-specific instrumentation.
+
 Delivery limits live in Agent `appsettings.json`: concurrency 4, timeout 5s, lease 30s, 10,000
 outstanding rows, 64 MiB outstanding payload, 512 MiB storage, 128 MiB minimum free disk, 32 KiB
 body, seven-day delivered-payload retention and five-minute cleanup. Named-field `IValidateOptions`
@@ -716,7 +751,7 @@ evidence, not repository sources.
 
 ## Browser push and presence
 
-[![Push enablement and receipt](docs/diagrams/notifications/push-presence.svg)](docs/diagrams/notifications/push-presence.svg)
+[![Push enablement and receipt](diagrams/notifications/push-presence.svg)](diagrams/notifications/push-presence.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -778,7 +813,7 @@ assign/reassign the event and click the actual OS notification. Complete login i
 verify the related event detail against current authorization. Record the browser/OS and whether tabs or the entire process
 were closed. Fully exited browser push is environment-dependent and is not universally guaranteed.
 Recorded outcomes belong to
-[notification verification](IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026).
+notification verification (local-only `IMPLEMENTATION_PLAN.md#610-phase-6-notifications-presence-and-push--28-november-2026`).
 
 ### Fully exited Edge acceptance on Windows
 
@@ -882,7 +917,7 @@ production worker. Tests cover light/dark persistence, body-text contrast, mobil
 keyboard/focus, errors/retry and focus refresh; they do not claim exhaustive assistive-technology
 certification. Native .NET host tests verify exported OpenAPI and typed workflow/notification
 contracts; normal CI regenerates the pinned SDK and fails on drift. See
-[frontend verification](IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026).
+frontend verification (local-only `IMPLEMENTATION_PLAN.md#611-phase-7-frontend-quality-and-integration--28-november-2026`).
 
 ## Demo sequence and reproducible acceptance
 
@@ -908,7 +943,7 @@ fault scenarios, since those scenarios interrupt shared SQL.
    inbox. Finish with dispatcher Close/Cancel as allowed. Fully exited browser delivery is an
    environment limitation.
 
-[![Reproducible workflow demo](docs/diagrams/operations/workflow-demo.svg)](docs/diagrams/operations/workflow-demo.svg)
+[![Reproducible workflow demo](diagrams/operations/workflow-demo.svg)](diagrams/operations/workflow-demo.svg)
 
 <details>
 <summary>View editable Mermaid source</summary>
@@ -954,7 +989,7 @@ group to read the shared server key while retaining native-user ownership:
 
 ```sh
 set -euo pipefail
-runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh volume-permissions -c 'printf "%s" "$APP_UID"')"
+runtime_uid="$(docker compose run --rm --no-deps --entrypoint /bin/sh startup-setup -c 'printf "%s" "$APP_UID"')"
 [[ "$runtime_uid" =~ ^[0-9]+$ ]]
 sudo chgrp "$runtime_uid" certs/server.key
 chmod 640 certs/server.key
@@ -1005,6 +1040,6 @@ the environment is disposable before executing a reset.
 
 Codex assisted with design, implementation and verification. The submitting candidate must review
 and understand the code and decisions. Detailed participation and scoped results are maintained in
-the [review record](IMPLEMENTATION_PLAN.md#8-human-review-and-ai-assistance-record), not inferred
+the review record (local-only `IMPLEMENTATION_PLAN.md#8-human-review-and-ai-assistance-record`), not inferred
 from this operating guide. Hosted GitHub CI is an optional follow-up; the workflow's presence does
 not establish a hosted run.

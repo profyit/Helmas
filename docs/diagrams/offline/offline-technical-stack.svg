@@ -74,6 +74,6 @@
 <text x="70" y="1720" font-size="21" fill="#334155" font-weight="400">No Dexie / idb dependency is installed; no offline coordination package is selected.</text>
 <text x="70" y="1749" font-size="21" fill="#334155" font-weight="400">Vitest 5.1.2 / Playwright 1.65.1 / xUnit 2.9.3 are existing test tools.</text>
 <text x="70" y="1778" font-size="21" fill="#334155" font-weight="400">Offline crash, quota, replay and privacy acceptance remains future work.</text>
-<text x="48" y="1861" font-size="16" fill="#64748b" font-weight="400">Source: ARCHITECTURE.md / Technical stack and code integration; package pins from repository manifests</text>
+<text x="48" y="1861" font-size="16" fill="#64748b" font-weight="400">Source: docs/ARCHITECTURE.md / Technical stack and code integration; package pins from repository manifests</text>
 </g>
 </svg>
